@@ -1,0 +1,513 @@
+/* ==========================================================================
+   Vexi — Atajos de teclado
+   --------------------------------------------------------------------------
+   Hoja plana para la lista/tabla de atajos y el diálogo nativo de captura.
+   Usa sólo tokens semánticos del panel, bordes de 1 px y superficies sin
+   sombra, gradiente o efecto de cristal. La interfaz queda operativa entre
+   375 px y 1920 px; en tablas estrechas el scroll queda dentro de la región.
+   ========================================================================== */
+
+.atajos-teclado {
+  inline-size: 100%;
+  max-inline-size: 72rem;
+  color: var(--text);
+  container-type: inline-size;
+  container-name: atajos-teclado;
+}
+
+.atajos-teclado-titulo {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  line-height: var(--lh-snug);
+  letter-spacing: var(--tracking-tight);
+}
+
+.atajos-teclado-descripcion {
+  margin: var(--sp-1) 0 var(--sp-4);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+}
+
+.cfg-atajos {
+  inline-size: 100%;
+  max-inline-size: 72rem;
+}
+
+.cfg-atajos-holder {
+  inline-size: 100%;
+}
+
+.atajos-teclado-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.atajos-teclado-item {
+  display: grid;
+  grid-template-columns: minmax(14rem, 1fr) minmax(10rem, auto) auto;
+  align-items: center;
+  gap: var(--sp-4);
+  min-inline-size: 0;
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.atajos-teclado-item-copy {
+  min-inline-size: 0;
+}
+
+.atajos-teclado-accion {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: var(--lh-snug);
+  overflow-wrap: anywhere;
+}
+
+.atajos-teclado-accion-descripcion {
+  margin: var(--sp-1) 0 0;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+  overflow-wrap: anywhere;
+}
+
+.atajos-teclado-atajo {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  min-inline-size: 0;
+  color: var(--text);
+  font-size: var(--fs-sm);
+}
+
+.atajos-teclado-atajo.is-empty {
+  color: var(--text-faint);
+  font-style: italic;
+}
+
+.atajos-teclado-estado {
+  margin-inline-start: var(--sp-1);
+  color: var(--text-faint);
+  font-size: var(--fs-2xs);
+  font-weight: 500;
+  line-height: var(--lh-snug);
+  white-space: nowrap;
+}
+
+.atajos-teclado-paso {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  white-space: nowrap;
+}
+
+.atajos-teclado-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 1.75rem;
+  min-block-size: 1.75rem;
+  padding: 2px var(--sp-2);
+  color: var(--text);
+  background: var(--fill);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-xs);
+  box-shadow: none;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.atajos-teclado-mas,
+.atajos-teclado-separator {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+}
+
+.atajos-teclado-acciones {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-1);
+  white-space: nowrap;
+}
+
+.atajos-teclado-btn {
+  min-block-size: var(--control-h-sm);
+  justify-content: center;
+}
+
+.atajos-teclado-btn:focus-visible,
+.atajos-teclado-dialog button:focus-visible,
+.atajos-teclado-dialog-actual:focus-visible,
+.atajos-teclado-table-wrap:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.atajos-teclado-vacio {
+  margin: 0;
+  padding: var(--sp-6);
+  color: var(--text-muted);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  font-size: var(--fs-md);
+  text-align: center;
+}
+
+/* ---------- Variante de tabla ---------- */
+
+.atajos-teclado-table-wrap {
+  inline-size: 100%;
+  max-inline-size: 72rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-gutter: stable;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.atajos-teclado-tabla {
+  min-inline-size: 44rem;
+  margin: 0;
+  border-collapse: collapse;
+}
+
+.atajos-teclado-caption {
+  padding: var(--sp-4) var(--sp-4) var(--sp-3);
+  color: var(--text);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  line-height: var(--lh-snug);
+  text-align: start;
+}
+
+.atajos-teclado-tabla th,
+.atajos-teclado-tabla td {
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+  text-align: start;
+}
+
+.atajos-teclado-tabla thead th {
+  color: var(--text-faint);
+  background: var(--fill);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-weight: 500;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.atajos-teclado-tabla tbody th {
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.atajos-teclado-tabla tbody tr:last-child th,
+.atajos-teclado-tabla tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.atajos-teclado-tabla .atajos-teclado-acciones {
+  min-inline-size: max-content;
+}
+
+/* La tabla conserva la relación entre encabezado y dato incluso en una
+   columna estrecha: se convierte en tarjetas y cada celda repite su
+   encabezado mediante data-label. */
+@container atajos-teclado (width < 46rem) {
+  .atajos-teclado-table-wrap {
+    overflow: visible;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .atajos-teclado-tabla,
+  .atajos-teclado-tabla tbody,
+  .atajos-teclado-tabla tr,
+  .atajos-teclado-tabla td {
+    display: block;
+    min-inline-size: 0;
+  }
+
+  .atajos-teclado-tabla thead {
+    display: none;
+  }
+
+  .atajos-teclado-tabla tbody {
+    display: grid;
+    gap: var(--sp-3);
+  }
+
+  .atajos-teclado-tabla tbody tr {
+    overflow: hidden;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+  }
+
+  .atajos-teclado-tabla tbody th,
+  .atajos-teclado-tabla tbody td {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .atajos-teclado-tabla tbody th {
+    padding: var(--sp-3) var(--sp-4);
+  }
+
+  .atajos-teclado-tabla tbody td {
+    display: grid;
+    grid-template-columns: minmax(6.5rem, 0.35fr) minmax(0, 1fr);
+    gap: var(--sp-3);
+    align-items: start;
+    padding: var(--sp-3) var(--sp-4);
+  }
+
+  .atajos-teclado-tabla tbody td::before {
+    content: attr(data-label);
+    color: var(--text-faint);
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 600;
+    letter-spacing: var(--tracking-wide);
+    line-height: var(--lh-snug);
+    text-transform: uppercase;
+  }
+
+  .atajos-teclado-tabla tbody td.atajos-teclado-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .atajos-teclado-tabla tbody td.atajos-teclado-acciones::before {
+    content: none;
+  }
+
+  .atajos-teclado-tabla tbody tr:last-child th,
+  .atajos-teclado-tabla tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .atajos-teclado-tabla tbody td:last-child {
+    border-bottom: 0;
+  }
+}
+
+/* ---------- Diálogo nativo de captura ---------- */
+
+.atajos-teclado-dialog {
+  inline-size: min(34rem, calc(100dvw - 2rem));
+  max-inline-size: calc(100dvw - 2rem);
+  max-block-size: min(86dvh, 40rem);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-lg);
+  box-shadow: none;
+}
+
+.atajos-teclado-dialog:not([open]) {
+  display: none;
+}
+
+.atajos-teclado-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+.atajos-teclado-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: var(--canvas);
+  opacity: .78;
+}
+
+.atajos-teclado-dialog-head {
+  padding: var(--sp-4) var(--sp-5);
+  border-bottom: 1px solid var(--border);
+}
+
+.atajos-teclado-dialog-title {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  line-height: var(--lh-snug);
+  letter-spacing: var(--tracking-tight);
+}
+
+.atajos-teclado-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-5);
+}
+
+.atajos-teclado-dialog-description,
+.atajos-teclado-dialog-instructions,
+.atajos-teclado-dialog-status {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+}
+
+.atajos-teclado-dialog-instructions {
+  padding: var(--sp-3);
+  color: var(--text);
+  background: var(--fill);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+}
+
+.atajos-teclado-dialog-actual {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  min-block-size: 3.5rem;
+  padding: var(--sp-3);
+  background: var(--canvas-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+}
+
+.atajos-teclado-dialog-actual:empty::before {
+  content: attr(data-placeholder);
+}
+
+.atajos-teclado-dialog-error {
+  margin: 0;
+  padding: var(--sp-3);
+  color: var(--danger);
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+}
+
+.atajos-teclado-dialog-error:empty {
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+
+.atajos-teclado-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  padding: var(--sp-4) var(--sp-5);
+  border-top: 1px solid var(--border);
+}
+
+.atajos-teclado-dialog-actions .btn {
+  min-inline-size: 7rem;
+  justify-content: center;
+}
+
+/* ---------- Toast local de fallback ---------- */
+
+.atajos-teclado-toast {
+  position: fixed;
+  inset-block-end: var(--sp-5);
+  inset-inline: auto var(--sp-5);
+  z-index: var(--z-toast);
+  max-inline-size: min(28rem, calc(100dvw - 2rem));
+  padding: var(--sp-3) var(--sp-4);
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+}
+
+@media (max-width: 720px) {
+  .atajos-teclado-item {
+    grid-template-columns: 1fr;
+    align-items: start;
+    gap: var(--sp-3);
+  }
+
+  .atajos-teclado-atajo {
+    justify-content: flex-start;
+  }
+
+  .atajos-teclado-acciones {
+    justify-content: flex-start;
+    inline-size: 100%;
+  }
+}
+
+@media (max-width: 520px) {
+  .atajos-teclado-item {
+    padding: var(--sp-3);
+  }
+
+  .atajos-teclado-dialog {
+    inline-size: calc(100dvw - 20px);
+    max-inline-size: calc(100dvw - 20px);
+    max-block-size: calc(100dvh - 20px);
+  }
+
+  .atajos-teclado-dialog-head,
+  .atajos-teclado-dialog-actions {
+    padding-inline: var(--sp-4);
+  }
+
+  .atajos-teclado-dialog-body {
+    padding: var(--sp-4);
+  }
+
+  .atajos-teclado-dialog-actions {
+    flex-direction: column-reverse;
+  }
+
+  .atajos-teclado-dialog-actions .btn {
+    inline-size: 100%;
+  }
+
+  .atajos-teclado-toast {
+    inset-inline: var(--sp-3);
+    max-inline-size: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atajos-teclado *,
+  .atajos-teclado-dialog *,
+  .atajos-teclado-toast {
+    scroll-behavior: auto !important;
+    animation: none !important;
+    transition: none !important;
+  }
+}

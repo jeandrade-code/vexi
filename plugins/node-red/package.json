@@ -1,0 +1,24 @@
+{
+  "name": "jarvis-plugin-node-red",
+  "version": "1.0.0",
+  "description": "Conecta Vexi con flujos de Node-RED (webhooks HTTP)",
+  "main": "index.js",
+  "keywords": ["jarvis-plugin", "node-red", "automation", "webhook"],
+  "license": "MIT",
+  "author": "",
+  "jarvisPlugin": {
+    "manifestVersion": 1,
+    "displayName": {
+      "es": "Node-RED",
+      "en": "Node-RED"
+    },
+    "permisos": ["red:node-red"],
+    "settingsMode": "custom",
+    "settingsEntry": "settings.html",
+    "secretFields": ["token"],
+    "promptClasificador": {
+      "es": "Las acciones nodered_trigger y nodered_status conectan con Node-RED.\n\nPara nodered_trigger, DEBES extraer parametros.endpoint: el identificador del flujo que el usuario quiere disparar, usando las palabras que dijo el usuario.\n\nEjemplos:\n  \"disparar rutina de noche\" -> {\"accion\":\"nodered_trigger\",\"parametros\":{\"endpoint\":\"rutina de noche\"}}\n  \"activá el modo cine\" -> {\"accion\":\"nodered_trigger\",\"parametros\":{\"endpoint\":\"modo cine\"}}\n  \"ejecutá las luces del living\" -> {\"accion\":\"nodered_trigger\",\"parametros\":{\"endpoint\":\"luces del living\"}}\n  \"disparar flujo\" -> {\"accion\":\"nodered_trigger\",\"parametros\":{}}\n\nSi el usuario no dice cuál flujo quiere, omití el parámetro endpoint.\n\nPara nodered_status no hay parámetros.",
+      "en": "The nodered_trigger and nodered_status actions connect to Node-RED.\n\nFor nodered_trigger, extract parametros.endpoint: the flow identifier in the user's own words.\n\nExamples:\n  \"trigger night routine\" -> {\"accion\":\"nodered_trigger\",\"parametros\":{\"endpoint\":\"night routine\"}}\n  \"run living room lights\" -> {\"accion\":\"nodered_trigger\",\"parametros\":{\"endpoint\":\"living room lights\"}}\n\nFor nodered_status there are no parameters."
+    }
+  }
+}

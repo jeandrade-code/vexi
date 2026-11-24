@@ -1,0 +1,24 @@
+/* ==========================================================================
+   Hojas base para las interfaces propias de plugins
+   --------------------------------------------------------------------------
+   Los plugins reutilizan únicamente los tokens, temas y componentes
+   compartidos por el panel. Las páginas de Vexi no se importan aquí: una
+   pantalla de plugin no debe heridir reglas de Inicio, Chat o Calendario.
+   ========================================================================== */
+
+/* Base */
+@import url("/css/base/tokens.css?v=78");
+@import url("/css/base/reset.css?v=78");
+@import url("/css/base/typography.css?v=78");
+@import url("/css/base/global.css?v=78");
+
+/* Temas */
+@import url("/css/themes/light.css?v=78");
+@import url("/css/themes/dark.css?v=78");
+
+/* Componentes usados por las pantallas de ajustes */
+@import url("/css/components/buttons.css?v=78");
+@import url("/css/components/forms.css?v=78");
+@import url("/css/components/tables.css?v=78");
+@import url("/css/components/toast.css?v=78");
+@import url("/css/components/empty-states.css?v=78");

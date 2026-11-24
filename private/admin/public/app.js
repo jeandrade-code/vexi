@@ -1,0 +1,81 @@
+// ============================================================
+// VEXI — Panel de control modular
+// Punto de entrada que carga los módulos en orden.
+//
+// i18n.js se carga ANTES en index.html (para que t(), cargarIdentidad()
+// y setLang() existan ya). Acá NO se carga de nuevo.
+//
+// marked y purify también se cargan ANTES en index.html.
+// ============================================================
+(function cargarVEXIAppModular() {
+  const actual = document.currentScript;
+  const base = actual ? new URL("./app/", actual.src).href : "./app/";
+  const modulos = [
+    "core.js",
+    "mi-dia.js",
+    "notas.js",
+    "recordatorios.js",
+    "notificaciones.js",
+    "actualizaciones.js",
+    "calendario.js",
+    "inteligencia.js",
+    "inicio.js",
+    "servicios.js",
+    "chat.js",
+    "consola.js",
+    "acciones.js",
+    "prompts.js",
+    "proveedores.js",
+    "limpieza.js",
+    "atajos.js",
+    "configuracion-voces-frases.js",
+    "plugins.js",
+    "rutinas.js",
+    "wakewords.js",
+    "agentes.js",
+    "bootstrap.js",
+  ];
+
+  // Cache-buster centralizado: la versión vive en el ?v= de este script
+  // (index.html). Así no hay dos números distintos que se desincronicen.
+  const VERSION = (() => {
+    const url = actual ? new URL(actual.src) : null;
+    return url?.searchParams.get("v") || "84";
+  })();
+
+  function cargarScript(nombre) {
+    return new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      const url = new URL(nombre, base);
+      url.searchParams.set("v", VERSION);
+      script.src = url.href;
+      script.async = false;
+      script.onload = resolve;
+      script.onerror = () => reject(new Error(t("app.error_modulo", { modulo: nombre })));
+      document.head.appendChild(script);
+    });
+  }
+
+  window.__vexiAppListo = false;
+
+  (async () => {
+    try {
+      // 1. Cargar los módulos en orden. i18n.js ya está cargado
+      //    desde index.html, así que NO va en esta lista.
+      for (const modulo of modulos) await cargarScript(modulo);
+      // i18n.js arranca en DOMContentLoaded, que puede ocurrir antes de
+      // que terminen estos scripts. El evento le avisa cuándo ya existen
+      // vistaInicio(), render_nav() y el resto de la interfaz.
+      window.__vexiAppListo = true;
+      window.dispatchEvent(new Event("vexi:app-ready"));
+    } catch (error) {
+      console.error(t("app.error_modulos_consola", { err: error.message }));
+      window.__vexiAppListo = "error";
+      window.dispatchEvent(new Event("vexi:app-ready"));
+      const aviso = document.createElement("div");
+      aviso.style.cssText = "position:fixed;inset:16px;z-index:99999;padding:16px;border:1px solid #c44;border-radius:10px;background:#221;color:#fff;font:14px/1.5 system-ui,sans-serif";
+      aviso.textContent = t("app.error_modulos", { err: error.message });
+      document.body?.appendChild(aviso);
+    }
+  })();
+})();

@@ -1,0 +1,495 @@
+/* ==========================================================================
+   Agentes — servicio, formularios, tablas y cadena de proveedores
+   --------------------------------------------------------------------------
+   La vista se adapta al ancho disponible del panel, no sólo al viewport.
+   Las tablas conservan sus encabezados semánticos y, cuando el contenedor
+   se estrecha, se apilan sin perder la relación entre fila y columna.
+   ========================================================================== */
+
+.agentes-service-card,
+.agentes-section-card {
+  margin-block-end: var(--sp-4);
+}
+
+.agentes-service-summary {
+  display: inline-block;
+  margin-inline-start: var(--sp-2);
+  overflow-wrap: anywhere;
+}
+
+.agentes-service-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.agentes-tabs {
+  flex-wrap: nowrap;
+  max-inline-size: 100%;
+  margin-block-end: var(--sp-4);
+  padding-block-end: var(--sp-1);
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-padding-inline: var(--sp-3);
+}
+
+.agentes-tabs .chip {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* El estado seleccionado no depende únicamente del color. El subrayado no
+   altera las dimensiones de la pestaña y sobrevive a forced-colors. */
+.agentes-tabs [aria-selected="true"] {
+  position: relative;
+}
+
+.agentes-tabs [aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: var(--sp-3);
+  inset-block-end: 2px;
+  border-block-end: 2px solid currentColor;
+}
+
+.agentes-template-list {
+  margin-block-start: var(--sp-3);
+}
+
+.agentes-task-fields,
+.agentes-form-actions {
+  margin-block-start: var(--sp-3);
+}
+
+.agentes-task-detail {
+  margin-block-start: var(--sp-4);
+}
+
+.agentes-detail-table {
+  margin-block-start: var(--sp-3);
+}
+
+/* ==========================================================================
+   Tablas
+   ========================================================================== */
+
+.agentes-table-wrap {
+  container: agentes-table / inline-size;
+  max-inline-size: 100%;
+}
+
+.agentes-table-wrap:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.agentes-table {
+  min-inline-size: 42rem;
+}
+
+.agentes-table--agents {
+  min-inline-size: 49rem;
+}
+
+.agentes-table--tasks {
+  min-inline-size: 52rem;
+}
+
+.agentes-table--steps {
+  min-inline-size: 45rem;
+}
+
+.agentes-table--approvals {
+  min-inline-size: 48rem;
+}
+
+.agentes-table--workspaces {
+  min-inline-size: 44rem;
+}
+
+.agentes-table--tools {
+  min-inline-size: 30rem;
+}
+
+.agentes-table-caption,
+.agentes-visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.agentes-table th[scope="row"] {
+  height: auto;
+  padding: var(--sp-2) var(--sp-4);
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: normal;
+}
+
+.agentes-table th[scope="row"] .panel-card-sub {
+  display: block;
+  font-weight: 400;
+}
+
+.agentes-table tr:last-child th[scope="row"] {
+  border-block-end: 0;
+}
+
+.agentes-table td,
+.agentes-table th[scope="row"] {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.agentes-table code {
+  overflow-wrap: anywhere;
+}
+
+.agentes-table-actions-cell {
+  inline-size: 1%;
+  white-space: nowrap;
+}
+
+.agentes-table-actions-cell .table-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.agentes-table-empty {
+  color: var(--text-muted);
+  text-align: center;
+}
+
+/* ==========================================================================
+   Formulario de agente
+   ========================================================================== */
+
+.agentes-form {
+  min-inline-size: 0;
+}
+
+.agentes-form-title {
+  margin-block-end: var(--sp-3);
+}
+
+.agentes-check-grid > .field {
+  flex: 1 1 14rem;
+}
+
+.agentes-check-option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  line-height: var(--lh-normal);
+  cursor: pointer;
+}
+
+.agentes-check-option input {
+  margin-block-start: 0.2em;
+}
+
+.agentes-choice-field {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.agentes-choice-field legend {
+  margin-block-end: var(--sp-2);
+  padding: 0;
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: var(--lh-normal);
+}
+
+.agentes-choice-scroll {
+  container: provider-options / inline-size;
+  max-block-size: 14rem;
+  padding: var(--sp-2);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--card);
+}
+
+.agentes-option-list,
+.agentes-provider-list {
+  margin: 0;
+  padding: 0;
+}
+
+.agentes-option {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-block-size: 2rem;
+  padding-block: var(--sp-1);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  line-height: var(--lh-normal);
+  cursor: pointer;
+}
+
+.agentes-option input,
+.agentes-provider-select input {
+  flex: 0 0 auto;
+}
+
+.agentes-tool-copy {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Cada proveedor es una fila con dos zonas flexibles. El selector no
+   arrastra el nombre y el modelo permite escribir un override largo. */
+.agentes-provider-row {
+  display: grid;
+  grid-template-columns: minmax(11rem, 1fr) minmax(11rem, 16rem);
+  align-items: center;
+  gap: var(--sp-3);
+  min-inline-size: 0;
+  padding-block: var(--sp-2);
+  border-block-end: var(--border-w) solid var(--border);
+}
+
+.agentes-provider-row:last-child {
+  border-block-end: 0;
+}
+
+.agentes-provider-select {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-inline-size: 0;
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  line-height: var(--lh-normal);
+  cursor: pointer;
+}
+
+.agentes-provider-copy {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.agentes-provider-copy strong {
+  overflow-wrap: anywhere;
+}
+
+.agentes-provider-model {
+  inline-size: 100%;
+  max-inline-size: 16rem;
+  min-inline-size: 0;
+}
+
+.agentes-empty-option {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+/* ==========================================================================
+   Detalles y salidas de texto
+   ========================================================================== */
+
+.agentes-code-block {
+  max-block-size: 16rem;
+  margin: var(--sp-2) 0 0;
+  padding: var(--sp-3);
+  overflow: auto;
+  overscroll-behavior: contain;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--sunken-bg);
+  border: var(--border-w) solid var(--sunken-border);
+  border-radius: var(--r-sm);
+  color: var(--text);
+}
+
+.agentes-code-block--compact {
+  max-block-size: 6rem;
+}
+
+.agentes-task-summary {
+  margin-block-start: var(--sp-3);
+}
+
+.agentes-summary-title {
+  margin: 0 0 var(--sp-2);
+  color: var(--text);
+  font-size: var(--fs-md);
+}
+
+.agentes-summary-content {
+  margin: 0;
+  padding: var(--sp-3);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  background: var(--sunken-bg);
+  border: var(--border-w) solid var(--sunken-border);
+  border-radius: var(--r-sm);
+  color: var(--text);
+}
+
+/* ==========================================================================
+   Adaptación por contenedor
+   ========================================================================== */
+
+/* El formulario puede quedar estrecho dentro de un panel aunque la ventana
+   sea ancha. La propia columna decide cuándo las filas de proveedor pasan
+   a una sola zona, sin depender del ancho exterior de la vista. */
+@container provider-options (inline-size < 30rem) {
+  .agentes-provider-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .agentes-provider-model {
+    max-inline-size: 100%;
+  }
+}
+
+/* Debajo de 760 px la tabla se apila. Los encabezados se conservan para
+   lectores de pantalla; cada celda recibe su etiqueta mediante data-label. */
+@container agentes-table (inline-size < 760px) {
+  .agentes-table,
+  .agentes-table tbody,
+  .agentes-table tr,
+  .agentes-table td,
+  .agentes-table tbody th {
+    display: block;
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
+
+  .agentes-table tr {
+    padding: var(--sp-3) var(--sp-4);
+    border-block-end: var(--border-w) solid var(--fill-strong);
+  }
+
+  .agentes-table tr:last-child {
+    border-block-end: 0;
+  }
+
+  .agentes-table tbody th[scope="row"] {
+    padding: 0 0 var(--sp-2);
+    border-block-end: 0;
+    font-size: var(--fs-md);
+  }
+
+  .agentes-table td {
+    display: grid;
+    grid-template-columns: minmax(6rem, 0.42fr) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--sp-3);
+    padding: var(--sp-2) 0;
+    border-block-end: 0;
+  }
+
+  .agentes-table td::before {
+    content: attr(data-label);
+    color: var(--text-muted);
+    font-size: var(--fs-sm);
+    font-weight: 500;
+  }
+
+  .agentes-table td:not([data-label])::before,
+  .agentes-table td[data-label=""]::before {
+    content: none;
+  }
+
+  .agentes-table td.agentes-table-actions-cell {
+    display: block;
+    padding-block-start: var(--sp-3);
+  }
+
+  .agentes-table td.agentes-table-actions-cell::before {
+    display: block;
+    margin-block-end: var(--sp-2);
+  }
+
+  .agentes-table-actions-cell .table-actions {
+    justify-content: flex-start;
+  }
+
+  .agentes-table-empty {
+    padding: var(--sp-3) 0;
+    text-align: start;
+  }
+}
+
+/* ==========================================================================
+   375 px
+   ========================================================================== */
+@media (max-width: 480px) {
+  .agentes-service-summary {
+    display: block;
+    margin-inline-start: 0;
+    margin-block-start: var(--sp-2);
+  }
+
+  .agentes-service-actions {
+    inline-size: 100%;
+    justify-content: flex-start;
+  }
+
+  .agentes-form-actions .btn {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+
+  .agentes-table td {
+    grid-template-columns: minmax(5.5rem, 0.42fr) minmax(0, 1fr);
+  }
+}
+
+/* En punteros gruesos los controles de servicio y tabla mantienen un área
+   comfortable sin alterar la densidad de escritorio. */
+@media (pointer: coarse) {
+  .agentes-service-actions .btn,
+  .agentes-table-actions-cell .btn,
+  .agentes-form-actions .btn,
+  .agentes-create-form .btn,
+  .agentes-section-card .panel-card-head > .btn {
+    min-block-size: 44px;
+  }
+
+  .agentes-tabs .chip,
+  .agentes-template-list .chip {
+    min-block-size: 44px;
+  }
+
+  .agentes-option,
+  .agentes-provider-select,
+  .agentes-check-option {
+    min-block-size: 44px;
+  }
+
+  .agentes-form .input,
+  .agentes-create-form .input,
+  .agentes-create-form textarea {
+    min-block-size: 48px;
+  }
+}

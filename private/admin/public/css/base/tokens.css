@@ -1,0 +1,290 @@
+/* ==========================================================================
+   VEXI — TOKENS DE DISEÑO
+   --------------------------------------------------------------------------
+   Sistema de una sola fuente de verdad. Ningún componente debería inventar un
+   color, un radio, una sombra o una duración: todo se resuelve contra estas
+   variables.
+
+   Dirección visual
+   ----------------
+   Consola de precisión, no "dashboard de IA". Tres reglas gobiernan el panel:
+
+      1. Superficies planas y bordes de 1 px. La profundidad se comunica con
+         contraste de tono y separadores, no con sombras apiladas.
+      2. Un solo acento (lavanda Wexite #9FA0FD) reservado a foco, selección,
+         estado activo y una única acción primaria por vista.
+      3. Tipografía generosa. Texto de 16 px, títulos con escala real y
+         numerales tabulares para cualquier cifra.
+
+   Capas
+   -----
+     Primitivas  →  --brand-*, --neutral-*, --space-*, medidas literales
+     Semánticas  →  --text, --card, --border, --accent ... (cambian por tema)
+     Componente  →  --btn-*, --card-*, --input-* ... (lo que usan las hojas)
+
+   Los temas claro y oscuro redefinen la capa semántica en themes/.
+   ========================================================================== */
+
+:root {
+  /* ------------------------------------------------------------------
+     1. PRIMITIVAS — marca (lavanda Wexite #9FA0FD)
+     ------------------------------------------------------------------ */
+  --brand-50:  #f4f4ff;
+  --brand-100: #e8e8fe;
+  --brand-200: #cfcffd;
+  --brand-300: #b3b3fb;
+  --brand-400: #9fa0fd;   /* color oficial de la marca */
+  --brand-500: #8283ef;
+  --brand-600: #6465d6;
+  --brand-700: #4d4eae;
+  --brand-800: #3d3f85;
+  --brand-900: #2e3064;
+
+  /* ------------------------------------------------------------------
+     2. PRIMITIVAS — neutros fríos (escala zinc)
+     El lienzo no es blanco puro ni negro puro: el papel y el grafito
+     descansan la vista en sesiones largas.
+     ------------------------------------------------------------------ */
+  --neutral-0:   #ffffff;
+  --neutral-25:  #fafbfd;
+  --neutral-50:  #f5f6f9;
+  --neutral-100: #ededf2;
+  --neutral-200: #e2e3e9;
+  --neutral-300: #cfd0d8;
+  --neutral-400: #b4b5c2;
+  --neutral-500: #8b8c9c;
+  --neutral-600: #63637a;
+  --neutral-700: #45455c;
+  --neutral-800: #2a2a3c;
+  --neutral-850: #1f1f2c;
+  --neutral-900: #16161f;
+  --neutral-950: #0d0d13;
+
+  /* ------------------------------------------------------------------
+     3. TIPOGRAFÍA
+     Geist para interfaz, JetBrains Mono para cifras, rutas y comandos.
+     Escala con `clamp()` en los títulos: el panel se lee igual en un portátil
+     de 13" que en un monitor de 27".
+     ------------------------------------------------------------------ */
+  --font-sans: "Geist", ui-sans-serif, -apple-system, "Segoe UI Variable Text",
+    "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", "Cascadia Mono",
+    Consolas, monospace;
+
+  --fs-2xs: 10.5px;   /* etiquetas técnicas en mayúsculas */
+  --fs-xs:  11.5px;   /* metadatos, pies de tarjeta */
+  --fs-sm:  12.5px;   /* texto secundario */
+  --fs-md:  13.5px;   /* cuerpo denso, tablas */
+  --fs-base: 16px;    /* cuerpo por defecto (era 15 px) */
+  --fs-lg:  17px;
+  --fs-xl:  19px;
+  --fs-2xl: 23px;
+  --fs-3xl: 29px;
+  --fs-4xl: clamp(32px, 1.5vw + 24px, 40px);
+
+  --lh-tight: 1.2;
+  --lh-snug: 1.35;
+  --lh-normal: 1.55;
+  --lh-loose: 1.7;
+
+  --tracking-tighter: -.03em;
+  --tracking-tight: -.018em;
+  --tracking-normal: 0;
+  --tracking-wide: .055em;
+  --tracking-wider: .09em;
+
+  /* ------------------------------------------------------------------
+     4. ESPACIADO — ritmo de 4 px
+     ------------------------------------------------------------------ */
+  --sp-0: 0;
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-7: 32px;
+  --sp-8: 40px;
+  --sp-9: 56px;
+  --sp-10: 72px;
+
+  /* ------------------------------------------------------------------
+     5. RADIOS
+     Una familia corta y coherente: controles 6, tarjetas 10, paneles 14.
+     ------------------------------------------------------------------ */
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r: 8px;
+  --r-md: 10px;
+  --r-lg: 10px;
+  --r-xl: 14px;
+  --r-2xl: 20px;
+  --r-full: 999px;
+
+  --border-w: 1px;
+  --focus-ring: 2px solid var(--brand-ink);
+  --focus-offset: 2px;
+
+  /* ------------------------------------------------------------------
+     6. SOMBRAS
+     Sólo para elementos que flotan de verdad (modales, popovers, toasts).
+     Las tarjetas no llevan sombra: llevan borde.
+     ------------------------------------------------------------------ */
+  --shadow-1: 0 1px 2px rgba(16, 16, 24, .04);
+  --shadow-2: 0 8px 24px -12px rgba(16, 16, 24, .20), 0 2px 6px rgba(16, 16, 24, .05);
+  --shadow-3: 0 28px 64px -24px rgba(12, 12, 20, .32), 0 8px 20px rgba(12, 12, 20, .08);
+  --shadow-inset: inset 0 0 0 1px rgba(255, 255, 255, .04);
+
+  /* ------------------------------------------------------------------
+     7. MOVIMIENTO
+     120–320 ms. Una entrada se siente viva; medio segundo se siente lento.
+     ------------------------------------------------------------------ */
+  --ease: cubic-bezier(.4, 0, .2, 1);
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --ease-in-out: cubic-bezier(.65, 0, .35, 1);
+  --ease-spring: cubic-bezier(.34, 1.4, .64, 1);
+  --dur-1: 140ms;
+  --dur-2: 180ms;
+  --dur-3: 220ms;
+  --dur-4: 280ms;
+
+  /* ------------------------------------------------------------------
+     8. LAYOUT
+     ------------------------------------------------------------------ */
+  --sidebar-w: 240px;
+  --sidebar-w-compact: 64px;
+  --topbar-h: 60px;
+  --gutter: clamp(18px, 1.5vw + 10px, 36px);
+  --content-max: 1680px;
+  --reading-max: 72ch;
+  --control-h: 38px;
+  --control-h-sm: 30px;
+  --icon-xs: 13px;
+  --icon-sm: 16px;
+  --icon-md: 18px;
+  --icon-lg: 22px;
+
+  /* ------------------------------------------------------------------
+     9. CAPAS
+     ------------------------------------------------------------------ */
+  --z-base: 0;
+  --z-overlay: 40;
+  --z-sidebar: 45;
+  --z-topbar: 30;
+  --z-popover: 60;
+  --z-modal: 80;
+  --z-toast: 90;
+
+  /* ------------------------------------------------------------------
+     10. CÓDIGO (tema claro por defecto)
+     ------------------------------------------------------------------ */
+  --code-bg: #f7f8fb;
+  --code-header-bg: #eef0f6;
+  --code-border: #dfe3ec;
+  --code-text: #1f2230;
+  --code-text-muted: #5a6072;
+  --code-hover: rgba(20, 22, 34, .05);
+  --code-shadow: 0 1px 2px rgba(16, 16, 24, .05);
+
+  color-scheme: light;
+}
+
+/* --------------------------------------------------------------------------
+   CAPA SEMÁNTICA — tema claro
+   themes/light.css repite estos valores para que la elección explícita
+   "claro" gane siempre sobre la preferencia del sistema operativo.
+   -------------------------------------------------------------------------- */
+:root {
+  --canvas: var(--neutral-50);
+  --canvas-sunken: var(--neutral-100);
+  --card: var(--neutral-0);
+  --card-hover: var(--neutral-25);
+  --fill: var(--neutral-100);
+  --fill-strong: var(--neutral-200);
+  --border: var(--neutral-200);
+  --border-strong: var(--neutral-300);
+
+  --text: #121218;
+  --text-muted: #555564;
+  --text-faint: #7a7a8c;
+  --placeholder: #9a9aab;
+
+  --sidebar-bg: #0e0e14;
+  --sidebar-text: #edeef4;
+  --sidebar-text-dim: #9494aa;
+  --sidebar-border: #1c1c26;
+  --sidebar-fill: #17171f;
+  --sidebar-fill-hover: #20202c;
+
+  --brand: var(--brand-400);
+  --brand-strong: var(--brand-500);
+  --brand-ink: var(--brand-700);
+  --brand-ink-hover: var(--brand-800);
+  --brand-softer: var(--brand-50);
+  --brand-border: var(--brand-200);
+  --brand-text: var(--brand-800);
+  --on-brand: #ffffff;
+
+  --primary: var(--brand-700);
+  --primary-hover: var(--brand-800);
+  --primary-active: var(--brand-900);
+  --on-primary: #ffffff;
+
+  --success: #157a4c;
+  --success-bg: #e9f6ef;
+  --success-border: #bfe4d1;
+  --warning: #8a5a12;
+  --warning-bg: #fdf4e6;
+  --warning-border: #eeddba;
+  --danger: #b3261e;
+  --danger-bg: #fdecea;
+  --danger-border: #f3cac5;
+  --info: #1f6f8b;
+  --info-bg: #e8f3f7;
+  --info-border: #c2dfe9;
+
+  /* Alias heredados: el CSS existente habla en "sage/sky/ochre/brick" */
+  --sage: var(--success);
+  --sage-bg: var(--success-bg);
+  --sage-border: var(--success-border);
+  --sky: var(--info);
+  --sky-bg: var(--info-bg);
+  --sky-border: var(--info-border);
+  --ochre: var(--warning);
+  --ochre-bg: var(--warning-bg);
+  --ochre-border: var(--warning-border);
+  --brick: var(--danger);
+  --brick-bg: var(--danger-bg);
+  --brick-border: var(--danger-border);
+}
+
+/* --------------------------------------------------------------------------
+   COMPONENTES — tokens de tercer nivel
+   Aquí vive la personalidad: un solo lugar decide cómo se ve un botón, una
+   tarjeta o un campo en todo el panel.
+   -------------------------------------------------------------------------- */
+:root {
+  /* Tarjeta / panel */
+  --card-pad: var(--sp-4);
+  --card-pad-lg: var(--sp-5);
+  --card-head-pad: var(--sp-3) var(--sp-4);
+  --card-radius: var(--r-lg);
+  --card-border: var(--border);
+  --card-shadow: none;
+
+  /* Control */
+  --btn-radius: var(--r-sm);
+  --btn-pad-y: 8px;
+  --btn-pad-x: 14px;
+  --btn-h: var(--control-h);
+  --btn-h-sm: var(--control-h-sm);
+
+  /* Campo */
+  --input-radius: var(--r-sm);
+  --input-h: var(--control-h);
+  --input-pad-x: var(--sp-3);
+
+  /* Superficie hundida (código, log, bloques de datos) */
+  --sunken-bg: var(--canvas-sunken);
+  --sunken-border: var(--border);
+}

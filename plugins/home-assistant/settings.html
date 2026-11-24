@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title data-plugin-i18n="document.title">Home Assistant — Configuración</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+</head>
+<body data-plugin-id="home-assistant">
+<div class="wrap">
+  <main class="jps-page" aria-labelledby="jps-titulo">
+
+    <header class="jps-hero">
+      <span class="jps-hero__icono" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10.5V20h13v-9.5"/><path d="M10 20v-5h4v5"/></svg>
+      </span>
+      <div class="jps-hero__texto">
+        <p class="jps-hero__etiqueta" data-plugin-i18n="hero.eyebrow">Integración · Hogar inteligente</p>
+        <h1 id="jps-titulo">Home Assistant</h1>
+        <p class="jps-hero__lede" data-plugin-i18n="hero.lede">Conectá Vexi con tu instancia y declará las entidades que querés controlar por voz. Los cambios se guardan al confirmar.</p>
+      </div>
+      <span class="jps-hero__distintivo">v1.1</span>
+    </header>
+
+    <form id="form-config" novalidate aria-labelledby="jps-titulo">
+
+      <section class="jps-seccion" aria-labelledby="titulo-conexion">
+        <div class="jps-seccion__head">
+          <div>
+            <p class="jps-seccion__num" data-plugin-i18n="section.connection.number">01 · Conexión</p>
+            <h2 id="titulo-conexion" data-plugin-i18n="section.connection.title">Datos de acceso</h2>
+            <p class="jps-seccion__desc" data-plugin-i18n="section.connection.description">Vexi usa un token de larga duración para consultar y accionar tus entidades.</p>
+          </div>
+        </div>
+        <div class="jps-seccion__body">
+          <div class="info-box" data-plugin-i18n="info.getToken" data-plugin-i18n-html="1"><strong>Cómo obtener el token:</strong> en Home Assistant, abrí tu perfil (abajo a la izquierda) → pestaña <strong>Long-Lived Access Tokens</strong> → <strong>Create Token</strong>. Copialo y pegalo acá; se muestra una sola vez.</div>
+          <fieldset class="jps-grupo">
+            <legend class="visually-hidden" data-plugin-i18n="legend.connection">URL y token de Home Assistant</legend>
+            <div class="jps-grid">
+              <div class="field">
+                <label for="base_url" data-plugin-i18n="label.url">URL de Home Assistant</label>
+                <div class="jps-input">
+                  <input type="text" class="input mono" id="base_url" name="base_url"
+                    placeholder="http://homeassistant.local:8123" autocomplete="url" autocorrect="off" autocapitalize="none" spellcheck="false"
+                    aria-describedby="hint-base_url" data-desc="hint-base_url" data-error="error-base_url" aria-invalid="false" required>
+                </div>
+                <p class="hint" id="hint-base_url" data-plugin-i18n="hint.url">Dirección local o cloud, con esquema <code>http://</code> o <code>https://</code>. Sin barra al final.</p>
+                <p class="jps-error" id="error-base_url" role="alert" hidden></p>
+              </div>
+              <div class="field">
+                <label for="token" data-plugin-i18n="label.token">Long-Lived Access Token</label>
+                <div class="jps-input jps-input--revelable">
+                  <input type="password" class="input mono" id="token" name="token"
+                    placeholder="eyJ0eXAiOiJKV1Qi..." data-plugin-i18n-placeholder="placeholder.token" autocomplete="new-password"
+                    aria-describedby="hint-token">
+                  <button type="button" class="jps-revelar" id="revelar-token" data-target="token" aria-pressed="false"><span data-plugin-i18n="common.show">Mostrar</span></button>
+                </div>
+                <p class="hint" id="hint-token" data-plugin-i18n="hint.token">Se envía como <code>Authorization: Bearer</code>. Si aparece <code>••••</code>, se conserva el valor guardado.</p>
+              </div>
+            </div>
+          </fieldset>
+        </div>
+      </section>
+
+      <section class="jps-seccion" aria-labelledby="titulo-dispositivos">
+        <div class="jps-seccion__head">
+          <div>
+            <p class="jps-seccion__num" data-plugin-i18n="section.devices.number">02 · Dispositivos</p>
+            <h2 id="titulo-dispositivos" data-plugin-i18n="section.devices.title">Entidades expuestas</h2>
+            <p class="jps-seccion__desc" data-plugin-i18n="section.devices.description">Cada entidad necesita un <code>entity_id</code>. El nombre y los alias son opcionales y ayudan a que Vexi la reconozca.</p>
+          </div>
+        </div>
+        <div class="jps-seccion__body">
+          <div class="info-box" data-plugin-i18n="info.entityId" data-plugin-i18n-html="1">Copiá el <code>entity_id</code> desde <strong>Herramientas de desarrollador → Estados</strong>. Ejemplo: <code>light.cocina</code>.</div>
+          <div class="toolbar">
+            <span class="count-tag" id="count" aria-live="off"></span>
+            <button type="button" class="btn btn-outline" id="btn-add">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              <span data-plugin-i18n="button.addDevice">Nuevo dispositivo</span>
+            </button>
+          </div>
+          <div class="table-wrap" role="region" tabindex="0" aria-labelledby="caption-dispositivos">
+            <table class="responsive">
+              <caption class="visually-hidden" id="caption-dispositivos" data-plugin-i18n="caption.devices">Dispositivos configurados de Home Assistant</caption>
+              <thead>
+                <tr>
+                  <th scope="col" id="th-entidad" data-plugin-i18n="table.entityId">entity_id</th>
+                  <th scope="col" id="th-nombre" data-plugin-i18n="table.name">Nombre</th>
+                  <th scope="col" id="th-alias" data-plugin-i18n="table.aliases">Alias (separados por coma)</th>
+                  <th scope="col"><span class="visually-hidden" data-plugin-i18n="common.actions">Acciones</span></th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <footer class="jps-footer">
+        <p class="jps-estado" id="estado" role="status" aria-live="polite" aria-atomic="true" data-tipo="cargando">
+          <span class="jps-estado__punto" aria-hidden="true"></span>
+          <span id="estado-texto" data-plugin-i18n="common.loading">Cargando configuración…</span>
+        </p>
+        <div class="jps-acciones">
+          <button type="button" class="btn btn-ghost" id="btn-reload"><span data-plugin-i18n="common.reload">Recargar</span></button>
+          <button type="submit" class="btn btn-primary" id="btn-save"><span data-plugin-i18n="common.save">Guardar cambios</span></button>
+        </div>
+      </footer>
+
+    </form>
+  </main>
+</div>
+
+<div class="toast" id="toast" aria-hidden="true"><span class="dot"></span><span id="toast-msg"></span></div>
+
+<script src="/plugin-settings-i18n.js?v=2"></script>
+<script>
+  "use strict";
+
+  const I18N = window.PluginSettingsI18n;
+  const PLUGIN_ID = "home-assistant";
+  const parametrosUrl = new URLSearchParams(window.location.search);
+  let lang = I18N.normalizarIdioma(parametrosUrl.get("lang") || document.documentElement.lang);
+  let nonce = parametrosUrl.get("nonce") || "";
+  const origenPadre = (() => {
+    const candidato = parametrosUrl.get("parentOrigin") || "";
+    if (!candidato) return "";
+    try {
+      const url = new URL(candidato);
+      return ["http:", "https:"].includes(url.protocol) ? url.origin : "";
+    } catch {
+      return "";
+    }
+  })();
+  const $ = (id) => document.getElementById(id);
+  const $form = $("form-config");
+  const $base = $("base_url");
+  const $token = $("token");
+  const $rows = $("rows");
+  const $count = $("count");
+  const $btnAdd = $("btn-add");
+  const $btnSave = $("btn-save");
+  const $btnReload = $("btn-reload");
+  const $toast = $("toast");
+  const $toastMsg = $("toast-msg");
+  const $estado = $("estado");
+  const $estadoTexto = $("estado-texto");
+
+  const ICONO_BORRAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2M6.5 7l.8 12a1 1 0 001 1h7.4a1 1 0 001-1l.8-12"/></svg>';
+
+  function t(clave, params = {}) {
+    return I18N.traducir(PLUGIN_ID, lang, clave, params);
+  }
+
+  function plural(clave, cantidad) {
+    return I18N.traducirPlural(PLUGIN_ID, lang, clave, cantidad);
+  }
+
+  function esc(s) {
+    return String(s ?? "").replace(/[&<>"']/g, (c) => ({
+      "&": "&#38;", "<": "&#60;", ">": "&#62;", '"': "&#34;", "'": "'"
+    }[c]));
+  }
+
+  let estado = { base_url: "", token: "", entidades: [] };
+  let toastTimer = null;
+  let toastClave = null;
+  let toastParams = {};
+  let toastEsError = false;
+  let estadoClave = "common.loading";
+  let estadoParams = {};
+  let estadoTipo = "cargando";
+
+  const puente = I18N.crearPuenteConfiguracion({
+    nonce,
+    parentOrigin: origenPadre,
+    getIdioma: () => lang,
+    onMensaje: (msg) => procesarMensaje(msg),
+  });
+
+  function enviar(mensaje) {
+    puente.enviar(mensaje);
+  }
+
+  function fijarEstado(clave, tipo, params = {}) {
+    estadoClave = clave;
+    estadoParams = params;
+    estadoTipo = tipo || "info";
+    $estadoTexto.textContent = t(clave, params);
+    $estado.dataset.tipo = estadoTipo;
+  }
+
+  function feedback(clave, esError, params = {}) {
+    fijarEstado(clave, esError ? "error" : "ok", params);
+    toastClave = clave;
+    toastParams = params;
+    toastEsError = esError;
+    $toastMsg.textContent = t(clave, params);
+    $toast.className = "toast show" + (esError ? " err" : "");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { $toast.className = "toast"; }, 3200);
+  }
+
+  function fijarError(input, clave, params = {}) {
+    const error = input.dataset.error ? $(input.dataset.error) : null;
+    if (!error) return;
+    if (clave) {
+      error.textContent = t(clave, params);
+      error.hidden = false;
+      input.setAttribute("aria-invalid", "true");
+      input.dataset.errorKey = clave;
+      input.dataset.errorParams = JSON.stringify(params);
+      const ids = new Set((input.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean));
+      ids.add(error.id);
+      input.setAttribute("aria-describedby", Array.from(ids).join(" "));
+    } else {
+      error.hidden = true;
+      error.textContent = "";
+      input.setAttribute("aria-invalid", "false");
+      delete input.dataset.errorKey;
+      delete input.dataset.errorParams;
+      const base = input.dataset.desc || "";
+      if (base) input.setAttribute("aria-describedby", base);
+      else input.removeAttribute("aria-describedby");
+    }
+  }
+
+  function refrescarErrores() {
+    document.querySelectorAll("[data-error-key]").forEach((input) => {
+      let params = {};
+      try { params = JSON.parse(input.dataset.errorParams || "{}"); } catch {}
+      const error = input.dataset.error ? $(input.dataset.error) : null;
+      if (error) error.textContent = t(input.dataset.errorKey, params);
+    });
+  }
+
+  function marcarFila(input, invalido) {
+    input.classList.toggle("jps-invalid", !!invalido);
+    input.setAttribute("aria-invalid", invalido ? "true" : "false");
+  }
+
+  function actualizarContador() {
+    $count.textContent = plural("count.devices", estado.entidades.length);
+  }
+
+  function render(sincronizarCampos = false) {
+    // Los cambios del usuario en conexión se conservan al añadir o quitar filas.
+    if (sincronizarCampos) {
+      $base.value = estado.base_url || "";
+      $token.value = estado.token || "";
+    }
+    actualizarContador();
+
+    if (!estado.entidades.length) {
+      $rows.innerHTML = '<tr><td colspan="4" class="empty-state" data-plugin-i18n="empty.devices">' + esc(t("empty.devices")) + "</td></tr>";
+    } else {
+      $rows.innerHTML = estado.entidades.map((entidad, i) => `
+        <tr>
+          <td data-label="${esc(t("table.entityId"))}" data-plugin-i18n-label="table.entityId"><input type="text" class="input mono inp-id" name="entity_id" data-i="${i}" value="${esc(entidad.entity_id)}" placeholder="${esc(t("placeholder.entityId"))}" data-plugin-i18n-placeholder="placeholder.entityId" aria-labelledby="th-entidad" aria-invalid="false"></td>
+          <td data-label="${esc(t("table.name"))}" data-plugin-i18n-label="table.name"><input type="text" class="input inp-nombre" name="nombre" data-i="${i}" value="${esc(entidad.nombre)}" placeholder="${esc(t("placeholder.name"))}" data-plugin-i18n-placeholder="placeholder.name" aria-labelledby="th-nombre"></td>
+          <td data-label="${esc(t("table.aliases"))}" data-plugin-i18n-label="table.aliases"><input type="text" class="input inp-alias" name="alias" data-i="${i}" value="${esc((entidad.aliases || []).join(", "))}" placeholder="${esc(t("placeholder.aliases"))}" data-plugin-i18n-placeholder="placeholder.aliases" aria-labelledby="th-alias"></td>
+          <td data-label="${esc(t("common.actions"))}" data-plugin-i18n-label="common.actions"><button type="button" class="btn-icon btn-del" data-i="${i}" aria-label="${esc(t("row.remove", { n: i + 1 }))}" data-plugin-i18n-aria="row.remove" data-plugin-i18n-params='{"n":${i + 1}}'>${ICONO_BORRAR}</button></td>
+        </tr>`).join("");
+    }
+
+    $rows.querySelectorAll(".inp-id").forEach((el) => {
+      el.addEventListener("input", () => {
+        estado.entidades[+el.dataset.i].entity_id = el.value.trim();
+        marcarFila(el, false);
+      });
+    });
+    $rows.querySelectorAll(".inp-nombre").forEach((el) => {
+      el.addEventListener("input", () => { estado.entidades[+el.dataset.i].nombre = el.value; });
+    });
+    $rows.querySelectorAll(".inp-alias").forEach((el) => {
+      el.addEventListener("input", () => {
+        estado.entidades[+el.dataset.i].aliases = el.value.split(",").map((s) => s.trim()).filter(Boolean);
+      });
+    });
+    $rows.querySelectorAll(".btn-del").forEach((el) => {
+      el.addEventListener("click", () => {
+        estado.entidades.splice(+el.dataset.i, 1);
+        render();
+        ($rows.querySelector(".inp-id") || $btnAdd).focus();
+      });
+    });
+  }
+
+  function aplicarIdioma() {
+    I18N.aplicar(document, PLUGIN_ID, lang);
+    document.querySelectorAll(".jps-revelar").forEach(actualizarBotonRevelar);
+    actualizarContador();
+    fijarEstado(estadoClave, estadoTipo, estadoParams);
+    refrescarErrores();
+    if (toastClave) {
+      $toastMsg.textContent = t(toastClave, toastParams);
+      $toast.className = "toast show" + (toastEsError ? " err" : "");
+    }
+  }
+
+  function cambiarIdioma(nuevo) {
+    lang = I18N.normalizarIdioma(nuevo);
+    aplicarIdioma();
+  }
+
+  function guardar() {
+    fijarError($base, "");
+    let primeraFalla = null;
+    const base = $base.value.trim().replace(/\/+$/, "");
+
+    if (!base) {
+      fijarError($base, "common.urlRequired", { product: "Home Assistant" });
+      primeraFalla = $base;
+    } else {
+      try {
+        const url = new URL(base);
+        if (!/^https?:$/.test(url.protocol)) throw new Error("protocolo");
+      } catch {
+        fijarError($base, "common.urlComplete", { example: "http://homeassistant.local:8123" });
+        primeraFalla = $base;
+      }
+    }
+
+    estado.base_url = base;
+    estado.token = $token.value;
+
+    const entidades = estado.entidades
+      .filter((e) => e.entity_id)
+      .map((e) => ({
+        entity_id: e.entity_id.trim(),
+        nombre: (e.nombre || "").trim(),
+        aliases: Array.isArray(e.aliases) ? e.aliases : [],
+      }));
+
+    if (!entidades.length) {
+      feedback("error.needDevice", true);
+      primeraFalla = $rows.querySelector(".inp-id") || $btnAdd;
+    }
+
+    if (primeraFalla) {
+      primeraFalla.focus();
+      return;
+    }
+
+    estado.entidades = entidades;
+    $btnSave.disabled = true;
+    fijarEstado("common.saving", "cargando");
+    enviar({
+      type: "vexi:setConfig",
+      lang,
+      values: {
+        base_url: estado.base_url,
+        token: estado.token,
+        entidades: JSON.stringify(entidades),
+      },
+    });
+  }
+
+  $form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    guardar();
+  });
+
+  $base.addEventListener("input", () => fijarError($base, ""));
+
+  $btnAdd.addEventListener("click", () => {
+    estado.entidades.push({ entity_id: "", nombre: "", aliases: [] });
+    render();
+    const nuevaFila = $rows.querySelectorAll("tr");
+    (nuevaFila[nuevaFila.length - 1]?.querySelector(".inp-id") || $btnAdd).focus();
+  });
+
+  $btnReload.addEventListener("click", () => {
+    fijarEstado("common.reloading", "cargando");
+    enviar({ type: "vexi:getConfig", lang });
+  });
+
+  function actualizarBotonRevelar(boton) {
+    const input = $(boton.dataset.target);
+    if (!input) return;
+    const mostrar = input.type === "text";
+    const etiqueta = boton.querySelector("span") || boton;
+    etiqueta.textContent = t(mostrar ? "common.hide" : "common.show");
+    boton.setAttribute("aria-pressed", String(mostrar));
+  }
+
+  document.querySelectorAll(".jps-revelar").forEach((boton) => {
+    boton.addEventListener("click", () => {
+      const input = $(boton.dataset.target);
+      if (!input) return;
+      input.type = input.type === "password" ? "text" : "password";
+      actualizarBotonRevelar(boton);
+    });
+  });
+
+  function procesarMensaje(msg) {
+    if (!msg.type || !msg.type.startsWith("vexi:")) return;
+
+    if (msg.type === "vexi:lang") {
+      cambiarIdioma(msg.lang);
+      return;
+    }
+    if (msg.lang) cambiarIdioma(msg.lang);
+
+    if (msg.type === "vexi:config") {
+      const values = msg.values || {};
+      let entidades = [];
+      try {
+        const raw = values.entidades;
+        const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+        if (Array.isArray(parsed)) {
+          entidades = parsed.map((e) => ({
+            entity_id: String(e.entity_id || ""),
+            nombre: String(e.nombre || ""),
+            aliases: Array.isArray(e.aliases) ? e.aliases.map(String) : [],
+          }));
+        }
+      } catch {}
+      estado = {
+        base_url: String(values.base_url || ""),
+        token: String(values.token || ""),
+        entidades,
+      };
+      fijarError($base, "");
+      render(true);
+      fijarEstado("common.loaded", "info");
+      return;
+    }
+
+    if (msg.type === "vexi:setConfigOk") {
+      $btnSave.disabled = false;
+      feedback("common.saved", false);
+      return;
+    }
+
+    if (msg.type === "vexi:setConfigError") {
+      $btnSave.disabled = false;
+      const codigo = msg.errorCode ? t(msg.errorCode, msg.errorParams || {}) : "";
+      const detalle = codigo && codigo !== msg.errorCode ? codigo : String(msg.error || "");
+      feedback("common.errorPrefix", true, { error: detalle });
+      return;
+    }
+
+    if (msg.type === "vexi:theme") {
+      document.documentElement.setAttribute("data-theme", msg.theme === "light" ? "light" : "dark");
+    }
+  }
+
+  window.addEventListener("pagehide", () => puente.cerrar(), { once: true });
+  render(true);
+  aplicarIdioma();
+  enviar({ type: "vexi:ready", lang });
+</script>
+</body>
+</html>

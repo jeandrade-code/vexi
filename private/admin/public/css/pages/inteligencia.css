@@ -1,0 +1,288 @@
+/* ==================================================================
+   INTELIGENCIA / MEMORIA — estilos de las vistas de fase 2.
+   Tablas adaptadas por contenedor (no por viewport) y mensajes de
+   error anunciados sin ruido para lectores de pantalla.
+   ================================================================== */
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.int-view .org-form-grid { align-items: start; }
+
+.int-error-msg { display: none; color: var(--danger); font-size: .82rem; }
+:is(:user-invalid, [aria-invalid="true"]) ~ .int-error-msg { display: block; }
+:is(:user-invalid, [aria-invalid="true"]) {
+  border-color: var(--danger);
+  background-color: var(--danger-bg);
+}
+
+.int-resultado[data-seccion] { cursor: default; }
+.int-resultado .pill { text-transform: none; }
+
+/* ---------- Tablas responsive por contenedor ---------- */
+.int-table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(520px, 78dvh);
+  container: int-table / inline-size;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--card);
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+
+.int-table-wrapper:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.int-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  inline-size: 100%;
+  max-inline-size: 100%;
+  font-size: var(--fs-md);
+}
+
+.int-table caption { text-align: start; }
+
+.int-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+}
+
+.int-table thead th {
+  background: var(--fill);
+  padding: .65rem .8rem;
+  text-align: start;
+  white-space: nowrap;
+  border-block-end: 1px solid var(--border);
+}
+
+.int-table tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--card);
+  text-align: start;
+  padding: .6rem .8rem;
+  white-space: nowrap;
+  border-inline-end: 1px solid var(--border);
+}
+
+.int-table td {
+  padding: .6rem .8rem;
+  white-space: nowrap;
+  border-block-end: 1px solid var(--border);
+}
+
+.int-table td[data-label]::before { content: none; }
+
+@container int-table (inline-size < 620px) {
+  .int-table,
+  .int-table tbody,
+  .int-table tr,
+  .int-table th,
+  .int-table td { display: block; }
+
+  /* El encabezado sigue en el árbol de accesibilidad: sólo se oculta
+     visualmente para que la vista compacta no repita los rótulos. */
+  .int-table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .int-table tbody tr {
+    margin-block-end: 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+  }
+
+  .int-table tbody th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    background: var(--fill);
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--border);
+    white-space: normal;
+  }
+
+  .int-table td {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    border-block-end: 1px solid var(--border);
+  }
+
+  .int-table td[data-label]::before {
+    content: attr(data-label) ": ";
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+}
+
+/* ---------- Historial: una fila por turno ---------- */
+.int-his-table-wrapper {
+  container: int-historial / inline-size;
+}
+
+.int-table-historial {
+  table-layout: fixed;
+}
+
+.int-table-historial th,
+.int-table-historial td {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.int-table-historial tbody th { white-space: normal; }
+
+.int-table-historial :is(th, td):nth-child(1) { inline-size: 2.75rem; }
+.int-table-historial :is(th, td):nth-child(2) { inline-size: 9.5rem; }
+.int-table-historial :is(th, td):nth-child(3) { inline-size: 5.5rem; }
+.int-table-historial :is(th, td):nth-child(4) { inline-size: 5.5rem; }
+.int-table-historial :is(th, td):nth-child(7) { inline-size: 8rem; }
+.int-table-historial :is(th, td):nth-child(8) { inline-size: 6.5rem; }
+
+.int-table-historial td:nth-child(5),
+.int-table-historial td:nth-child(6),
+.int-table-historial td:nth-child(7) {
+  white-space: normal;
+}
+
+.int-table-historial .pill {
+  display: inline-block;
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.int-his-select-col { text-align: center !important; }
+.int-his-item {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  accent-color: var(--brand);
+}
+
+.int-his-borrar-turno { white-space: nowrap; }
+.int-his-borrar-turno:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+@container int-historial (inline-size < 900px) {
+  .int-table-historial,
+  .int-table-historial tbody,
+  .int-table-historial tr,
+  .int-table-historial th,
+  .int-table-historial td { display: block; }
+
+  .int-table-historial thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .int-table-historial tbody tr {
+    margin-block-end: var(--sp-4);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+  }
+
+  .int-table-historial tbody th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    background: var(--fill);
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--border);
+    white-space: normal;
+  }
+
+  .int-table-historial :is(th, td) {
+    inline-size: auto;
+    max-inline-size: 100%;
+  }
+
+  .int-table-historial td {
+    min-inline-size: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    border-block-end: 1px solid var(--border);
+  }
+
+  .int-table-historial td[data-label]::before {
+    content: attr(data-label) ": ";
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+
+  .int-table-historial .int-his-borrar-turno { white-space: normal; }
+}
+
+/* ---------- Filtros y resumen ---------- */
+.int-filtros { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+/* Color, borde, radio y foco los aporta la capa base de forms.css. */
+.int-filtros select,
+.int-search-form input { min-block-size: 44px; }
+
+.int-resumen { display: flex; flex-wrap: wrap; gap: .4rem; margin-block-start: .8rem; }
+
+.int-search-form {
+  display: flex;
+  align-items: start;
+  gap: .6rem;
+  flex-wrap: wrap;
+}
+.int-search-form input { flex: 1 1 18rem; }
+
+/* ---------- Historial: selección y borrado masivo ---------- */
+.int-filtros input[type="search"] { min-block-size: 44px; min-inline-size: 12rem; }
+
+.int-his-acciones {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  border-block-end: 1px solid var(--border);
+}
+
+.int-his-check-all {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.int-table tbody tr.is-selected { background: var(--brand-softer); }
+.int-table tbody tr.is-selected td,
+.int-table tbody tr.is-selected th { background: var(--brand-softer); }
+.int-his-celda-check,
+.int-table tbody th + td.int-his-celda-check { position: static; white-space: nowrap; }
+
+/* ---------- Buscador: chips de tipo ---------- */
+.int-bus-filtros { margin-block-start: var(--sp-3); }

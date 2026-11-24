@@ -1,0 +1,446 @@
+/* ==========================================================================
+   SIDEBAR
+   Grafito con acento lavanda. Es la identidad del panel: marca arriba,
+   navegación agrupada en el centro, preferencias al pie. En estado compacto
+   se conservan sólo los iconos.
+
+   Jerarquía: el grupo se rotula en versalitas mono y sus páginas cuelgan
+   debajo con un riel de 2 px a la izquierda. El ítem activo lleva un
+   rectángulo lavanda de 3 px pegado al borde de la barra: es la señal más
+   económica de "estás aquí".
+   ========================================================================== */
+
+.sidebar {
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--sidebar-bg);
+  color: var(--sidebar-text);
+  border-right: var(--border-w) solid var(--sidebar-border);
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  z-index: var(--z-sidebar);
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  transition: transform var(--dur-3) var(--ease-out), opacity var(--dur-2) var(--ease);
+}
+
+/* ---------- Marca ---------- */
+.sidebar-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-4) var(--sp-3) var(--sp-3);
+}
+
+.brand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  min-width: 0;
+  flex: 1;
+  text-decoration: none;
+  border-radius: var(--r-sm);
+}
+
+.brand-mark {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  color: var(--brand-400, #9FA0FD);
+}
+
+.brand-logo {
+  display: block;
+  flex-shrink: 0;
+}
+
+.brand-logo {
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+.brand-logo-full {
+  height: 43px;
+  width: auto;
+  max-width: 168px;
+}
+
+.brand-logo-icon {
+  width: 23px;
+  height: 23px;
+  display: none;
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.brand-text .role {
+  font-size: var(--fs-xs);
+  color: var(--sidebar-text-dim);
+  line-height: 1.25;
+  overflow-wrap: break-word;
+}
+
+/* Cierre del cajón: sólo existe en ventanas angostas. */
+.sidebar-close {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  display: none;
+  cursor: pointer;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: var(--r-sm);
+  color: var(--sidebar-text-dim);
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+
+.sidebar-close svg { width: var(--icon-md); height: var(--icon-md); }
+.sidebar-close:hover { background: var(--sidebar-fill-hover); color: var(--sidebar-text); }
+.sidebar-close:focus-visible { outline: 2px solid var(--brand-300); outline-offset: 1px; }
+
+/* Botón que alterna el estado de la navegación */
+.sidebar-collapse {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: var(--r-sm);
+  color: var(--sidebar-text-dim);
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+
+.sidebar-collapse svg { width: var(--icon-sm); height: var(--icon-sm); }
+.sidebar-collapse:hover { background: var(--sidebar-fill-hover); color: var(--sidebar-text); }
+.sidebar-collapse:focus-visible { outline: 2px solid var(--brand-300); outline-offset: 1px; }
+
+/* La raya interior del icono viaja al lado opuesto, como un interruptor:
+   izquierda = menú visible, derecha = menú compacto u oculto. */
+.nav-toggle .nav-divider,
+.sidebar-collapse .nav-divider {
+  transition: transform var(--dur-2) var(--ease-out);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.app-shell[data-nav-state="hidden"] .nav-toggle .nav-divider,
+.app-shell[data-nav-state="compact"] .sidebar-collapse .nav-divider {
+  transform: translateX(6px);
+}
+
+/* ---------- Navegación ----------
+   Siete filas: Inicio y los seis grupos. Cada fila lleva su icono y su
+   rótulo; el resto de páginas del grupo vive en la subnavegación.
+
+   Jerarquía: fila de 36 px, icono de 18 px, texto de 13.5 px. El ítem
+   activo lleva un riel lavanda de 3 px pegado al borde de la barra.
+   -------------------------------------------------------------------------- */
+.sidebar-nav {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--sp-2) var(--sp-2) var(--sp-4);
+  scrollbar-width: thin;
+  scrollbar-color: var(--sidebar-border) transparent;
+}
+
+.sidebar-nav::-webkit-scrollbar { width: 8px; }
+.sidebar-nav::-webkit-scrollbar-thumb { background: var(--sidebar-border); border-radius: var(--r-full); }
+
+.nav-group { display: flex; flex-direction: column; gap: 1px; }
+
+/* La fila de navegación: es el único control del menú principal. */
+.nav-group-label,
+.nav-item {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: 9px var(--sp-2);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-md);
+  font-weight: 500;
+  color: var(--sidebar-text-dim);
+  position: relative;
+  white-space: nowrap;
+  transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+
+.nav-group-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 var(--icon-md);
+  color: inherit;
+}
+
+.nav-group-icon svg,
+.nav-item svg { width: var(--icon-md); height: var(--icon-md); }
+
+.nav-group-texto,
+.nav-item > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nav-group-label:hover,
+  .nav-item:hover { background: var(--sidebar-fill-hover); color: var(--sidebar-text); }
+}
+
+.nav-group-label:focus-visible,
+.nav-item:focus-visible {
+  outline: 2px solid var(--brand-300);
+  outline-offset: -2px;
+}
+
+/* Indicador de sección activa: riel lavanda pegado al borde + texto pleno */
+.nav-group-label.active,
+.nav-item.active {
+  background: color-mix(in srgb, var(--brand) 14%, transparent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.nav-group-label.active::before,
+.nav-item.active::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -8px;
+  top: 50%;
+  translate: 0 -50%;
+  width: 3px;
+  height: 20px;
+  border-radius: var(--r-full);
+  background: var(--brand);
+}
+
+/* Variante compacta: la fila es sólo el icono. */
+.nav-group-label.compact,
+.nav-item.compact { justify-content: center; padding: 10px 0; }
+
+/* ---------- Pie: preferencias ---------- */
+.sidebar-foot {
+  border-top: var(--border-w) solid var(--sidebar-border);
+  padding: var(--sp-2) var(--sp-2) calc(var(--sp-3) + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.sidebar-foot .sidebar-quick-action { flex: 1; min-width: 0; }
+.sidebar-foot .sidebar-tour,
+.sidebar-foot .sidebar-update { width: 34px; flex: 0 0 34px; padding: 0; }
+
+.sidebar-quick-action,
+.sidebar-tour,
+.sidebar-update,
+.theme-toggle-single {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  box-sizing: border-box;
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  padding: 7px var(--sp-2);
+  border-radius: var(--r-sm);
+  border: 1px solid transparent;
+  font-size: var(--fs-sm);
+  color: var(--sidebar-text-dim);
+  transition: color var(--dur-1) var(--ease), background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
+}
+
+.sidebar-quick-action {
+  width: 100%;
+  justify-content: flex-start;
+  border-color: var(--sidebar-border);
+  background: var(--sidebar-fill);
+}
+
+.sidebar-quick-action.active {
+  border-color: color-mix(in srgb, var(--brand) 40%, var(--sidebar-border));
+  background: color-mix(in srgb, var(--brand) 13%, var(--sidebar-fill));
+  color: var(--sidebar-text);
+}
+
+.sidebar-quick-action svg,
+.sidebar-tour svg,
+.sidebar-update svg,
+.theme-toggle-single svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  flex-shrink: 0;
+}
+
+.sidebar-quick-action:hover,
+.sidebar-tour:hover,
+.sidebar-update:hover,
+.theme-toggle-single:hover {
+  color: var(--sidebar-text);
+  background: var(--sidebar-fill-hover);
+  border-color: var(--sidebar-border);
+}
+
+.sidebar-quick-action:focus-visible,
+.sidebar-tour:focus-visible,
+.sidebar-update:focus-visible,
+.theme-toggle-single:focus-visible {
+  outline: 2px solid var(--brand-300);
+  outline-offset: 1px;
+}
+
+.theme-toggle-single {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-color: var(--sidebar-border);
+  background: var(--sidebar-fill);
+}
+
+/* Actualizaciones: mismo tamaño que el tour, con un punto amarillo cuando
+   hay una versión nueva. El punto es decorativo; el estado se anuncia por
+   data-tooltip / aria-label, que el motor global actualiza en vivo. */
+.sidebar-update {
+  position: relative;
+  border-color: var(--sidebar-border);
+  background: var(--sidebar-fill);
+}
+
+.sidebar-update-dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--r-full);
+  background: #f5c518;
+  box-shadow: 0 0 0 2px var(--sidebar-bg);
+}
+
+.sidebar-update.tiene-actualizacion { color: #f5c518; }
+.sidebar-update.con-error { color: var(--danger); }
+.sidebar-update.cargando svg { animation: sidebar-actualizaciones-girar 1.1s linear infinite; }
+
+@keyframes sidebar-actualizaciones-girar {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-update.cargando svg { animation: none; }
+}
+
+/* Tema junto a la marca: mismo tamaño que el colapso y sin borde visible
+   hasta el hover, para que el cabezal quede visualmente limpio. */
+.sidebar-head .sidebar-theme {
+  flex: 0 0 32px;
+  margin-inline-start: auto;
+  border-color: transparent;
+  background: transparent;
+}
+
+/* ---------- Estado compacto ---------- */
+.app-shell[data-nav-state="compact"] .sidebar-head {
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-4) var(--sp-2);
+}
+
+.app-shell[data-nav-state="compact"] .brand { justify-content: center; flex: none; }
+.app-shell[data-nav-state="compact"] .brand-logo-full { display: none; }
+.app-shell[data-nav-state="compact"] .brand-logo-icon { display: block; width: 23px; height: 23px; }
+.app-shell[data-nav-state="compact"] .brand-text,
+.app-shell[data-nav-state="compact"] .nav-group-texto,
+.app-shell[data-nav-state="compact"] .nav-item > span,
+.app-shell[data-nav-state="compact"] .sidebar-quick-action > span,
+.app-shell[data-nav-state="compact"] .sidebar-tour span {
+  display: none;
+}
+
+/* El tema sólo tiene sentido con la marca visible: en compacto se retira. */
+.app-shell[data-nav-state="compact"] .sidebar-theme { display: none; }
+
+.app-shell[data-nav-state="compact"] .sidebar-nav {
+  gap: 2px;
+  padding: var(--sp-3) var(--sp-2) var(--sp-4);
+}
+
+.app-shell[data-nav-state="compact"] .nav-group-label,
+.app-shell[data-nav-state="compact"] .nav-item {
+  justify-content: center;
+  padding: 10px 0;
+}
+
+.app-shell[data-nav-state="compact"] .nav-group-label.active::before,
+.app-shell[data-nav-state="compact"] .nav-item.active::before { inset-inline-start: -8px; }
+
+.app-shell[data-nav-state="compact"] .nav-sub { display: none !important; }
+.app-shell[data-nav-state="compact"] .sidebar-foot { justify-content: center; }
+/* En compacto el pie queda sólo con Configuración; el tour y las
+   actualizaciones vuelven al maximizar, donde sí tienen contexto. */
+.app-shell[data-nav-state="compact"] .sidebar-tour,
+.app-shell[data-nav-state="compact"] .sidebar-update { display: none; }
+.app-shell[data-nav-state="compact"] .sidebar-quick-action { justify-content: center; padding: 7px 0; }
+.app-shell[data-nav-state="compact"] .sidebar-foot .sidebar-quick-action { flex: 0 0 34px; width: 34px; }
+
+/* En compacto el acceso a Configuración es sólo el icono: sin caja, sin
+   borde y del mismo tamaño que los del menú. El estado activo se distingue
+   por el color del trazo; el foco conserva su anillo. */
+.app-shell[data-nav-state="compact"] .sidebar-foot .sidebar-quick-action,
+.app-shell[data-nav-state="compact"] .sidebar-foot .sidebar-quick-action:hover,
+.app-shell[data-nav-state="compact"] .sidebar-foot .sidebar-quick-action.active {
+  background: transparent;
+  border-color: transparent;
+}
+
+.app-shell[data-nav-state="compact"] .sidebar-foot .sidebar-quick-action.active {
+  color: var(--brand-300);
+}
+
+.app-shell[data-nav-state="compact"] .sidebar-foot .sidebar-quick-action svg {
+  width: var(--icon-md);
+  height: var(--icon-md);
+}

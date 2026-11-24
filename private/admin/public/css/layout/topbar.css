@@ -1,0 +1,174 @@
+/* ==========================================================================
+   TOPBAR
+   Barra de contexto: a la izquierda, quién está abierto (ruta de sección);
+   a la derecha, el estado del sistema y las acciones contextuales que cada
+   módulo publica en #topbar-actions. No compite con la navegación.
+
+   Es una barra fina y silenciosa: 60 px, fondo del lienzo, borde inferior
+   de 1 px. El peso visual lo lleva el título de la vista, no el chrome.
+   ========================================================================== */
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-topbar);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: var(--topbar-h);
+  padding: 10px var(--gutter);
+  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+  background: var(--canvas);
+  border-bottom: var(--border-w) solid var(--border);
+}
+
+.topbar-start,
+.topbar-end {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.topbar-end { margin-left: auto; }
+
+/* Botón que alterna la navegación */
+.nav-toggle {
+  color: var(--text-muted);
+  border: 1px solid transparent;
+}
+
+.nav-toggle:hover { background: var(--fill); color: var(--text); }
+.nav-toggle svg { width: var(--icon-md); height: var(--icon-md); }
+
+/* ---------- Ruta de sección ----------
+   Un rastro corto: la raíz es un enlace, el separador es decorativo y la
+   página actual va en peso 600. Nada más. */
+.crumb {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-md);
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.crumb .root {
+  color: var(--text-faint);
+  font-weight: 500;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: var(--r-xs);
+  transition: color var(--dur-1) var(--ease);
+}
+
+.crumb .root:hover { color: var(--text); }
+
+.crumb .sep { color: var(--text-faint); opacity: .5; }
+
+.crumb .current {
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Ancestros navegables del breadcrumb */
+.crumb-link {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+  border-radius: var(--r-xs);
+  padding: 2px 6px;
+  margin-inline: -6px;
+  transition: color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+}
+
+.crumb-link:hover { color: var(--text); background: var(--fill); }
+.crumb-link:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+.crumb-link.is-static { cursor: default; }
+.crumb-link.is-static:hover { color: var(--text-muted); background: transparent; }
+
+/* ---------- Estado global del asistente ---------- */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1;
+  border-radius: var(--r-full);
+  padding: 7px 14px 7px 12px;
+  border: var(--border-w) solid var(--success-border);
+  background: var(--success-bg);
+  color: var(--success);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.status-pill.pending {
+  background: var(--fill);
+  color: var(--text-muted);
+  border-color: var(--border);
+}
+
+.status-pill.warn {
+  background: var(--warning-bg);
+  color: var(--warning);
+  border-color: var(--warning-border);
+}
+
+.status-pill.error {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border-color: var(--danger-border);
+}
+
+.status-pill .d {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+/* El estado se comunica con punto, color y texto; no necesita un pulso
+   continuo que compita con la lectura. */
+
+/* Acciones contextuales aportadas por cada módulo */
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex-shrink: 0;
+}
+
+.topbar-actions:empty { display: none; }
+
+/* Barra compacta para ventanas angostas */
+.mobile-topbar { display: none; }
+
+/* Buscador opcional en la barra */
+.topbar-search { position: relative; width: 240px; flex-shrink: 0; }
+.topbar-search svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-faint);
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  pointer-events: none;
+}
+.topbar-search input { padding-left: 36px; background: var(--fill); border-color: transparent; }
+.topbar-search input:focus { background: var(--card); }

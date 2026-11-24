@@ -1,0 +1,460 @@
+/* ==========================================================================
+   Configuración — hub jerárquico
+   Tres páginas principales y recursos con página propia. Sin decoración
+   sobrante: tarjetas planas, borde de 1 px y estados de foco claros.
+   ========================================================================== */
+
+.cfg-hub {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+  max-width: 1080px;
+}
+
+.cfg-hub-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: var(--sp-3);
+}
+
+.cfg-hub-card,
+.cfg-resource-card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  width: 100%;
+  padding: var(--sp-4);
+  text-align: left;
+  color: var(--text);
+  background: var(--card);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-lg);
+  appearance: none;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease),
+    transform var(--dur-2) var(--ease-out);
+}
+
+.cfg-hub-card:hover,
+.cfg-resource-card:hover {
+  background: var(--card-hover);
+  border-color: var(--brand-border);
+}
+
+.cfg-hub-card:active,
+.cfg-resource-card:active {
+  transform: translateY(1px);
+}
+
+.cfg-hub-card:focus-visible,
+.cfg-resource-card:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.cfg-hub-icon,
+.cfg-resource-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  color: var(--brand-ink);
+  background: var(--brand-softer);
+  border: var(--border-w) solid var(--brand-border);
+  border-radius: var(--r-md);
+}
+
+.cfg-hub-icon svg,
+.cfg-resource-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.cfg-hub-copy,
+.cfg-resource-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.cfg-hub-copy strong,
+.cfg-resource-copy strong {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.cfg-hub-copy span,
+.cfg-resource-copy span {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+
+.cfg-hub-arrow {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  margin-top: 10px;
+  color: var(--text-faint);
+  transition: transform var(--dur-2) var(--ease-out), color var(--dur-1) var(--ease);
+}
+
+.cfg-hub-card:hover .cfg-hub-arrow,
+.cfg-resource-card:hover .cfg-hub-arrow {
+  color: var(--brand-ink);
+  transform: translateX(2px);
+}
+
+.cfg-resource-section,
+.cfg-subpages {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.cfg-hub-grid-ajustes {
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+}
+
+/* Las subpáginas son la misma tarjeta que Preferencias y Avanzado: mismo
+   borde, radio, icono y flecha. Sólo cambia el contenido del texto. */
+.cfg-subpage-list {
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+}
+
+.cfg-section-head h2 {
+  margin: 0 0 4px;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.cfg-section-head p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+}
+
+.cfg-resource-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: var(--sp-2);
+}
+
+.cfg-resource-card {
+  padding: var(--sp-3);
+}
+
+.cfg-resource-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-sm);
+}
+
+.cfg-resource-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.cfg-table-head {
+  padding: var(--sp-4) var(--sp-4) var(--sp-3);
+  border-bottom: var(--border-w) solid var(--border);
+}
+
+.cfg-table-head h2 {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+#cfg-holder > .table-wrap {
+  margin-bottom: var(--sp-5);
+}
+
+.cfg-readonly {
+  display: inline-block;
+  padding: var(--sp-1) var(--sp-2);
+  color: var(--text-muted);
+  background: var(--card);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-sm);
+}
+
+.cfg-input-port {
+  max-inline-size: 120px;
+}
+
+.cfg-input-readonly {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.cfg-cell-key {
+  font-size: var(--fs-sm);
+}
+
+.cfg-control-label {
+  display: inline-block;
+  cursor: pointer;
+}
+
+.cfg-row-head {
+  height: auto;
+  color: var(--text);
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: var(--lh-normal);
+  letter-spacing: var(--tracking-normal);
+  text-transform: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.cfg-row-head .cell-sub {
+  font-family: var(--font-sans);
+}
+
+.cfg-config-section-head {
+  padding: var(--sp-4) var(--sp-4) var(--sp-3);
+  border-block-end: var(--border-w) solid var(--border);
+}
+
+.cfg-config-section-title {
+  margin: 0 0 var(--sp-1);
+  font-size: var(--fs-md);
+}
+
+.cfg-config-section-description {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+}
+
+.cfg-urls-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-block-start: var(--sp-3);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.cfg-urls-hint {
+  margin: var(--sp-2) 0 0;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-normal);
+}
+
+#cfg-holder > .table-wrap.cfg-config-section {
+  margin-block-end: var(--sp-5);
+}
+
+.cfg-tema {
+  margin-bottom: var(--sp-5);
+  padding: var(--sp-4);
+  background: var(--card);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-lg);
+}
+
+.cfg-tema-head h2 {
+  margin: 0 0 4px;
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.cfg-tema-head p {
+  margin: 0 0 var(--sp-3);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+
+.cfg-tema-opciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.cfg-tema-opcion {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  color: var(--text-muted);
+  background: var(--card);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-md);
+  cursor: pointer;
+  transition:
+    background var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+
+.cfg-tema-opcion svg {
+  width: 16px;
+  height: 16px;
+}
+
+.cfg-tema-opcion:hover {
+  border-color: var(--brand-border);
+  color: var(--text);
+}
+
+.cfg-tema-opcion[aria-pressed="true"] {
+  color: var(--brand-ink);
+  background: var(--brand-softer);
+  border-color: var(--brand-border);
+  font-weight: 600;
+}
+
+.cfg-tema-opcion:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.cfg-voice-upload {
+  margin-block-end: var(--sp-5);
+}
+
+.cfg-voice-upload .field-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--sp-3);
+}
+
+.cfg-voice-upload .field-row > .field {
+  min-inline-size: 0;
+  margin-block-end: 0;
+}
+
+.cfg-voice-upload input[type="file"] {
+  min-inline-size: 0;
+  inline-size: 100%;
+  max-inline-size: 100%;
+}
+
+.cfg-settings-table-wrap,
+.cfg-resource-table-wrap {
+  max-inline-size: 100%;
+  overflow-x: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+
+.cfg-settings-table-wrap:focus-visible,
+.cfg-resource-table-wrap:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.cfg-resource-table {
+  min-inline-size: 0;
+}
+
+.cfg-resource-table .cell-sub {
+  overflow-wrap: anywhere;
+}
+
+.cfg-voice-name,
+.cfg-frase-value {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+
+.cfg-voice-path {
+  min-inline-size: 12rem;
+}
+
+.cfg-frase-input {
+  flex: 1 1 20rem;
+  inline-size: 100%;
+  max-inline-size: 26.25rem;
+  min-inline-size: 0;
+}
+
+.cfg-frase-actions {
+  inline-size: auto;
+  min-inline-size: max-content;
+  text-align: end;
+}
+
+.cfg-frase-actions .btn {
+  white-space: nowrap;
+}
+
+table.responsive td.cfg-frase-actions {
+  justify-content: flex-end;
+}
+
+@container (max-width: 760px) {
+  .cfg-settings-table tbody th,
+  .cfg-resource-table tbody th {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    height: auto;
+    padding: 0 0 var(--sp-2);
+    border-bottom: 0;
+    background: transparent;
+  }
+
+  .cfg-resource-table td.cfg-voice-path {
+    min-inline-size: 0;
+  }
+
+  .cfg-resource-table td.cfg-frase-actions {
+    display: block;
+    inline-size: 100%;
+    text-align: start;
+  }
+
+  .cfg-resource-table td.cfg-frase-actions::before {
+    display: block;
+    margin-block-end: var(--sp-2);
+  }
+
+  .cfg-resource-table td.cfg-frase-actions .btn {
+    inline-size: 100%;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 560px) {
+  .cfg-hub-grid,
+  .cfg-resource-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cfg-hub-card,
+  .cfg-resource-card {
+    padding: var(--sp-3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cfg-hub-card,
+  .cfg-resource-card,
+  .cfg-subpage-link,
+  .cfg-hub-arrow,
+  .cfg-tema-opcion {
+    transition: none;
+  }
+
+  .cfg-hub-card:active,
+  .cfg-resource-card:active {
+    transform: none;
+  }
+}

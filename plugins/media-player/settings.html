@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title data-plugin-i18n="document.title">Reproductor multimedia — Configuración</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+</head>
+<body data-plugin-id="media-player">
+<div class="wrap">
+  <main class="jps-page" aria-labelledby="jps-titulo">
+
+    <header class="jps-hero">
+      <span class="jps-hero__icono" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5 15 12l-5 2.5z"/></svg>
+      </span>
+      <div class="jps-hero__texto">
+        <p class="jps-hero__etiqueta" data-plugin-i18n="hero.eyebrow">Entretenimiento · Búsqueda</p>
+        <h1 id="jps-titulo" data-plugin-i18n="hero.title">Reproductor multimedia</h1>
+        <p class="jps-hero__lede" data-plugin-i18n="hero.lede">Definí las plataformas donde Vexi busca música, series o vídeos y cuál se usa por defecto cuando la orden no lo aclara.</p>
+      </div>
+      <span class="jps-hero__distintivo">v1.1</span>
+    </header>
+
+    <form id="form-config" novalidate aria-labelledby="jps-titulo">
+
+      <section class="jps-seccion" aria-labelledby="titulo-preferencias">
+        <div class="jps-seccion__head">
+          <div>
+            <p class="jps-seccion__num" data-plugin-i18n="section.preferences.number">01 · Preferencias</p>
+            <h2 id="titulo-preferencias" data-plugin-i18n="section.preferences.title">Plataforma por defecto</h2>
+            <p class="jps-seccion__desc" data-plugin-i18n="section.preferences.description">Se aplica cuando pedís contenido sin mencionar un servicio concreto.</p>
+          </div>
+        </div>
+        <div class="jps-seccion__body">
+          <div class="info-box" data-plugin-i18n="info.queryTemplate" data-plugin-i18n-html="1">La plantilla de cada plataforma usa <code>{query}</code> como marcador de búsqueda; Vexi lo reemplaza con el texto de la orden.</div>
+          <fieldset class="jps-grupo">
+            <legend class="visually-hidden" data-plugin-i18n="legend.defaultPlatform">Selección de plataforma por defecto</legend>
+            <div class="field">
+              <label for="defecto" data-plugin-i18n="label.defaultPlatform">Plataforma por defecto</label>
+              <select class="input" id="defecto" name="defecto" aria-describedby="hint-defecto">
+                <option value="" data-plugin-i18n="option.noPlatforms">(sin plataformas)</option>
+              </select>
+              <p class="hint" id="hint-defecto" data-plugin-i18n="hint.defaultPlatform">Si no hay plataformas cargadas, se usa la primera de la lista al guardar.</p>
+            </div>
+          </fieldset>
+        </div>
+      </section>
+
+      <section class="jps-seccion" aria-labelledby="titulo-plataformas">
+        <div class="jps-seccion__head">
+          <div>
+            <p class="jps-seccion__num" data-plugin-i18n="section.platforms.number">02 · Plataformas</p>
+            <h2 id="titulo-plataformas" data-plugin-i18n="section.platforms.title">Servicios disponibles</h2>
+            <p class="jps-seccion__desc" data-plugin-i18n="section.platforms.description">El identificador es interno; los alias son las palabras que Vexi reconoce en lenguaje natural.</p>
+          </div>
+        </div>
+        <div class="jps-seccion__body">
+          <div class="toolbar">
+            <span class="count-tag" id="count" aria-live="off"></span>
+            <button type="button" class="btn btn-outline" id="btn-add">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              <span data-plugin-i18n="button.addPlatform">Nueva plataforma</span>
+            </button>
+          </div>
+          <div class="table-wrap" role="region" tabindex="0" aria-labelledby="caption-plataformas">
+            <table class="responsive">
+              <caption class="visually-hidden" id="caption-plataformas" data-plugin-i18n="caption.platforms">Plataformas de búsqueda configuradas</caption>
+              <thead>
+                <tr>
+                  <th scope="col" id="th-id" data-plugin-i18n="table.identifier">Identificador</th>
+                  <th scope="col" id="th-url" data-plugin-i18n="table.urlTemplate">Plantilla de URL</th>
+                  <th scope="col" id="th-alias" data-plugin-i18n="table.aliases">Alias (separados por coma)</th>
+                  <th scope="col"><span class="visually-hidden" data-plugin-i18n="common.actions">Acciones</span></th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <footer class="jps-footer">
+        <p class="jps-estado" id="estado" role="status" aria-live="polite" aria-atomic="true" data-tipo="cargando">
+          <span class="jps-estado__punto" aria-hidden="true"></span>
+          <span id="estado-texto" data-plugin-i18n="common.loading">Cargando configuración…</span>
+        </p>
+        <div class="jps-acciones">
+          <button type="button" class="btn btn-ghost" id="btn-reload"><span data-plugin-i18n="common.reload">Recargar</span></button>
+          <button type="submit" class="btn btn-primary" id="btn-save"><span data-plugin-i18n="common.save">Guardar cambios</span></button>
+        </div>
+      </footer>
+
+    </form>
+  </main>
+</div>
+
+<div class="toast" id="toast" aria-hidden="true"><span class="dot"></span><span id="toast-msg"></span></div>
+
+<script src="/plugin-settings-i18n.js?v=2"></script>
+<script>
+  "use strict";
+
+  const I18N = window.PluginSettingsI18n;
+  const PLUGIN_ID = "media-player";
+  const parametrosUrl = new URLSearchParams(window.location.search);
+  let lang = I18N.normalizarIdioma(parametrosUrl.get("lang") || document.documentElement.lang);
+  let nonce = parametrosUrl.get("nonce") || "";
+  const origenPadre = (() => {
+    const candidato = parametrosUrl.get("parentOrigin") || "";
+    if (!candidato) return "";
+    try {
+      const url = new URL(candidato);
+      return ["http:", "https:"].includes(url.protocol) ? url.origin : "";
+    } catch {
+      return "";
+    }
+  })();
+  const $ = (id) => document.getElementById(id);
+  const $form = $("form-config");
+  const $defecto = $("defecto");
+  const $rows = $("rows");
+  const $count = $("count");
+  const $btnAdd = $("btn-add");
+  const $btnSave = $("btn-save");
+  const $btnReload = $("btn-reload");
+  const $toast = $("toast");
+  const $toastMsg = $("toast-msg");
+  const $estado = $("estado");
+  const $estadoTexto = $("estado-texto");
+
+  const ICONO_BORRAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2M6.5 7l.8 12a1 1 0 001 1h7.4a1 1 0 001-1l.8-12"/></svg>';
+
+  function t(clave, params = {}) {
+    return I18N.traducir(PLUGIN_ID, lang, clave, params);
+  }
+
+  function plural(clave, cantidad) {
+    return I18N.traducirPlural(PLUGIN_ID, lang, clave, cantidad);
+  }
+
+  function esc(s) {
+    return String(s ?? "").replace(/[&<>"']/g, (c) => ({
+      "&": "&#38;", "<": "&#60;", ">": "&#62;", '"': "&#34;", "'": "'"
+    }[c]));
+  }
+
+  function crearDefaults(idioma) {
+    const aliases = idioma === "en"
+      ? { youtube: ["yt", "video", "videos"], spotify: ["music"], netflix: ["movie", "movies"] }
+      : { youtube: ["yt", "video", "videos"], spotify: ["musica"], netflix: ["pelis", "peliculas"] };
+    return [
+      { id: "youtube", url: "https://www.youtube.com/results?search_query={query}", alias: [...aliases.youtube] },
+      { id: "spotify", url: "https://open.spotify.com/search/{query}", alias: [...aliases.spotify] },
+      { id: "netflix", url: "https://www.netflix.com/search?q={query}", alias: [...aliases.netflix] },
+    ];
+  }
+
+  let estado = { defecto: "youtube", lista: crearDefaults(lang) };
+  let estadoEditado = false;
+  let configRecibida = false;
+  let toastTimer = null;
+  let toastClave = null;
+  let toastParams = {};
+  let toastEsError = false;
+  let estadoClave = "common.loading";
+  let estadoParams = {};
+  let estadoTipo = "cargando";
+
+  const puente = I18N.crearPuenteConfiguracion({
+    nonce,
+    parentOrigin: origenPadre,
+    getIdioma: () => lang,
+    onMensaje: (msg) => procesarMensaje(msg),
+  });
+
+  function enviar(mensaje) {
+    puente.enviar(mensaje);
+  }
+
+  function fijarEstado(clave, tipo, params = {}) {
+    estadoClave = clave;
+    estadoParams = params;
+    estadoTipo = tipo || "info";
+    $estadoTexto.textContent = t(clave, params);
+    $estado.dataset.tipo = estadoTipo;
+  }
+
+  function feedback(clave, esError, params = {}) {
+    fijarEstado(clave, esError ? "error" : "ok", params);
+    toastClave = clave;
+    toastParams = params;
+    toastEsError = esError;
+    $toastMsg.textContent = t(clave, params);
+    $toast.className = "toast show" + (esError ? " err" : "");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { $toast.className = "toast"; }, 3200);
+  }
+
+  function marcarFila(input, invalido) {
+    input.classList.toggle("jps-invalid", !!invalido);
+    input.setAttribute("aria-invalid", invalido ? "true" : "false");
+  }
+
+  function actualizarContador() {
+    $count.textContent = plural("count.platforms", estado.lista.length);
+  }
+
+  function actualizarOpcionesDefecto() {
+    const ids = estado.lista.map((p) => p.id).filter(Boolean);
+    if (!ids.includes(estado.defecto)) estado.defecto = ids[0] || "";
+    $defecto.innerHTML = ids.length
+      ? ids.map((id) => '<option value="' + esc(id) + '"' + (id === estado.defecto ? " selected" : "") + ">" + esc(id) + "</option>").join("")
+      : '<option value="" data-plugin-i18n="option.noPlatforms">' + esc(t("option.noPlatforms")) + "</option>";
+  }
+
+  function render() {
+    actualizarContador();
+
+    if (!estado.lista.length) {
+      $rows.innerHTML = '<tr><td colspan="4" class="empty-state" data-plugin-i18n="empty.platforms">' + esc(t("empty.platforms")) + "</td></tr>";
+    } else {
+      $rows.innerHTML = estado.lista.map((p, i) => `
+        <tr>
+          <td data-label="${esc(t("table.identifier"))}" data-plugin-i18n-label="table.identifier"><input type="text" class="input mono inp-id" name="id" data-i="${i}" value="${esc(p.id)}" placeholder="${esc(t("placeholder.identifier"))}" data-plugin-i18n-placeholder="placeholder.identifier" aria-labelledby="th-id" aria-invalid="false"></td>
+          <td data-label="${esc(t("table.urlTemplate"))}" data-plugin-i18n-label="table.urlTemplate"><input type="text" class="input mono inp-url" name="url" data-i="${i}" value="${esc(p.url)}" placeholder="${esc(t("placeholder.urlTemplate"))}" data-plugin-i18n-placeholder="placeholder.urlTemplate" aria-labelledby="th-url" aria-invalid="false"></td>
+          <td data-label="${esc(t("table.aliases"))}" data-plugin-i18n-label="table.aliases"><input type="text" class="input inp-alias" name="alias" data-i="${i}" value="${esc((p.alias || []).join(", "))}" placeholder="${esc(t("placeholder.aliases"))}" data-plugin-i18n-placeholder="placeholder.aliases" aria-labelledby="th-alias"></td>
+          <td data-label="${esc(t("common.actions"))}" data-plugin-i18n-label="common.actions"><button type="button" class="btn-icon btn-del" data-i="${i}" aria-label="${esc(t("row.remove", { n: i + 1 }))}" data-plugin-i18n-aria="row.remove" data-plugin-i18n-params='{"n":${i + 1}}'>${ICONO_BORRAR}</button></td>
+        </tr>`).join("");
+    }
+    actualizarOpcionesDefecto();
+
+    // No reconstruimos la tabla al escribir: así el caret no salta y el foco se conserva.
+    $rows.querySelectorAll(".inp-id").forEach((el) => {
+      el.addEventListener("input", () => {
+        estado.lista[+el.dataset.i].id = el.value.trim().toLowerCase();
+        estadoEditado = true;
+        marcarFila(el, false);
+        actualizarOpcionesDefecto();
+      });
+    });
+    $rows.querySelectorAll(".inp-url").forEach((el) => {
+      el.addEventListener("input", () => {
+        estado.lista[+el.dataset.i].url = el.value.trim();
+        estadoEditado = true;
+        marcarFila(el, false);
+      });
+    });
+    $rows.querySelectorAll(".inp-alias").forEach((el) => {
+      el.addEventListener("input", () => {
+        estado.lista[+el.dataset.i].alias = el.value.split(",").map((s) => s.trim()).filter(Boolean);
+        estadoEditado = true;
+      });
+    });
+    $rows.querySelectorAll(".btn-del").forEach((el) => {
+      el.addEventListener("click", () => {
+        estado.lista.splice(+el.dataset.i, 1);
+        estadoEditado = true;
+        render();
+        ($rows.querySelector(".inp-id") || $btnAdd).focus();
+      });
+    });
+  }
+
+  function aplicarIdioma() {
+    I18N.aplicar(document, PLUGIN_ID, lang);
+    actualizarContador();
+    fijarEstado(estadoClave, estadoTipo, estadoParams);
+    if (toastClave) $toastMsg.textContent = t(toastClave, toastParams);
+    $toast.className = "toast show" + (toastEsError ? " err" : "");
+  }
+
+  function cambiarIdioma(nuevo) {
+    const anterior = lang;
+    lang = I18N.normalizarIdioma(nuevo);
+    if (lang === anterior) return;
+    if (!configRecibida && !estadoEditado) {
+      estado = { defecto: "youtube", lista: crearDefaults(lang) };
+      render();
+    }
+    aplicarIdioma();
+  }
+
+  function guardar() {
+    let primeraFalla = null;
+    const lista = estado.lista
+      .filter((p) => p.id && p.url)
+      .map((p) => ({
+        id: p.id.trim().toLowerCase(),
+        url: p.url.trim(),
+        alias: Array.isArray(p.alias) ? p.alias : [],
+      }));
+
+    $rows.querySelectorAll(".inp-id, .inp-url").forEach((el) => marcarFila(el, false));
+
+    if (!lista.length) {
+      feedback("error.needPlatform", true);
+      primeraFalla = $rows.querySelector(".inp-id") || $btnAdd;
+    } else {
+      const idsInvalidos = new Set(
+        estado.lista.filter((p) => !p.id || !p.url).map((p) => p.id)
+      );
+      $rows.querySelectorAll("tr").forEach((fila) => {
+        const id = fila.querySelector(".inp-id");
+        const url = fila.querySelector(".inp-url");
+        if (id && (!id.value.trim() || idsInvalidos.has(id.value.trim()))) marcarFila(id, true);
+        if (url && !url.value.trim()) marcarFila(url, true);
+        if (!primeraFalla && (id?.getAttribute("aria-invalid") === "true" || url?.getAttribute("aria-invalid") === "true")) {
+          primeraFalla = id?.getAttribute("aria-invalid") === "true" ? id : url;
+        }
+      });
+    }
+
+    if (primeraFalla) {
+      feedback(lista.length ? "common.invalidFields" : "error.needPlatform", true);
+      primeraFalla.focus();
+      return;
+    }
+
+    const defecto = lista.find((p) => p.id === estado.defecto) ? estado.defecto : lista[0].id;
+    $btnSave.disabled = true;
+    fijarEstado("common.saving", "cargando");
+    enviar({
+      type: "vexi:setConfig",
+      lang,
+      values: { plataformas: JSON.stringify({ defecto, lista }) },
+    });
+  }
+
+  $form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    guardar();
+  });
+
+  $defecto.addEventListener("change", () => { estado.defecto = $defecto.value; });
+
+  $btnAdd.addEventListener("click", () => {
+    estado.lista.push({ id: "", url: "", alias: [] });
+    estadoEditado = true;
+    render();
+    const filas = $rows.querySelectorAll("tr");
+    (filas[filas.length - 1]?.querySelector(".inp-id") || $btnAdd).focus();
+  });
+
+  $btnReload.addEventListener("click", () => {
+    fijarEstado("common.reloading", "cargando");
+    enviar({ type: "vexi:getConfig", lang });
+  });
+
+  function procesarMensaje(msg) {
+    if (!msg.type || !msg.type.startsWith("vexi:")) return;
+
+    if (msg.type === "vexi:lang") {
+      cambiarIdioma(msg.lang);
+      return;
+    }
+    if (msg.lang) cambiarIdioma(msg.lang);
+
+    if (msg.type === "vexi:config") {
+      const raw = msg.values?.plataformas;
+      let parsed = null;
+      if (raw) {
+        try { parsed = typeof raw === "string" ? JSON.parse(raw) : raw; } catch {}
+      }
+      if (parsed && Array.isArray(parsed.lista)) {
+        estado = {
+          defecto: String(parsed.defecto || ""),
+          lista: parsed.lista
+            .filter((p) => p && typeof p === "object")
+            .map((p) => ({
+              id: String(p.id || ""),
+              url: String(p.url || ""),
+              alias: Array.isArray(p.alias) ? p.alias.map(String) : [],
+            })),
+        };
+        configRecibida = true;
+      } else {
+        estado = { defecto: "youtube", lista: crearDefaults(lang) };
+        configRecibida = true;
+      }
+      render();
+      fijarEstado("common.loaded", "info");
+      return;
+    }
+
+    if (msg.type === "vexi:setConfigOk") {
+      $btnSave.disabled = false;
+      feedback("common.saved", false);
+      return;
+    }
+
+    if (msg.type === "vexi:setConfigError") {
+      $btnSave.disabled = false;
+      const codigo = msg.errorCode ? t(msg.errorCode, msg.errorParams || {}) : "";
+      const detalle = codigo && codigo !== msg.errorCode ? codigo : String(msg.error || "");
+      feedback("common.errorPrefix", true, { error: detalle });
+      return;
+    }
+
+    if (msg.type === "vexi:theme") {
+      document.documentElement.setAttribute("data-theme", msg.theme === "light" ? "light" : "dark");
+    }
+  }
+
+  window.addEventListener("pagehide", () => puente.cerrar(), { once: true });
+  aplicarIdioma();
+  render();
+  enviar({ type: "vexi:ready", lang });
+</script>
+</body>
+</html>

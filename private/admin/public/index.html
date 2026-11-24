@@ -1,0 +1,365 @@
+﻿<!doctype html>
+<html lang="es">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" id="meta-theme-color" content="#f6f6fa" />
+  <link rel="icon" href="/images/logo.svg" type="image/svg+xml" />
+  <script>
+    // Aplica el tema guardado antes del primer render, para no parpadear al cargar.
+    (function () {
+      try {
+        var t = localStorage.getItem("vexi-theme")
+          || localStorage.getItem("Vexi-theme")
+          || localStorage.getItem("VEXI-theme");
+        if (t && !localStorage.getItem("vexi-theme")) {
+          localStorage.setItem("vexi-theme", t);
+          localStorage.removeItem("Vexi-theme");
+          localStorage.removeItem("VEXI-theme");
+        }
+        if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+        var schemeMeta = document.querySelector('meta[name="color-scheme"]');
+        if (schemeMeta) schemeMeta.setAttribute("content", t === "light" || t === "dark" ? t : "light dark");
+
+        // Estado de la navegación (expandida / compacta).
+        var navState = localStorage.getItem("vexi-nav-state");
+        if (navState === "compact" || navState === "expanded") {
+          document.documentElement.setAttribute("data-nav-state", navState);
+        }
+      } catch (e) { }
+    })();
+
+  </script>
+  <title>Vexi · Panel de control</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="css/main.css?v=82">
+</head>
+
+<body>
+  <!-- PANTALLA DE BIENVENIDA -->
+  <div id="setup-screen">
+    <div class="setup-card setup-wizard">
+      <ol class="wz-pasos">
+        <li class="wz-paso" data-paso="0" aria-current="step"><span aria-hidden="true">1</span><em data-i18n="wz.paso.inicio">Inicio</em></li>
+        <li class="wz-paso" data-paso="1"><span aria-hidden="true">2</span><em data-i18n="wz.paso.acciones">Acciones</em></li>
+        <li class="wz-paso" data-paso="2"><span aria-hidden="true">3</span><em data-i18n="wz.paso.plugins">Plugins</em></li>
+        <li class="wz-paso" data-paso="3"><span aria-hidden="true">4</span><em data-i18n="wz.paso.prompts">Prompts</em></li>
+        <li class="wz-paso" data-paso="4"><span aria-hidden="true">5</span><em data-i18n="wz.paso.preferencias">Preferencias</em></li>
+      </ol>
+
+      <div class="wz-pantalla" data-pantalla="0">
+        <div class="setup-emoji" aria-hidden="true">
+          <svg class="wz-mano" viewBox="6 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="currentColor" stroke="none"
+            aria-hidden="true" focusable="false">
+            <g transform="translate(-4.49, 33.77) scale(0.00976, -0.00976)">
+              <path
+                d="M2234 3459 c-53 -15-69 -42-72 -128 l-4 -76 -84 4 c-94 3-134 -8-164 -47 -19 -24-20 -43-20 -623 0 -330 -3 -599 -7 -599 -5 0 -54 71 -111 159 -113 175-139 198-208 189 -47 -7 -155 -69 -189 -110 -49 -58-42 -76 150 -444 192 -367 257 -477 345 -588 67 -85 160 -152 223 -161 23 -3 184 -5 357 -3 l315 3 66 32 c119 59 196 166 218 303 7 41 11 347 11 833 0 826 1 814 -51 851 -18 12 -47 16 -126 16 l-103 0 0 70 c0 63 -3 73 -29 102 l-29 33 -109 2 -108 2 -6 65 c-6 75 -24 101 -78 116 -43 12 -144 12 -187 -1z m188 -76 c17 -15 18 -46 18 -575 l0 -558 30 0 30 0 0 468 c0 351 3 471 12 480 8 8 45 12 100 12 86 0 89 -1 98 -26 7 -17 9 -197 8 -480 l-3 -454 33 0 32 0 0 364 c0 318 2 367 16 380 22 23 156 22 179 0 14 -14 15 -96 13 -832 l-3 -817 -27 -57 c-30 -66 -95 -135 -153 -163 -37 -19 -65 -20 -378 -23 l-339 -3 -42 25 c-87 51 -188 181 -303 391 -97 176 -321 611 -323 626 -7 45 12 64 120 120 30 16 43 18 59 10 11 -6 79 -101 151 -211 73 -110 133 -200 135 -200 1 0 16 5 34 11 l31 11 0 635 c0 418 4 641 10 654 9 16 22 19 93 19 51 0 88 -5 95 -12 9 -9 12 -127 12 -470 l0 -458 33 0 32 0 -3 557 c-2 508 -1 558 14 575 23 25 158 26 186 1z" />
+              <path
+                d="M2120 1703 l0 -30 79 -7 c146 -12 252 -56 322 -134 l45 -49 28 22 28 22 -54 55 c-88 91 -198 136 -350 145 l-98 6 0 -30z" />
+            </g>
+          </svg>
+        </div>
+        <h1 class="setup-title" data-i18n="wz.titulo">Bienvenido a Vexi</h1>
+        <p class="setup-lede" data-i18n="wz.lede">
+          Vamos a configurar Vexi en 5 pasos.
+        </p>
+        <div class="setup-lista">
+          <div class="setup-lista-item">
+            <svg class="setup-lista-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M4 12l5 5L20 6" />
+            </svg>
+            <span data-i18n="wz.item.acciones">Elegís las acciones que te interesan</span>
+          </div>
+          <div class="setup-lista-item">
+            <svg class="setup-lista-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M4 12l5 5L20 6" />
+            </svg>
+            <span data-i18n="wz.item.plugins">Elegís los plugins a instalar</span>
+          </div>
+          <div class="setup-lista-item">
+            <svg class="setup-lista-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M4 12l5 5L20 6" />
+            </svg>
+            <span data-i18n="wz.item.prompts">Elegís qué prompts activar</span>
+          </div>
+          <div class="setup-lista-item">
+            <svg class="setup-lista-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M4 12l5 5L20 6" />
+            </svg>
+            <span data-i18n="wz.item.preferencias">Configurás idioma y arranque automático</span>
+          </div>
+          <div class="setup-lista-item">
+            <svg class="setup-lista-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M4 12l5 5L20 6" />
+            </svg>
+            <span data-i18n="wz.item.todo_modificable">Todo modificable después</span>
+          </div>
+        </div>
+
+        <!-- SELECTOR DE IDIOMA EN EL PASO 1 -->
+        <div class="wz-grupo wz-grupo-idioma">
+          <label class="wz-grupo-titulo wz-grupo-titulo-bloque" for="wz-select-idioma" data-i18n="ui.idioma">Idioma / Language</label>
+          <select id="wz-select-idioma" name="idioma" class="input wz-select-idioma">
+            <!-- Se llena dinámicamente desde bootstrap.js -->
+          </select>
+        </div>
+      </div>
+
+      <div class="wz-pantalla" data-pantalla="1" hidden>
+        <h2 class="wz-titulo" data-i18n="wz.acciones_titulo">Acciones</h2>
+        <p class="wz-lede" data-i18n="wz.acciones_lede">Estas son las cosas que Vexi va a poder abrir o ejecutar por
+          voz.</p>
+        <div class="wz-toolbar">
+          <button type="button" class="wz-btn-link" data-accion="todo-acc" data-i18n="wz.seleccionar_todo">Seleccionar
+            todo</button>
+          <button type="button" class="wz-btn-link" data-accion="nada-acc"
+            data-i18n="wz.deseleccionar_todo">Deseleccionar todo</button>
+        </div>
+        <div class="wz-lista" id="wz-acciones"></div>
+      </div>
+
+      <div class="wz-pantalla" data-pantalla="2" hidden>
+        <h2 class="wz-titulo" data-i18n="wz.plugins_titulo">Plugins</h2>
+        <p class="wz-lede" data-i18n="wz.plugins_lede">Los plugins extienden lo que Vexi puede hacer. Podés agregar más
+          después.</p>
+        <div class="wz-toolbar">
+          <button type="button" class="wz-btn-link" data-accion="todo-plg" data-i18n="wz.seleccionar_todo">Seleccionar
+            todo</button>
+          <button type="button" class="wz-btn-link" data-accion="nada-plg"
+            data-i18n="wz.deseleccionar_todo">Deseleccionar todo</button>
+        </div>
+        <div class="wz-lista" id="wz-plugins"></div>
+      </div>
+
+      <div class="wz-pantalla" data-pantalla="3" hidden>
+        <h2 class="wz-titulo" data-i18n="wz.prompts_titulo">Prompts</h2>
+        <p class="wz-lede" data-i18n="wz.prompts_lede">
+          Los prompts son las instrucciones que le damos a la IA.
+        </p>
+        <div class="wz-lista wz-lista-prompts" id="wz-prompts"></div>
+      </div>
+
+      <div class="wz-pantalla" data-pantalla="4" hidden>
+        <h2 class="wz-titulo" data-i18n="wz.preferencias_titulo">Preferencias generales</h2>
+        <p class="wz-lede" data-i18n="wz.preferencias_lede">Configuración básica. Todo editable después desde el panel.
+        </p>
+
+        <fieldset class="wz-grupo wz-autostart-grupo">
+          <legend class="wz-grupo-titulo" data-i18n="wz.autostart">Al abrir Vexi</legend>
+          <div id="wz-autostart"></div>
+        </fieldset>
+      </div>
+
+      <div class="wz-pantalla" data-pantalla="5" hidden>
+        <div class="wz-spinner"></div>
+        <h2 class="wz-titulo" id="wz-creando-titulo" data-i18n="wz.creando_titulo">Creando Vexi…</h2>
+        <p class="wz-lede" id="wz-creando-sub" data-i18n="wz.creando_sub">Esto tarda unos 10 segundos.</p>
+        <div class="setup-detalle" id="setup-detalle"></div>
+      </div>
+
+      <div class="wz-footer">
+        <button type="button" class="wz-btn wz-btn-secundario" id="wz-atras" data-i18n="wz.btn_atras">Atrás</button>
+        <div class="wz-footer-medio">
+          <button type="button" class="wz-btn-link" id="wz-defaults" data-i18n="wz.btn_defaults">Usar todo por
+            defecto</button>
+        </div>
+        <button type="button" class="wz-btn wz-btn-primario" id="wz-siguiente" data-i18n="wz.btn_continuar">Continuar →</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-shell" id="app-shell" data-nav-state="expanded">
+
+    <aside class="sidebar" id="sidebar">
+      <!-- Marca + colapso de la navegación -->
+      <div class="sidebar-head">
+        <button type="button" class="sidebar-close" id="btn-sidebar-close" aria-label="Cerrar navegación"
+          data-i18n-aria="nav.close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"
+            stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <img class="brand-logo brand-logo-full" src="/images/vexi.svg" alt="" draggable="false">
+            <img class="brand-logo brand-logo-icon" src="/images/logo.svg" alt="" width="23" height="23" draggable="false">
+          </span>
+          <span class="brand-text">
+            <span class="role" data-i18n="app.title">Panel de administración</span>
+          </span>
+        </div>
+        <button type="button" class="theme-toggle theme-toggle-single sidebar-theme" id="theme-toggle"
+          aria-label="Cambiar tema" data-i18n-aria="ui.cambiar_tema"></button>
+        <button type="button" class="sidebar-collapse" id="btn-nav-collapse" aria-label="Contraer navegación"
+          aria-expanded="true" data-i18n-aria="nav.contraer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"
+            stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <rect x="3" y="4" width="18" height="16" rx="2.5" />
+            <path class="nav-divider" d="M9 4v16" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Navegación -->
+      <div class="sidebar-nav">
+        <nav id="nav" aria-label="Secciones del panel" data-i18n-aria="nav.sections_label"></nav>
+      </div>
+
+      <!-- Preferencias rápidas: el idioma vive en Configuración -->
+      <div class="sidebar-foot">
+        <button type="button" class="sidebar-quick-action" id="btn-sidebar-configuracion"
+          aria-label="Configuración" data-i18n-aria="nav.configuracion">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"
+            stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M12 15.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7z" />
+            <path d="M19.4 15a1.7 1.7 0 00.34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 00-1.88-.34 1.7 1.7 0 00-1.03 1.56V21h-4v-.08A1.7 1.7 0 008.95 19.4a1.7 1.7 0 00-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 004.58 15 1.7 1.7 0 003 14H3v-4h.08A1.7 1.7 0 004.6 8.95a1.7 1.7 0 00-.34-1.88L4.2 7l2.83-2.83.06.06a1.7 1.7 0 001.88.34H9A1.7 1.7 0 0010 3.08V3h4v.08a1.7 1.7 0 001.05 1.52 1.7 1.7 0 001.88-.34l.06-.06L19.82 7l-.06.06a1.7 1.7 0 00-.34 1.88V9A1.7 1.7 0 0021 10.08h.08v4H21a1.7 1.7 0 00-1.6 1z" />
+          </svg>
+          <span data-i18n="nav.configuracion">Configuración</span>
+        </button>
+
+        <button type="button" class="sidebar-update" id="btn-actualizaciones"
+          data-tooltip="Buscar actualizaciones" aria-label="Buscar actualizaciones"
+          data-i18n-tooltip="actualizaciones.tooltip.pendiente"
+          data-i18n-aria="actualizaciones.tooltip.pendiente">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"
+            stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M3.5 12a8.5 8.5 0 0114.2-6.3L20 8M20 3.5V8h-4.5M20.5 12a8.5 8.5 0 01-14.2 6.3L4 16M4 20.5V16h4.5" />
+          </svg>
+          <span class="sidebar-update-dot" id="actualizaciones-punto" hidden aria-hidden="true"></span>
+        </button>
+        <span class="sr-only" id="actualizaciones-anuncio" role="status" aria-live="polite"></span>
+
+        <button type="button" class="sidebar-tour" data-tour-start="current"
+          aria-label="Ver tour" data-i18n-aria="tour.restart_btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M9.5 9.5a2.5 2.5 0 115 0c0 1.5-2.5 2-2.5 3.5" />
+            <circle cx="12" cy="17" r="0.5" fill="currentColor" />
+          </svg>
+        </button>
+      </div>
+    </aside>
+
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+    <div class="app-main" id="app-main">
+      <a class="skip-link" href="#view-region" data-i18n="ui.skip_content">Ir al contenido principal</a>
+
+      <!-- Barra compacta para ventanas angostas -->
+      <div class="mobile-topbar">
+        <button type="button" class="btn-icon" id="btn-menu" aria-label="Abrir menú" aria-expanded="false"
+          aria-controls="sidebar" data-i18n-aria="nav.open">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"
+            stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+        <span class="name" id="mobile-title"></span>
+        <button type="button" class="btn-icon notif-bell notif-bell-movil" id="btn-notificaciones-movil"
+          aria-label="Notificaciones" aria-expanded="false" aria-controls="notif-popover">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"
+            stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M18 9a6 6 0 10-12 0c0 6-2 7-2 7h16s-2-1-2-7" />
+            <path d="M10 20h4" />
+          </svg>
+          <span class="notif-badge" id="notif-badge-movil" hidden aria-hidden="true">0</span>
+        </button>
+      </div>
+
+      <header class="topbar" id="topbar">
+        <div class="topbar-start">
+          <div class="crumb">
+            <button type="button" class="root crumb-root" id="brand-crumb" aria-label="Vexi · Inicio" data-i18n-aria="nav.brand_inicio">Vexi</button>
+            <span class="sep" aria-hidden="true">/</span>
+            <span class="current" id="crumb-current"></span>
+          </div>
+        </div>
+        <div class="topbar-end">
+          <span class="status-pill" id="global-status"><span class="d"></span><span id="global-status-text"
+              data-i18n="status.verificando">Verificando…</span></span>
+          <div class="topbar-actions" id="topbar-actions">
+            <div class="notif-bell-wrap">
+              <button type="button" class="btn-icon notif-bell" id="btn-notificaciones"
+                aria-label="Notificaciones" aria-expanded="false" aria-controls="notif-popover">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"
+                  stroke-linejoin="round" aria-hidden="true" focusable="false">
+                  <path d="M18 9a6 6 0 10-12 0c0 6-2 7-2 7h16s-2-1-2-7" />
+                  <path d="M10 20h4" />
+                </svg>
+                <span class="notif-badge" id="notif-badge" hidden aria-hidden="true">0</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="notif-popover" id="notif-popover" role="region" aria-label="Bandeja de notificaciones"
+        data-i18n-aria="notif.bandeja" hidden>
+        <header class="notif-popover-head">
+          <strong data-i18n="notif.bandeja">Bandeja</strong>
+          <button type="button" class="btn-icon btn-xs" id="notif-popover-cerrar"
+            aria-label="Cerrar" data-i18n-aria="nav.close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"
+              stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </header>
+        <div id="notif-popover-list" class="notif-popover-list" aria-busy="true"></div>
+        <button type="button" class="btn btn-ghost btn-block" id="notif-popover-ver"
+          data-i18n="notif.ver_todas">Ver todas</button>
+      </div>
+
+      <!-- Navegación secundaria del área activa. Es navegación de página,
+           no un patrón de pestañas ARIA: cada entrada lleva a una sección. -->
+      <nav class="subnav" id="subnav" aria-label="Secciones del área"
+        data-i18n-aria="nav.sub_sections_label" hidden></nav>
+
+      <main class="view" id="view-region" tabindex="-1">
+        <div class="view-header">
+          <div class="view-header-copy">
+            <p class="eyebrow" id="view-eyebrow" hidden></p>
+            <h1 id="view-title"></h1>
+            <p class="lede" id="view-lede"></p>
+          </div>
+          <div class="view-header-actions" id="view-header-actions"></div>
+        </div>
+
+        <div class="view-body">
+          <div id="view"></div>
+        </div>
+      </main>
+
+    </div>
+
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="visually-hidden" id="notif-live" role="status" aria-live="polite"></div>
+
+  <!-- ============================================================
+       ORDEN DE CARGA (crítico):
+       1) i18n.js  — define t(), cargarIdentidad(), setLang()
+       2) marked + purify — el chat los necesita cuando renderiza
+       3) app.js — carga el resto de los módulos (core, inicio, chat...)
+       4) onboarding.js — motor del tour (necesita t() ya cargado)
+       ============================================================ -->
+  <script src="app/i18n.js?v=59"></script>
+  <script src="/lib/marked.min.js"></script>
+  <script src="/lib/purify.min.js"></script>
+  <script src="app.js?v=84"></script>
+  <script src="/app/onboarding.js?v=27"></script>
+</body>
+
+</html>

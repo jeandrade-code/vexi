@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title data-plugin-i18n="document.title">n8n — Configuración</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="plugin-secret-fields" content="token">
+</head>
+<body data-plugin-id="n8n">
+<div class="wrap">
+  <main class="jps-page" aria-labelledby="jps-titulo">
+
+    <header class="jps-hero">
+      <span class="jps-hero__icono" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="12" r="2.5"/><path d="M8.5 6h4a3 3 0 013 3v.5M8.5 18h4a3 3 0 003-3v-.5"/></svg>
+      </span>
+      <div class="jps-hero__texto">
+        <p class="jps-hero__etiqueta" data-plugin-i18n="hero.eyebrow">Automatización · Workflows</p>
+        <h1 id="jps-titulo">n8n</h1>
+        <p class="jps-hero__lede" data-plugin-i18n="hero.lede">Registrá los webhooks que Vexi puede invocar y la credencial HTTP necesaria. Los cambios se guardan al confirmar.</p>
+      </div>
+      <span class="jps-hero__distintivo">v1.1</span>
+    </header>
+
+    <form id="form-config" novalidate aria-labelledby="jps-titulo">
+
+      <section class="jps-seccion" aria-labelledby="titulo-conexion">
+        <div class="jps-seccion__head">
+          <div>
+            <p class="jps-seccion__num" data-plugin-i18n="section.connection.number">01 · Conexión</p>
+            <h2 id="titulo-conexion" data-plugin-i18n="section.connection.title">Datos de acceso</h2>
+            <p class="jps-seccion__desc" data-plugin-i18n="section.connection.description">Vexi llama a los webhooks declarados con la URL base indicada y envía la credencial en cada petición.</p>
+          </div>
+        </div>
+        <div class="jps-seccion__body">
+          <div class="info-box" data-plugin-i18n="info.defaultPort" data-plugin-i18n-html="1">El puerto por defecto de n8n es <code>5678</code>. La URL se guarda sin barra al final.</div>
+          <fieldset class="jps-grupo">
+            <legend class="visually-hidden" data-plugin-i18n="legend.connection">URL y credencial de n8n</legend>
+            <div class="jps-grid">
+              <div class="field">
+                <label for="base_url" data-plugin-i18n="label.url">URL de n8n</label>
+                <div class="jps-input">
+                  <input type="text" class="input mono" id="base_url" name="base_url"
+                    placeholder="http://localhost:5678" autocomplete="url" autocorrect="off"
+                    autocapitalize="none" spellcheck="false"
+                    aria-describedby="hint-base_url" data-desc="hint-base_url" data-error="error-base_url"
+                    aria-invalid="false" required>
+                </div>
+                <p class="hint" id="hint-base_url" data-plugin-i18n="hint.url" data-plugin-i18n-html="1">Dirección local o cloud, con esquema <code>http://</code> o <code>https://</code>.</p>
+                <p class="jps-error" id="error-base_url" role="alert" hidden></p>
+              </div>
+              <div class="field">
+                <label for="token" data-plugin-i18n="label.token">API Key (opcional)</label>
+                <div class="jps-input jps-input--revelable">
+                  <input type="password" class="input mono" id="token" name="token"
+                    placeholder="tu api key de n8n" data-plugin-i18n-placeholder="placeholder.token" autocomplete="new-password" aria-describedby="hint-token token-estado">
+                  <button type="button" class="jps-revelar" id="revelar-token" data-target="token" aria-pressed="false"><span data-plugin-i18n="common.show">Mostrar</span></button>
+                </div>
+                <p class="hint" id="hint-token" data-plugin-i18n="hint.token" data-plugin-i18n-html="1">Se envía como <code>X-N8N-API-KEY</code> y <code>Authorization: Bearer</code>. Dejalo vacío si no usás autenticación.</p>
+                <p class="hint" id="token-estado" hidden></p>
+              </div>
+            </div>
+          </fieldset>
+        </div>
+      </section>
+
+      <section class="jps-seccion" aria-labelledby="titulo-workflows">
+        <div class="jps-seccion__head">
+          <div>
+            <p class="jps-seccion__num" data-plugin-i18n="section.workflows.number">02 · Automatizaciones</p>
+            <h2 id="titulo-workflows" data-plugin-i18n="section.workflows.title">Workflows disponibles</h2>
+            <p class="jps-seccion__desc" data-plugin-i18n="section.workflows.description" data-plugin-i18n-html="1">Cada workflow necesita un identificador y un <code>path</code> HTTP. El método y la descripción son opcionales.</p>
+          </div>
+        </div>
+        <div class="jps-seccion__body">
+          <div class="info-box" data-plugin-i18n="info.workflowPath" data-plugin-i18n-html="1">Copiá el <code>path</code> desde el nodo <strong>Webhook</strong> de n8n, por ejemplo <code>/webhook/ventas</code>.</div>
+          <div class="toolbar">
+            <span class="count-tag" id="count" aria-live="off"></span>
+            <button type="button" class="btn btn-outline" id="btn-add">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              <span data-plugin-i18n="button.addWorkflow">Nuevo workflow</span>
+            </button>
+          </div>
+          <div class="table-wrap" role="region" tabindex="0" aria-labelledby="caption-workflows">
+            <table class="responsive">
+              <caption class="visually-hidden" id="caption-workflows" data-plugin-i18n="caption.workflows">Workflows de n8n configurados</caption>
+              <thead>
+                <tr>
+                  <th scope="col" id="th-id" data-plugin-i18n="table.identifier">Identificador</th>
+                  <th scope="col" id="th-path" data-plugin-i18n="table.path">Path HTTP</th>
+                  <th scope="col" id="th-method" data-plugin-i18n="table.method">Método</th>
+                  <th scope="col" id="th-desc" data-plugin-i18n="table.description">Descripción</th>
+                  <th scope="col"><span class="visually-hidden" data-plugin-i18n="common.actions">Acciones</span></th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <footer class="jps-footer">
+        <p class="jps-estado" id="estado" role="status" aria-live="polite" aria-atomic="true" data-tipo="cargando">
+          <span class="jps-estado__punto" aria-hidden="true"></span>
+          <span id="estado-texto" data-plugin-i18n="common.loading">Cargando configuración…</span>
+        </p>
+        <div class="jps-acciones">
+          <button type="button" class="btn btn-ghost" id="btn-reload"><span data-plugin-i18n="common.reload">Recargar</span></button>
+          <button type="submit" class="btn btn-primary" id="btn-save"><span data-plugin-i18n="common.save">Guardar cambios</span></button>
+        </div>
+      </footer>
+
+    </form>
+  </main>
+</div>
+
+<div class="toast" id="toast" aria-hidden="true"><span class="dot"></span><span id="toast-msg"></span></div>
+
+<script src="/plugin-settings-i18n.js?v=2"></script>
+<script>
+  "use strict";
+
+  const I18N = window.PluginSettingsI18n;
+  const PLUGIN_ID = "n8n";
+  const SECRET_FIELDS = Object.freeze(["token"]);
+  const MASCARA_SECRETO = "••••••••";
+  const parametrosUrl = new URLSearchParams(window.location.search);
+  let lang = I18N.normalizarIdioma(parametrosUrl.get("lang") || document.documentElement.lang);
+  let nonce = parametrosUrl.get("nonce") || "";
+  const origenPadre = (() => {
+    const candidato = parametrosUrl.get("parentOrigin") || "";
+    if (!candidato) return "";
+    try {
+      const url = new URL(candidato);
+      return ["http:", "https:"].includes(url.protocol) ? url.origin : "";
+    } catch {
+      return "";
+    }
+  })();
+  const $ = (id) => document.getElementById(id);
+  const $form = $("form-config");
+  const $base = $("base_url");
+  const $token = $("token");
+  const $rows = $("rows");
+  const $count = $("count");
+  const $btnAdd = $("btn-add");
+  const $btnSave = $("btn-save");
+  const $btnReload = $("btn-reload");
+  const $toast = $("toast");
+  const $toastMsg = $("toast-msg");
+  const $estado = $("estado");
+  const $estadoTexto = $("estado-texto");
+
+  const ICONO_BORRAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2M6.5 7l.8 12a1 1 0 001 1h7.4a1 1 0 001-1l.8-12"/></svg>';
+
+  function t(clave, params = {}) {
+    return I18N.traducir(PLUGIN_ID, lang, clave, params);
+  }
+
+  function plural(clave, cantidad) {
+    return I18N.traducirPlural(PLUGIN_ID, lang, clave, cantidad);
+  }
+
+  function esc(s) {
+    return String(s ?? "").replace(/[&<>"']/g, (c) => ({
+      "&": "&#38;", "<": "&#60;", ">": "&#62;", '"': "&#34;", "'": "'"
+    }[c]));
+  }
+
+  let estado = { base_url: "http://localhost:5678", token: "", workflows: [] };
+  let secretFields = new Set(SECRET_FIELDS);
+  let tokenEnmascarado = "";
+  let tokenGuardado = false;
+  let tokenNuevoPendiente = false;
+  let toastTimer = null;
+  let toastClave = null;
+  let toastParams = {};
+  let toastEsError = false;
+  let estadoClave = "common.loading";
+  let estadoParams = {};
+  let estadoTipo = "cargando";
+
+  const puente = I18N.crearPuenteConfiguracion({
+    nonce,
+    parentOrigin: origenPadre,
+    getIdioma: () => lang,
+    onMensaje: (msg) => procesarMensaje(msg),
+  });
+
+  function enviar(mensaje) {
+    puente.enviar(mensaje);
+  }
+
+  function _rutaCrudaN8n(texto) {
+    const sinConsulta = String(texto || "").split(/[?#]/, 1)[0];
+    const absoluta = sinConsulta.match(/^[a-z][a-z0-9+.-]*:\/\/[^/]+(.*)$/i);
+    if (!absoluta) return sinConsulta;
+    return absoluta[1] || "/";
+  }
+
+  function _rutaSeguraN8n(ruta) {
+    let decodificada = String(ruta || "");
+    for (let i = 0; i < 8; i += 1) {
+      if (decodificada.startsWith("//") || decodificada.includes("\\")) return false;
+      if (/[\u0000-\u001f\u007f]/.test(decodificada)) return false;
+      if (decodificada.split("/").some((segmento) => segmento === "." || segmento === "..")) return false;
+
+      let siguiente;
+      try {
+        siguiente = decodeURIComponent(decodificada);
+      } catch {
+        return false;
+      }
+      if (siguiente === decodificada) {
+        return !decodificada.startsWith("//")
+          && !decodificada.includes("\\")
+          && !/[\u0000-\u001f\u007f]/.test(decodificada)
+          && !decodificada.split("/").some((segmento) => segmento === "." || segmento === "..");
+      }
+      decodificada = siguiente;
+    }
+    return false;
+  }
+
+  function _analizarBaseN8n(base) {
+    const texto = String(base || "").trim();
+    if (!texto || texto.length > 2048) return { ok: false, code: "invalidDestination" };
+    if (texto.includes("\\") || /[\u0000-\u001f\u007f]/.test(texto)) {
+      return { ok: false, code: "invalidDestination" };
+    }
+    if (!_rutaSeguraN8n(_rutaCrudaN8n(texto))) {
+      return { ok: false, code: "invalidDestination" };
+    }
+
+    let url;
+    try {
+      url = new URL(texto);
+    } catch {
+      return { ok: false, code: "invalidDestination" };
+    }
+    if (!["http:", "https:"].includes(url.protocol)) {
+      return { ok: false, code: "invalidDestination" };
+    }
+    if (url.username || url.password || url.search || url.hash) {
+      return { ok: false, code: "invalidDestination" };
+    }
+
+    const esLocal = url.origin === "http://localhost:5678";
+    const esCloud = url.protocol === "https:"
+      && !url.port
+      && url.hostname.endsWith(".app.n8n.cloud");
+    const subdominio = esCloud ? url.hostname.slice(0, -".app.n8n.cloud".length) : "";
+    const subdominioValido = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(subdominio);
+    if (!esLocal && !(esCloud && subdominioValido)) {
+      return { ok: false, code: "invalidDestination" };
+    }
+    return { ok: true, url, origin: url.origin };
+  }
+
+  function _analizarPathN8n(base, path) {
+    const texto = String(path || "").trim();
+    if (!texto || texto.length > 2048) return { ok: false, code: "invalidPath" };
+    if (texto.startsWith("//") || texto.includes("\\")) return { ok: false, code: "invalidPath" };
+    if (/[\u0000-\u001f\u007f]/.test(texto) || texto.includes("#")) {
+      return { ok: false, code: "invalidPath" };
+    }
+
+    const tieneEsquema = /^[a-z][a-z0-9+.-]*:/i.test(texto);
+    const esAbsoluta = /^https?:\/\/[^/]/i.test(texto);
+    if (tieneEsquema && !esAbsoluta) return { ok: false, code: "invalidPath" };
+
+    if (esAbsoluta) {
+      let destino;
+      try {
+        destino = new URL(texto);
+      } catch {
+        return { ok: false, code: "invalidPath" };
+      }
+      if (!["http:", "https:"].includes(destino.protocol)) {
+        return { ok: false, code: "invalidPath" };
+      }
+      if (destino.username || destino.password || destino.hash) {
+        return { ok: false, code: "invalidPath" };
+      }
+      if (!_rutaSeguraN8n(_rutaCrudaN8n(texto))) {
+        return { ok: false, code: "invalidPath" };
+      }
+      if (destino.origin !== base.origin) {
+        return { ok: false, code: "destinationMismatch" };
+      }
+      return { ok: true, url: destino };
+    }
+
+    if (!_rutaSeguraN8n(_rutaCrudaN8n(texto))) {
+      return { ok: false, code: "invalidPath" };
+    }
+    if (!texto.split("?", 1)[0]) return { ok: false, code: "invalidPath" };
+    return { ok: true };
+  }
+
+  function actualizarEstadoSecreto() {
+    const indicator = $("token-estado");
+    if (!indicator) return;
+    if ($token.value) {
+      indicator.hidden = false;
+      indicator.textContent = t("n8n.secretPending");
+      $token.placeholder = t("placeholder.token");
+      return;
+    }
+    if (tokenGuardado) {
+      indicator.hidden = false;
+      indicator.textContent = tokenEnmascarado
+        ? `${t("n8n.secretSaved")} · ${tokenEnmascarado}`
+        : t("n8n.secretSaved");
+      $token.placeholder = tokenEnmascarado || t("placeholder.token");
+      return;
+    }
+    indicator.hidden = false;
+    indicator.textContent = t("n8n.secretEmpty");
+    $token.placeholder = t("placeholder.token");
+  }
+
+  function fijarEstado(clave, tipo, params = {}) {
+    estadoClave = clave;
+    estadoParams = params;
+    estadoTipo = tipo || "info";
+    $estadoTexto.textContent = t(clave, params);
+    $estado.dataset.tipo = estadoTipo;
+  }
+
+  function feedback(clave, esError, params = {}) {
+    fijarEstado(clave, esError ? "error" : "ok", params);
+    toastClave = clave;
+    toastParams = params;
+    toastEsError = esError;
+    $toastMsg.textContent = t(clave, params);
+    $toast.className = "toast show" + (esError ? " err" : "");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { $toast.className = "toast"; }, 3200);
+  }
+
+  function fijarError(input, clave, params = {}) {
+    const error = input.dataset.error ? $(input.dataset.error) : null;
+    if (!error) return;
+    if (clave) {
+      error.textContent = t(clave, params);
+      error.hidden = false;
+      input.setAttribute("aria-invalid", "true");
+      input.dataset.errorKey = clave;
+      input.dataset.errorParams = JSON.stringify(params);
+      const ids = new Set((input.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean));
+      ids.add(error.id);
+      input.setAttribute("aria-describedby", Array.from(ids).join(" "));
+    } else {
+      error.hidden = true;
+      error.textContent = "";
+      input.setAttribute("aria-invalid", "false");
+      delete input.dataset.errorKey;
+      delete input.dataset.errorParams;
+      const base = input.dataset.desc || "";
+      if (base) input.setAttribute("aria-describedby", base);
+      else input.removeAttribute("aria-describedby");
+    }
+  }
+
+  function refrescarErrores() {
+    document.querySelectorAll("[data-error-key]").forEach((input) => {
+      let params = {};
+      try { params = JSON.parse(input.dataset.errorParams || "{}"); } catch {}
+      const error = input.dataset.error ? $(input.dataset.error) : null;
+      if (error) error.textContent = t(input.dataset.errorKey, params);
+    });
+  }
+
+  function marcarFila(input, invalido) {
+    input.classList.toggle("jps-invalid", !!invalido);
+    input.setAttribute("aria-invalid", invalido ? "true" : "false");
+  }
+
+  function actualizarContador() {
+    $count.textContent = plural("count.workflows", estado.workflows.length);
+  }
+
+  function render(sincronizarCampos = false) {
+    // Los cambios del usuario en conexión se conservan al añadir o quitar filas.
+    if (sincronizarCampos) {
+      $base.value = estado.base_url || "";
+      // El valor recibido es una máscara; nunca se copia al campo password.
+      $token.value = "";
+      actualizarEstadoSecreto();
+    }
+    actualizarContador();
+
+    if (!estado.workflows.length) {
+      $rows.innerHTML = '<tr><td colspan="5" class="empty-state" data-plugin-i18n="empty.workflows">' + esc(t("empty.workflows")) + "</td></tr>";
+    } else {
+      $rows.innerHTML = estado.workflows.map((w, i) => `
+        <tr>
+          <td data-label="${esc(t("table.identifier"))}" data-plugin-i18n-label="table.identifier"><input type="text" class="input mono inp-id" name="id" data-i="${i}" value="${esc(w.id)}" placeholder="${esc(t("placeholder.identifier"))}" data-plugin-i18n-placeholder="placeholder.identifier" aria-labelledby="th-id" aria-invalid="false"></td>
+          <td data-label="${esc(t("table.path"))}" data-plugin-i18n-label="table.path"><input type="text" class="input mono inp-path" name="path" data-i="${i}" value="${esc(w.path)}" placeholder="${esc(t("placeholder.path"))}" data-plugin-i18n-placeholder="placeholder.path" aria-labelledby="th-path" aria-invalid="false"></td>
+          <td data-label="${esc(t("table.method"))}" data-plugin-i18n-label="table.method">
+            <select class="input inp-method" name="method" data-i="${i}" aria-labelledby="th-method">
+              <option value="POST" ${w.method === "POST" ? "selected" : ""}>POST</option>
+              <option value="GET" ${w.method === "GET" ? "selected" : ""}>GET</option>
+            </select>
+          </td>
+          <td data-label="${esc(t("table.description"))}" data-plugin-i18n-label="table.description"><input type="text" class="input inp-desc" name="descripcion" data-i="${i}" value="${esc(w.descripcion || "")}" placeholder="${esc(t("placeholder.description"))}" data-plugin-i18n-placeholder="placeholder.description" aria-labelledby="th-desc"></td>
+          <td data-label="${esc(t("common.actions"))}" data-plugin-i18n-label="common.actions"><button type="button" class="btn-icon btn-del" data-i="${i}" aria-label="${esc(t("row.remove", { n: i + 1 }))}" data-plugin-i18n-aria="row.remove" data-plugin-i18n-params='{"n":${i + 1}}'>${ICONO_BORRAR}</button></td>
+        </tr>`).join("");
+    }
+
+    $rows.querySelectorAll(".inp-id").forEach((el) => {
+      el.addEventListener("input", () => {
+        estado.workflows[+el.dataset.i].id = el.value;
+        marcarFila(el, false);
+      });
+    });
+    $rows.querySelectorAll(".inp-path").forEach((el) => {
+      el.addEventListener("input", () => {
+        estado.workflows[+el.dataset.i].path = el.value;
+        marcarFila(el, false);
+      });
+    });
+    $rows.querySelectorAll(".inp-method").forEach((el) => {
+      el.addEventListener("change", () => {
+        estado.workflows[+el.dataset.i].method = el.value;
+        marcarFila(el, false);
+      });
+    });
+    $rows.querySelectorAll(".inp-desc").forEach((el) => {
+      el.addEventListener("input", () => { estado.workflows[+el.dataset.i].descripcion = el.value; });
+    });
+    $rows.querySelectorAll(".btn-del").forEach((el) => {
+      el.addEventListener("click", () => {
+        estado.workflows.splice(+el.dataset.i, 1);
+        render();
+        ($rows.querySelector(".inp-id") || $btnAdd).focus();
+      });
+    });
+  }
+
+  function aplicarIdioma() {
+    I18N.aplicar(document, PLUGIN_ID, lang);
+    document.querySelectorAll(".jps-revelar").forEach(actualizarBotonRevelar);
+    actualizarEstadoSecreto();
+    actualizarContador();
+    fijarEstado(estadoClave, estadoTipo, estadoParams);
+    refrescarErrores();
+    if (toastClave) {
+      $toastMsg.textContent = t(toastClave, toastParams);
+      $toast.className = "toast show" + (toastEsError ? " err" : "");
+    }
+  }
+
+  function cambiarIdioma(nuevo) {
+    lang = I18N.normalizarIdioma(nuevo);
+    aplicarIdioma();
+  }
+
+  function guardar() {
+    fijarError($base, "");
+    let primeraFalla = null;
+    let claveFalla = "common.invalidFields";
+    const base = $base.value.trim().replace(/\/+$/, "");
+    let analisisBase = null;
+
+    if (!base) {
+      fijarError($base, "common.urlRequired", { product: "n8n" });
+      primeraFalla = $base;
+    } else {
+      try {
+        const url = new URL(base);
+        if (!/^https?:$/.test(url.protocol)) throw new Error("protocolo");
+      } catch {
+        fijarError($base, "common.urlComplete", { example: "http://localhost:5678" });
+        primeraFalla = $base;
+      }
+      if (!primeraFalla) {
+        analisisBase = _analizarBaseN8n(base);
+        if (!analisisBase.ok) {
+          fijarError($base, "n8n.invalidDestination");
+          primeraFalla = $base;
+          claveFalla = "n8n.invalidDestination";
+        }
+      }
+    }
+
+    estado.base_url = base;
+    // El token no se conserva en el estado compartido: sólo viaja al guardar.
+    estado.token = "";
+
+    const workflows = estado.workflows
+      .filter((w) => w.id && w.path)
+      .map((w) => ({
+        id: w.id.trim(),
+        path: w.path.trim(),
+        method: (w.method || "POST").toUpperCase(),
+        descripcion: (w.descripcion || "").trim(),
+      }));
+
+    $rows.querySelectorAll(".inp-id, .inp-path, .inp-method").forEach((el) => marcarFila(el, false));
+
+    $rows.querySelectorAll("tr").forEach((fila) => {
+      const id = fila.querySelector(".inp-id");
+      const path = fila.querySelector(".inp-path");
+      const method = fila.querySelector(".inp-method");
+      if (!id && !path) return;
+      const idVacio = !!id && !id.value.trim();
+      const pathVacio = !!path && !path.value.trim();
+      const pathAnalisis = !pathVacio && analisisBase?.ok
+        ? _analizarPathN8n(analisisBase, path.value)
+        : { ok: false, code: "invalidPath" };
+      const pathInvalido = !pathVacio && !pathAnalisis.ok;
+      const methodInvalido = !!method
+        && !["GET", "POST"].includes(String(estado.workflows[Number(method.dataset.i)]?.method || "").toUpperCase());
+
+      if (id && idVacio) marcarFila(id, true);
+      if (path && pathVacio) marcarFila(path, true);
+      if (pathInvalido) marcarFila(path, true);
+      if (methodInvalido) marcarFila(method, true);
+
+      if (!primeraFalla && (idVacio || pathVacio || pathInvalido || methodInvalido)) {
+        primeraFalla = idVacio ? id : (pathInvalido || pathVacio ? path : method);
+        if (pathInvalido) {
+          claveFalla = pathAnalisis.code === "destinationMismatch"
+            ? "n8n.destinationMismatch"
+            : "n8n.invalidPath";
+        } else if (pathVacio) {
+          claveFalla = "n8n.invalidPath";
+        } else if (methodInvalido) {
+          claveFalla = "n8n.invalidMethod";
+        }
+      }
+    });
+
+    if (primeraFalla) {
+      feedback(claveFalla, true);
+      primeraFalla.focus();
+      return;
+    }
+
+    estado.workflows = workflows;
+    const values = {
+      base_url: estado.base_url,
+      workflows: JSON.stringify(workflows),
+    };
+    tokenNuevoPendiente = Boolean($token.value);
+    if ($token.value) {
+      values.token = $token.value;
+    } else if (tokenGuardado && tokenEnmascarado) {
+      // La máscara se envía para que el backend conserve el secreto actual.
+      values.token = tokenEnmascarado;
+    }
+
+    $btnSave.disabled = true;
+    fijarEstado("common.saving", "cargando");
+    enviar({
+      type: "vexi:setConfig",
+      lang,
+      values,
+    });
+  }
+
+  $form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    guardar();
+  });
+
+  $base.addEventListener("input", () => fijarError($base, ""));
+  $token.addEventListener("input", actualizarEstadoSecreto);
+
+  $btnAdd.addEventListener("click", () => {
+    estado.workflows.push({ id: "", path: "/webhook/", method: "POST", descripcion: "" });
+    render();
+    const filas = $rows.querySelectorAll("tr");
+    (filas[filas.length - 1]?.querySelector(".inp-id") || $btnAdd).focus();
+  });
+
+  $btnReload.addEventListener("click", () => {
+    fijarEstado("common.reloading", "cargando");
+    enviar({ type: "vexi:getConfig", lang });
+  });
+
+  function actualizarBotonRevelar(boton) {
+    const input = $(boton.dataset.target);
+    if (!input) return;
+    const mostrar = input.type === "text";
+    const etiqueta = boton.querySelector("span") || boton;
+    etiqueta.textContent = t(mostrar ? "common.hide" : "common.show");
+    boton.setAttribute("aria-pressed", String(mostrar));
+  }
+
+  document.querySelectorAll(".jps-revelar").forEach((boton) => {
+    boton.addEventListener("click", () => {
+      const input = $(boton.dataset.target);
+      if (!input) return;
+      input.type = input.type === "password" ? "text" : "password";
+      actualizarBotonRevelar(boton);
+    });
+  });
+
+  function procesarMensaje(msg) {
+    if (!msg.type || !msg.type.startsWith("vexi:")) return;
+
+    if (msg.type === "vexi:lang") {
+      cambiarIdioma(msg.lang);
+      return;
+    }
+    if (msg.lang) cambiarIdioma(msg.lang);
+
+    if (msg.type === "vexi:config") {
+      const v = msg.values || {};
+      let workflows = [];
+      try {
+        const parsed = typeof v.workflows === "string" ? JSON.parse(v.workflows) : v.workflows;
+        if (Array.isArray(parsed)) {
+          workflows = parsed.map((w) => ({
+            id: String(w.id || ""),
+            path: String(w.path || ""),
+            method: String(w.method || "POST").toUpperCase(),
+            descripcion: String(w.descripcion || ""),
+          }));
+        }
+      } catch {}
+
+      const camposSecretos = Array.isArray(msg.secretFields) ? msg.secretFields : [];
+      secretFields = new Set([...SECRET_FIELDS, ...camposSecretos.filter((field) => typeof field === "string")]);
+      const tokenRecibido = String(v.token || "");
+      tokenEnmascarado = tokenRecibido === MASCARA_SECRETO ? tokenRecibido : "";
+      tokenGuardado = Boolean(tokenEnmascarado);
+      tokenNuevoPendiente = false;
+
+      estado = {
+        base_url: String(v.base_url || "http://localhost:5678"),
+        token: "",
+        workflows,
+      };
+      fijarError($base, "");
+      render(true);
+      fijarEstado("common.loaded", "info");
+      return;
+    }
+
+    if (msg.type === "vexi:setConfigOk") {
+      $btnSave.disabled = false;
+      if (tokenNuevoPendiente) {
+        $token.value = "";
+        tokenGuardado = true;
+        tokenEnmascarado = MASCARA_SECRETO;
+        tokenNuevoPendiente = false;
+        actualizarEstadoSecreto();
+      }
+      feedback("common.saved", false);
+      return;
+    }
+
+    if (msg.type === "vexi:setConfigError") {
+      $btnSave.disabled = false;
+      const codigo = msg.errorCode ? t(msg.errorCode, msg.errorParams || {}) : "";
+      const detalle = codigo && codigo !== msg.errorCode ? codigo : String(msg.error || "");
+      feedback("common.errorPrefix", true, { error: detalle });
+      return;
+    }
+
+    if (msg.type === "vexi:theme") {
+      document.documentElement.setAttribute("data-theme", msg.theme === "light" ? "light" : "dark");
+    }
+  }
+
+  window.addEventListener("pagehide", () => puente.cerrar(), { once: true });
+  render(true);
+  aplicarIdioma();
+  enviar({ type: "vexi:ready", lang });
+</script>
+</body>
+</html>

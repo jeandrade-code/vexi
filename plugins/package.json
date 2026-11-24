@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "jarvis-test-plugin": "^1.0.0",
+    "jarvis-weather": "^1.0.6"
+  }
+}

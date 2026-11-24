@@ -1,0 +1,15 @@
+{
+  "name": "vexi-cerebro",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cerebro de Vexi: clasifica la intención del usuario y coordina acciones/conversación con vexIA",
+  "main": "cerebro.js",
+  "scripts": {
+    "start": "node cerebro.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "loudness": "^0.4.2"
+  },
+  "license": "MIT"
+}

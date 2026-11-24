@@ -1,0 +1,388 @@
+/* ==========================================================================
+   Prompts / Plataformas
+   ========================================================================== */
+
+.prompt-blocks {
+  container: prompt-groups / inline-size;
+  min-inline-size: 0;
+}
+
+.prompt-block {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  margin-block-end: var(--sp-5);
+}
+
+.prompt-block-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  min-inline-size: 0;
+  margin-block-end: var(--sp-1);
+}
+
+.prompt-block-title {
+  min-inline-size: 0;
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: var(--lh-snug);
+  overflow-wrap: anywhere;
+}
+
+.prompt-block-id {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
+}
+
+.prompt-block .hint {
+  margin-block-end: var(--sp-3);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.prompt-lang-tabs {
+  display: inline-flex;
+  box-sizing: border-box;
+  align-items: center;
+  gap: var(--sp-1);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  margin-inline-start: auto;
+  padding: var(--sp-1);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--fill);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.prompt-lang-tab {
+  appearance: none;
+  box-sizing: border-box;
+  cursor: pointer;
+  min-block-size: var(--control-h-sm);
+  min-inline-size: var(--control-h-sm);
+  padding: var(--sp-1) var(--sp-2);
+  border: var(--border-w) solid transparent;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: var(--lh-snug);
+  letter-spacing: var(--tracking-wide);
+  transition: background-color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+
+.prompt-lang-tab:hover {
+  color: var(--text);
+}
+
+.prompt-lang-tab:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.prompt-lang-tab.active {
+  background: var(--card);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.prompt-lang-content {
+  display: none;
+  min-inline-size: 0;
+}
+
+.prompt-lang-content.active {
+  display: block;
+}
+
+.prompt-textarea-label {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  margin-block-end: var(--sp-1);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.prompt-textarea-lang {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  letter-spacing: var(--tracking-wide);
+}
+
+.prompt-textarea {
+  min-block-size: 180px;
+  min-inline-size: 0;
+  inline-size: 100%;
+  max-inline-size: 100%;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.prompt-textarea--frase {
+  min-block-size: 140px;
+}
+
+.prompt-group-heading,
+.prompt-subgrupo-heading {
+  margin: 0;
+  font: inherit;
+}
+
+.prompt-group-header {
+  appearance: none;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  margin-block-start: var(--sp-3);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--card-radius);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  transition: background-color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
+}
+
+.prompt-group-header:hover {
+  background: var(--card-hover);
+  border-color: var(--border-strong);
+}
+
+.prompt-group-header:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.prompt-group-header.open {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+  background: var(--fill);
+  border-color: var(--border-strong);
+}
+
+.prompt-group-header > * {
+  min-inline-size: 0;
+}
+
+.prompt-group-header .pill {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.prompt-group-count {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.prompt-group-chevron {
+  display: inline-flex;
+  color: var(--text-muted);
+  transition: transform var(--dur-2) var(--ease);
+  flex-shrink: 0;
+}
+
+.prompt-group-chevron svg {
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+.prompt-group-header.open .prompt-group-chevron,
+.prompt-subgrupo-header.open .prompt-group-chevron {
+  transform: rotate(180deg);
+}
+
+.prompt-group-body {
+  display: none;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: var(--sp-4);
+  border: var(--border-w) solid var(--border-strong);
+  border-block-start: 0;
+  border-end-start-radius: var(--card-radius);
+  border-end-end-radius: var(--card-radius);
+  background: var(--card);
+  margin-block-end: var(--sp-3);
+}
+
+.prompt-group-body.open {
+  display: block;
+  animation: panelOpen var(--dur-3) var(--ease-out);
+}
+
+.prompt-group-description {
+  margin-block: 0 var(--sp-3);
+  margin-inline: 0 var(--sp-1);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.prompt-subgrupo {
+  min-inline-size: 0;
+  margin-block-end: var(--sp-4);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--card);
+}
+
+.prompt-subgrupo-header {
+  appearance: none;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+}
+
+.prompt-subgrupo-header:hover {
+  background: var(--fill);
+}
+
+.prompt-subgrupo-header:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.prompt-subgrupo-header.open {
+  background: var(--fill);
+}
+
+.prompt-subgrupo-title {
+  min-inline-size: 0;
+  font-weight: 600;
+  font-size: var(--fs-md);
+  overflow-wrap: anywhere;
+}
+
+.prompt-subgrupo-count {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.prompt-subgrupo-body {
+  display: none;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding-block: var(--sp-1) var(--sp-3);
+  padding-inline: var(--sp-3);
+}
+
+.prompt-subgrupo-body.open {
+  display: block;
+}
+
+.prompt-subgrupo-description {
+  margin-block: 0 var(--sp-2);
+  margin-inline: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.roles-cell {
+  display: flex;
+  gap: var(--sp-1);
+  flex-wrap: wrap;
+}
+
+.prompt-empty {
+  padding: var(--sp-2) var(--sp-1);
+  color: var(--text-muted);
+}
+
+.platform-default {
+  max-inline-size: 340px;
+  margin-block-end: var(--sp-6);
+}
+
+@container prompt-groups (inline-size < 720px) {
+  .prompt-block-head {
+    align-items: flex-start;
+  }
+
+  .prompt-lang-tabs {
+    margin-inline-start: 0;
+    inline-size: 100%;
+  }
+
+  .prompt-group-header {
+    align-items: flex-start;
+  }
+
+  .prompt-group-count {
+    margin-inline-start: auto;
+  }
+}
+
+@container prompt-groups (inline-size < 480px) {
+  .prompt-group-header {
+    flex-wrap: wrap;
+  }
+
+  .prompt-group-count {
+    margin-inline-start: 0;
+    inline-size: 100%;
+  }
+
+  .prompt-group-body {
+    padding: var(--sp-3);
+  }
+
+  .prompt-subgrupo-header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .prompt-textarea-label {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: var(--sp-1);
+  }
+
+  .prompt-lang-content .form-actions {
+    flex-direction: column;
+  }
+
+  .prompt-lang-content .form-actions .btn {
+    inline-size: 100%;
+    justify-content: center;
+  }
+}

@@ -1,0 +1,118 @@
+/* ==========================================================================
+   VEXI — Panel de administración
+   Punto de entrada único de estilos.
+
+   La hoja se organiza por capas de responsabilidad:
+     base/      → reset, tipografía, tokens y reglas transversales
+     themes/    → mapeo semántico de los temas claro y oscuro
+     layout/    → shell, navegación, topbar y estructura de contenido
+     components/→ botones, formularios, tablas, filtros, estados
+     pages/     → estilos propios de cada vista
+
+   styles.css (en la raíz) sólo importa este archivo para no romper
+   rutas antiguas.
+
+   Sin importaciones remotas: la app debe verse igual sin conexión y los
+   iframes de plugins usan esta misma pila tipográfica. Las pilas de
+   `--font-sans` y `--font-mono` terminan en fuentes del sistema.
+   ========================================================================== */
+
+/* Base ------------------------------------------------------------------ */
+@import url("base/tokens.css?v=82");
+@import url("base/reset.css?v=82");
+@import url("base/typography.css?v=82");
+@import url("base/global.css?v=82");
+
+/* Temas ----------------------------------------------------------------- */
+@import url("themes/light.css?v=82");
+@import url("themes/dark.css?v=82");
+
+/* Layout ---------------------------------------------------------------- */
+@import url("layout/app-shell.css?v=82");
+@import url("layout/sidebar.css?v=82");
+@import url("layout/navigation.css?v=82");
+@import url("layout/subnav.css?v=82");
+@import url("layout/topbar.css?v=82");
+@import url("layout/content.css?v=82");
+@import url("layout/responsive.css?v=82");
+
+/* Componentes ----------------------------------------------------------- */
+@import url("components/buttons.css?v=82");
+@import url("components/forms.css?v=82");
+@import url("components/cards.css?v=82");
+@import url("components/filters.css?v=82");
+@import url("components/tables.css?v=82");
+@import url("components/badges.css?v=82");
+@import url("components/toast.css?v=82");
+@import url("components/skeletons.css?v=82");
+@import url("components/overlays.css?v=82");
+@import url("components/empty-states.css?v=82");
+@import url("components/onboarding.css?v=82");
+
+/* Páginas --------------------------------------------------------------- */
+@import url("pages/inicio.css?v=82");
+@import url("pages/organizacion.css?v=82");
+@import url("pages/notificaciones.css?v=82");
+@import url("pages/calendario.css?v=82");
+@import url("pages/inteligencia.css?v=82");
+@import url("pages/rutinas.css?v=82");
+@import url("pages/consola.css?v=82");
+@import url("pages/acciones.css?v=82");
+@import url("pages/servicios.css?v=82");
+@import url("pages/configuracion.css?v=82");
+@import url("pages/limpieza.css?v=82");
+@import url("pages/atajos.css?v=82");
+@import url("pages/plugins.css?v=82");
+@import url("pages/prompts.css?v=82");
+@import url("pages/proveedores.css?v=82");
+@import url("pages/wakewords.css?v=82");
+@import url("pages/chat.css?v=82");
+@import url("pages/chat-markdown.css?v=82");
+@import url("pages/chat-code.css?v=82");
+@import url("pages/setup.css?v=82");
+@import url("pages/setup-wizard.css?v=82");
+
+/* Compatibilidad con ejecutables antiguos que inyectan el titlebar viejo. */
+@import url("compat/desktop-titlebar.css?v=82");
+
+/* ==========================================================================
+   MOVIMIENTO REDUCIDO (guardia global)
+   Cada página cuida sus animaciones, pero los componentes compartidos
+   (botones, switch, shell, sidebar, navegación) también deben respetar la
+   preferencia del sistema. Se anula sólo el movimiento —escala, giro y
+   desplazamiento— y se conservan las transiciones de color y opacidad, que
+   explican el cambio de estado sin mover nada.
+
+   Va al final del archivo para ganar en orden a las reglas de los
+   componentes sin resorting a !important en cada una.
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .btn:hover:not(:disabled),
+  .btn:active:not(:disabled),
+  .btn-link:hover {
+    transform: none !important;
+  }
+
+  .btn,
+  .btn-link,
+  .switch,
+  .switch::after,
+  .app-shell,
+  .sidebar,
+  .nav-item,
+  .nav-parent,
+  .nav-chevron,
+  .action-group-panel,
+  .action-group-chevron,
+  .action-toggle,
+  .action-toggle svg,
+  .chat-document-icon,
+  .md-dropzone-icon {
+    transition:
+      color var(--dur-1) var(--ease),
+      background-color var(--dur-1) var(--ease),
+      border-color var(--dur-1) var(--ease),
+      opacity var(--dur-1) var(--ease) !important;
+  }
+}
+

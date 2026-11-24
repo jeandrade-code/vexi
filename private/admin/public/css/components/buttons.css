@@ -1,0 +1,210 @@
+/* ==========================================================================
+   BOTONES
+   Una sola familia con cuatro pesos jerárquicos. La regla que evita el
+   "efecto IA": sólo una acción primaria por vista; todo lo demás es
+   secundario, fantasma o icono.
+
+   Alturas
+     · 38 px  por defecto (toque cómodo con ratón)
+     · 30 px  variante `sm` para cabeceras de bloque y tablas
+   ========================================================================== */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-sans);
+  font-size: var(--fs-md);
+  font-weight: 500;
+  line-height: 1;
+  height: var(--btn-h);
+  padding: 0 var(--btn-pad-x);
+  border-radius: var(--btn-radius);
+  border: 1px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease),
+    transform var(--dur-1) var(--ease-out);
+}
+
+.btn svg { width: var(--icon-sm); height: var(--icon-sm); flex-shrink: 0; }
+.btn:active:not(:disabled) { transform: scale(.97); }
+.btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+/* ---------- Primario ---------- */
+.btn-primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
+}
+.btn-primary:active:not(:disabled) { background: var(--primary-active); border-color: var(--primary-active); }
+
+/* ---------- Contorneado ---------- */
+.btn-outline {
+  background: var(--card);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+@media (hover: hover) and (pointer: fine) {
+  .btn-outline:hover:not(:disabled) { background: var(--fill); border-color: var(--text-faint); }
+}
+
+/* ---------- Fantasma: acción secundaria sin marco ---------- */
+.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-muted);
+}
+@media (hover: hover) and (pointer: fine) {
+  .btn-ghost:hover:not(:disabled) { background: var(--fill); color: var(--text); }
+}
+
+/* ---------- Enlace ---------- */
+.btn-link {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--brand-ink);
+  border-radius: var(--r-xs);
+  transition: color var(--dur-1) var(--ease), background-color var(--dur-1) var(--ease);
+}
+.btn-link svg { width: var(--icon-sm); height: var(--icon-sm); }
+@media (hover: hover) and (pointer: fine) {
+  .btn-link:hover { color: var(--brand-ink-hover); background: var(--fill); text-decoration: underline; text-underline-offset: 2px; }
+}
+
+/* ---------- Destructivo ---------- */
+.btn-danger {
+  background: var(--card);
+  border-color: var(--danger-border);
+  color: var(--danger);
+}
+@media (hover: hover) and (pointer: fine) {
+  .btn-danger:hover:not(:disabled) { background: var(--danger-bg); border-color: var(--danger); }
+}
+
+.btn-danger-solid {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+@media (hover: hover) and (pointer: fine) {
+  .btn-danger-solid:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 88%, #000); border-color: transparent; }
+}
+
+/* ---------- Micrófono ---------- */
+.btn-mic {
+  background: var(--card);
+  border-color: var(--border-strong);
+  color: var(--text);
+  width: 100%;
+  justify-content: center;
+  padding: 0 var(--sp-4);
+}
+.btn-mic.listening {
+  background: var(--info-bg);
+  border-color: var(--info-border);
+  color: var(--info);
+}
+.btn-mic .rec-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+/* El estado de escucha se comunica con el punto, el color y el texto del
+   control; no se añade un pulso continuo. */
+
+/* ---------- Icono ---------- */
+.btn-icon {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-h);
+  height: var(--control-h);
+  border-radius: var(--btn-radius);
+  color: var(--text-muted);
+  flex-shrink: 0;
+  border: 1px solid transparent;
+  transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
+}
+.btn-icon svg { width: var(--icon-md); height: var(--icon-md); }
+@media (hover: hover) and (pointer: fine) {
+  .btn-icon:hover { background: var(--fill); color: var(--text); border-color: var(--border-strong); }
+}
+.btn-icon.outline { border-color: var(--border); background: var(--card); }
+.btn-icon.active {
+  background: var(--brand-softer);
+  color: var(--brand-text);
+  border-color: var(--brand-border);
+}
+.btn-icon.danger:hover { background: var(--danger-bg); color: var(--danger); }
+
+/* ---------- Tamaños ---------- */
+.btn-sm,
+.btn-xs {
+  height: var(--btn-h-sm);
+  padding: 0 10px;
+  font-size: var(--fs-sm);
+  gap: 5px;
+  border-radius: var(--r-xs);
+}
+.btn-sm svg, .btn-xs svg { width: var(--icon-xs); height: var(--icon-xs); }
+
+.btn-lg {
+  height: 46px;
+  padding: 0 var(--sp-5);
+  font-size: var(--fs-base);
+  border-radius: var(--r-sm);
+}
+
+.btn-block { width: 100%; justify-content: center; }
+
+.btn-key-dim { opacity: .45; transition: opacity var(--dur-1) var(--ease); }
+.btn-key-dim:hover { opacity: .75; }
+
+/* ---------- Barra de herramientas ---------- */
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--sp-4);
+}
+
+.toolbar-actions { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+
+.count-tag {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-faint);
+}
+.count-tag strong { color: var(--text); font-weight: 600; }

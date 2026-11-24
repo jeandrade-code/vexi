@@ -1,0 +1,22 @@
+{
+  "name": "jarvis-plugin-media-player",
+  "version": "1.1.0",
+  "description": "Search and play media (YouTube, Spotify, etc.)",
+  "main": "index.js",
+  "keywords": ["jarvis-plugin"],
+  "license": "MIT",
+  "jarvisPlugin": {
+    "manifestVersion": 1,
+    "displayName": {
+      "es": "Reproductor multimedia",
+      "en": "Media Player"
+    },
+    "permisos": ["shell:start"],
+    "settingsMode": "custom",
+    "settingsEntry": "settings.html",
+    "promptClasificador": {
+      "es": "La acción play_search busca y reproduce contenido multimedia.\n\nDEBES extraer:\n  - parametros.busqueda (obligatorio): qué quiere buscar. Es el tema, canción, artista, película o serie. Sin esto la acción no sirve.\n  - parametros.plataforma (opcional): en qué plataforma buscarlo. Valores habituales: youtube, spotify, netflix, disney, max, amazon prime. Si el usuario no lo menciona, omitilo.\n\nEjemplos:\n  \"pon música de maluma\" -> {\"accion\":\"play_search\",\"parametros\":{\"busqueda\":\"maluma\"}}\n  \"busca en youtube lofi hip hop\" -> {\"accion\":\"play_search\",\"parametros\":{\"busqueda\":\"lofi hip hop\",\"plataforma\":\"youtube\"}}\n  \"quiero ver una peli de star wars en netflix\" -> {\"accion\":\"play_search\",\"parametros\":{\"busqueda\":\"star wars\",\"plataforma\":\"netflix\"}}\n  \"poné a milo j en spotify\" -> {\"accion\":\"play_search\",\"parametros\":{\"busqueda\":\"milo j\",\"plataforma\":\"spotify\"}}",
+      "en": "The play_search action searches and plays media.\n\nExtract:\n  - parametros.busqueda (required): what to search for (song, artist, movie, show).\n  - parametros.plataforma (optional): platform. Common: youtube, spotify, netflix.\n\nExamples:\n  \"play maluma\" -> {\"accion\":\"play_search\",\"parametros\":{\"busqueda\":\"maluma\"}}\n  \"search youtube lofi hip hop\" -> {\"accion\":\"play_search\",\"parametros\":{\"busqueda\":\"lofi hip hop\",\"plataforma\":\"youtube\"}}"
+    }
+  }
+}

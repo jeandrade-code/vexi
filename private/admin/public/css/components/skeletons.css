@@ -1,0 +1,228 @@
+/* ==========================================================================
+   ESQUELETOS DE CARGA
+   --------------------------------------------------------------------------
+   Un único lenguaje para todas las vistas: bloques con la forma del contenido
+   real. La entrada es un único fundido breve; no hay barridos, gradientes ni
+   bucles que distraigan del trabajo.
+
+   Reglas:
+     · El contenedor real lleva aria-busy="true"; el esqueleto es aria-hidden.
+     · Las medidas imitan el contenido final (título, línea, tarjeta, tabla).
+     · Con prefers-reduced-motion el bloque aparece sin transición.
+   ========================================================================== */
+
+.sk-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  width: 100%;
+}
+
+.sk {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: var(--r-sm);
+  background: var(--fill-strong);
+  animation: skFade var(--dur-3) var(--ease-out) both;
+}
+
+.sk-title {
+  inline-size: min(260px, 62%);
+  block-size: 18px;
+  border-radius: var(--r-xs);
+}
+
+.sk-subtitle {
+  inline-size: min(180px, 42%);
+  block-size: 12px;
+}
+
+.sk-line {
+  inline-size: 100%;
+  block-size: 11px;
+}
+
+.sk-line.is-90 { inline-size: 90%; }
+.sk-line.is-75 { inline-size: 75%; }
+.sk-line.is-60 { inline-size: 60%; }
+.sk-line.is-40 { inline-size: 40%; }
+.sk-line.is-short { inline-size: min(280px, 58%); }
+
+.sk-pill {
+  inline-size: 64px;
+  block-size: 20px;
+  border-radius: var(--r-full);
+}
+
+.sk-circle {
+  inline-size: 34px;
+  block-size: 34px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.sk-icon {
+  inline-size: 18px;
+  block-size: 18px;
+  border-radius: var(--r-xs);
+  flex: none;
+}
+
+.sk-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  background: var(--card);
+}
+
+.sk-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.sk-card-head .sk-stack {
+  gap: var(--sp-2);
+}
+
+.sk-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: var(--sp-3);
+}
+
+.sk-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-3);
+}
+
+.sk-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  border-block-end: 1px solid var(--border);
+}
+
+.sk-row:last-child { border-block-end: 0; }
+
+.sk-row .sk-stack {
+  gap: var(--sp-2);
+}
+
+.sk-table {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  overflow: hidden;
+  background: var(--card);
+}
+
+.sk-table-head {
+  display: grid;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--fill);
+}
+
+.sk-table-row {
+  display: grid;
+  gap: var(--sp-3);
+  align-items: center;
+  padding: var(--sp-3) var(--sp-4);
+  border-block-start: 1px solid var(--border);
+}
+
+.sk-table[data-cols="2"] .sk-table-head,
+.sk-table[data-cols="2"] .sk-table-row { grid-template-columns: 2fr 1fr; }
+.sk-table[data-cols="3"] .sk-table-head,
+.sk-table[data-cols="3"] .sk-table-row { grid-template-columns: 2fr 1fr 1fr; }
+.sk-table[data-cols="4"] .sk-table-head,
+.sk-table[data-cols="4"] .sk-table-row { grid-template-columns: 2.2fr 1fr .9fr .8fr; }
+.sk-table[data-cols="5"] .sk-table-head,
+.sk-table[data-cols="5"] .sk-table-row { grid-template-columns: 2.2fr 1fr .9fr .9fr .7fr; }
+
+.sk-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.sk-toolbar .sk { flex: 0 1 auto; }
+
+.sk-hero {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-5) var(--sp-6);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--card);
+}
+
+.sk-calendario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--card);
+}
+
+.sk-cal-cab,
+.sk-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+
+.sk-cal-cab { padding-block-end: var(--sp-2); border-block-end: 1px solid var(--border); }
+.sk-cal-cab .sk { justify-self: center; inline-size: 70%; }
+
+.sk-cal-celda {
+  aspect-ratio: 1 / 0.82;
+  border-radius: var(--r-sm);
+  background: var(--fill-strong);
+}
+
+.sk-cal-celda.is-muted { opacity: .5; }
+
+.sk-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.sk-sr {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@keyframes skFade {
+  from { opacity: .68; }
+  to { opacity: 1; }
+}
+
+@media (max-width: 720px) {
+  .sk-grid-3 { grid-template-columns: 1fr; }
+  .sk-hero { padding: var(--sp-4); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk { animation: none; }
+}

@@ -1,0 +1,570 @@
+/* ==========================================================================
+   CONFIGURACIÓN > LIMPIEZA
+   Inventario plano y operativo. Los grupos se leen como una lista de
+   decisiones; el color sólo distingue el riesgo irreversible.
+   ========================================================================== */
+
+.cfg-limpieza {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+  max-inline-size: 1080px;
+  container: cfg-limpieza / inline-size;
+}
+
+.cfg-limpieza-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-6);
+  padding: var(--sp-5);
+  background: var(--card);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-lg);
+}
+
+.cfg-limpieza-overview-copy {
+  min-inline-size: 0;
+}
+
+.cfg-limpieza-overview-copy h2 {
+  margin: 0 0 var(--sp-1);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  line-height: var(--lh-snug);
+}
+
+.cfg-limpieza-overview-copy p {
+  max-inline-size: 62ch;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+}
+
+.cfg-limpieza-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(112px, 1fr));
+  gap: var(--sp-3);
+  margin: 0;
+}
+
+.cfg-limpieza-metrics > div {
+  min-inline-size: 0;
+  padding-inline-start: var(--sp-4);
+  border-inline-start: var(--border-w) solid var(--border);
+}
+
+.cfg-limpieza-metrics dt {
+  color: var(--text-faint);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-normal);
+}
+
+.cfg-limpieza-metrics dd {
+  margin: var(--sp-1) 0 0;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xl);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  letter-spacing: var(--tracking-tight);
+  font-variant-numeric: tabular-nums;
+}
+
+.cfg-limpieza-error,
+.cfg-limpieza-result {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border: var(--border-w) solid;
+  border-radius: var(--r-md);
+}
+
+.cfg-limpieza-error {
+  color: var(--text);
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+}
+
+.cfg-limpieza-result {
+  color: var(--text);
+  background: var(--success-bg);
+  border-color: var(--success-border);
+}
+
+.cfg-limpieza-error > svg,
+.cfg-limpieza-result > svg {
+  inline-size: var(--icon-lg);
+  block-size: var(--icon-lg);
+  flex: 0 0 auto;
+  margin-block-start: 1px;
+}
+
+.cfg-limpieza-error > svg {
+  color: var(--danger);
+}
+
+.cfg-limpieza-result > svg {
+  color: var(--success);
+}
+
+.cfg-limpieza-error strong,
+.cfg-limpieza-result strong {
+  display: block;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: var(--lh-snug);
+}
+
+.cfg-limpieza-error strong {
+  color: var(--danger);
+}
+
+.cfg-limpieza-result strong {
+  color: var(--success);
+}
+
+.cfg-limpieza-error p,
+.cfg-limpieza-result p {
+  margin: var(--sp-1) 0 0;
+  color: var(--text);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+  overflow-wrap: anywhere;
+}
+
+.cfg-limpieza-result small {
+  display: block;
+  margin-block-start: var(--sp-1);
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-normal);
+}
+
+.cfg-limpieza-toolbar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--card);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.cfg-limpieza-select-all,
+.cfg-limpieza-group-select {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-block-size: var(--control-h);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: var(--lh-normal);
+  cursor: pointer;
+}
+
+.cfg-limpieza-select-all input,
+.cfg-limpieza-group-select input,
+.cfg-limpieza-item-select input {
+  inline-size: 16px;
+  block-size: 16px;
+  flex: 0 0 auto;
+  margin: 0;
+  accent-color: var(--brand-strong);
+}
+
+.cfg-limpieza-select-all input:disabled,
+.cfg-limpieza-group-select input:disabled,
+.cfg-limpieza-item-select input:disabled {
+  cursor: not-allowed;
+  opacity: .5;
+}
+
+.cfg-limpieza-selection-status {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.cfg-limpieza-groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.cfg-limpieza-group {
+  min-inline-size: 0;
+  background: var(--card);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-lg);
+}
+
+.cfg-limpieza-group.is-resource {
+  border-color: var(--danger-border);
+}
+
+.cfg-limpieza-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  padding: var(--sp-4);
+  border-block-end: var(--border-w) solid var(--border);
+}
+
+.cfg-limpieza-group-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-inline-size: 0;
+}
+
+.cfg-limpieza-group-icon {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 34px;
+  block-size: 34px;
+  flex: 0 0 auto;
+  color: var(--brand-ink);
+  background: var(--brand-softer);
+  border: var(--border-w) solid var(--brand-border);
+  border-radius: var(--r-sm);
+}
+
+.cfg-limpieza-group.is-resource .cfg-limpieza-group-icon {
+  color: var(--danger);
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+}
+
+.cfg-limpieza-group-icon svg {
+  inline-size: var(--icon-md);
+  block-size: var(--icon-md);
+}
+
+.cfg-limpieza-group-title > div {
+  min-inline-size: 0;
+}
+
+.cfg-limpieza-group-title h3 {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: var(--lh-snug);
+}
+
+.cfg-limpieza-group-title p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-3);
+  margin: var(--sp-1) 0 0;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-normal);
+  font-variant-numeric: tabular-nums;
+}
+
+.cfg-limpieza-group-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+
+.cfg-limpieza-resource-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: var(--sp-3) var(--sp-4);
+  color: var(--text-muted);
+  background: var(--danger-bg);
+  border-block-end: var(--border-w) solid var(--danger-border);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+}
+
+.cfg-limpieza-resource-note svg {
+  inline-size: var(--icon-md);
+  block-size: var(--icon-md);
+  flex: 0 0 auto;
+  color: var(--danger);
+}
+
+.cfg-limpieza-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cfg-limpieza-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+}
+
+.cfg-limpieza-item + .cfg-limpieza-item {
+  border-block-start: var(--border-w) solid var(--border);
+}
+
+.cfg-limpieza-item-select {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--sp-3);
+  min-inline-size: 0;
+  cursor: pointer;
+}
+
+.cfg-limpieza-item-select input {
+  margin-block-start: 2px;
+}
+
+.cfg-limpieza-item-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-inline-size: 0;
+}
+
+.cfg-limpieza-item-copy strong {
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: var(--lh-snug);
+  overflow-wrap: anywhere;
+}
+
+.cfg-limpieza-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-3);
+  color: var(--text-faint);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-normal);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.cfg-limpieza-item-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+.cfg-limpieza-badge {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 24px;
+  padding: 2px var(--sp-2);
+  color: var(--text-muted);
+  background: var(--fill);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-xs);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.cfg-limpieza-badge.is-danger {
+  color: var(--danger);
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+}
+
+.cfg-limpieza-group-empty {
+  margin: 0;
+  padding: var(--sp-5) var(--sp-4);
+  color: var(--text-faint);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+  text-align: center;
+}
+
+.cfg-limpieza-empty,
+.cfg-limpieza-error-state {
+  padding: var(--sp-6);
+  background: var(--card);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-lg);
+}
+
+.cfg-limpieza-error-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-3);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.cfg-limpieza-error-state > svg {
+  inline-size: var(--icon-lg);
+  block-size: var(--icon-lg);
+  color: var(--danger);
+}
+
+.cfg-limpieza-error-state strong {
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.cfg-limpieza-loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.cfg-limpieza-loading-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  background: var(--card);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-lg);
+}
+
+.cfg-limpieza-loading-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.cfg-limpieza-loading-head .sk-stack {
+  gap: var(--sp-2);
+}
+
+.cfg-limpieza :is(button, input):focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.cfg-limpieza-select-all:has(input:focus-visible),
+.cfg-limpieza-group-select:has(input:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+  border-radius: var(--r-xs);
+}
+
+/* El contador comparte el diálogo nativo: el texto cambia allí y el botón
+   permanece deshabilitado hasta que termina la espera. */
+.ui-confirm-wait {
+  margin: var(--sp-3) 0 0;
+  padding: var(--sp-2) var(--sp-3);
+  color: var(--text);
+  background: var(--danger-bg);
+  border: var(--border-w) solid var(--danger-border);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: var(--lh-normal);
+  font-variant-numeric: tabular-nums;
+}
+
+@container cfg-limpieza (inline-size < 760px) {
+  .cfg-limpieza-overview {
+    grid-template-columns: 1fr;
+    gap: var(--sp-4);
+  }
+
+  .cfg-limpieza-metrics {
+    inline-size: 100%;
+  }
+
+  .cfg-limpieza-group-head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .cfg-limpieza-group-actions {
+    inline-size: 100%;
+    justify-content: space-between;
+  }
+
+  .cfg-limpieza-item {
+    grid-template-columns: 1fr;
+    gap: var(--sp-2);
+  }
+
+  .cfg-limpieza-item-actions {
+    justify-content: flex-start;
+    padding-inline-start: calc(var(--sp-4) + var(--sp-3));
+  }
+}
+
+@container cfg-limpieza (inline-size < 520px) {
+  .cfg-limpieza-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .cfg-limpieza-metrics > div {
+    padding-block: var(--sp-2);
+    padding-inline-start: 0;
+    border-inline-start: 0;
+    border-block-start: var(--border-w) solid var(--border);
+  }
+
+  .cfg-limpieza-toolbar {
+    grid-template-columns: 1fr;
+  }
+
+  .cfg-limpieza-selection-status {
+    text-align: start;
+  }
+
+  .cfg-limpieza-toolbar .btn {
+    inline-size: 100%;
+    justify-content: center;
+  }
+
+  .cfg-limpieza-group-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .cfg-limpieza-group-select,
+  .cfg-limpieza-group-actions .btn {
+    inline-size: 100%;
+  }
+
+  .cfg-limpieza-item-actions .btn {
+    margin-inline-start: auto;
+  }
+}
+
+@media (pointer: coarse) {
+  .cfg-limpieza-select-all,
+  .cfg-limpieza-group-select {
+    min-block-size: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cfg-limpieza :is(button, input, .cfg-limpieza-select-all, .cfg-limpieza-group-select) {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .cfg-limpieza-group,
+  .cfg-limpieza-group.is-resource,
+  .cfg-limpieza-error,
+  .cfg-limpieza-result,
+  .cfg-limpieza-badge {
+    border-color: currentColor;
+  }
+}

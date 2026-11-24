@@ -1,0 +1,535 @@
+@import url("agentes.css?v=77");
+
+/* ==========================================================================
+   Acciones — grupos canónicos, filas expandibles y catálogo de Inicio
+   Las clases de grupo son compartidas por Acciones e Inicio para que ambas
+   vistas representen exactamente la misma categoría/app.
+   ========================================================================== */
+
+.action-groups-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  container: action-groups / inline-size;
+}
+
+.action-filter-search {
+  flex: 1 1 280px;
+}
+
+.action-form {
+  margin: 0;
+}
+
+.action-new-app-details {
+  margin-block-start: var(--sp-4);
+  padding-block-start: var(--sp-4);
+  border-block-start: var(--border-w) solid var(--fill-strong);
+}
+
+.action-new-app-hint {
+  margin-block-end: var(--sp-3);
+}
+
+.action-new-app-action {
+  margin-block-end: var(--sp-5);
+}
+
+.action-new-app-action:last-child {
+  margin-block-end: 0;
+}
+
+.action-group {
+  min-inline-size: 0;
+}
+
+.action-group-label {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  margin-block-end: var(--sp-2);
+  padding-inline-start: var(--sp-1);
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+
+.action-group-label .n {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+}
+
+.action-group-toggle {
+  appearance: none;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: var(--sp-3);
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: var(--sp-3) var(--sp-4);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--card-radius);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .action-group-toggle:hover {
+    border-color: var(--border-strong);
+    background: var(--card-hover);
+  }
+}
+
+.action-group-toggle:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* La lista recorta sus bordes: un contorno exterior quedaría cortado. */
+.action-row-head:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.action-group-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: var(--r-sm);
+  background: var(--fill);
+  color: var(--text-muted);
+}
+
+.action-group-icon svg {
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+.action-group-copy {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  min-inline-size: 0;
+}
+
+.action-group-title {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.action-group-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 24px;
+  min-block-size: var(--sp-6);
+  padding-block: calc(var(--sp-1) / 2);
+  padding-inline: var(--sp-2);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-full);
+  background: var(--fill);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.action-group-chevron {
+  display: grid;
+  place-items: center;
+  color: var(--text-faint);
+}
+
+.action-group-chevron svg {
+  inline-size: 16px;
+  block-size: 16px;
+  transition: transform var(--dur-2) var(--ease-out);
+}
+
+.action-group-toggle[aria-expanded="true"] .action-group-chevron svg {
+  transform: rotate(180deg);
+}
+
+.action-group-panel {
+  min-inline-size: 0;
+  padding-block-start: var(--sp-2);
+  transition: padding-block-start var(--dur-2) var(--ease-out);
+}
+
+/* Abierto, la cabecera y la lista son una sola tarjeta: se comparten los
+   bordes laterales y desaparece el hueco de 8 px entre categoría y acciones. */
+.action-group:not(.is-collapsed) .action-group-toggle {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+  border-block-end-color: transparent;
+}
+
+.action-group:not(.is-collapsed) .action-group-panel {
+  padding-block-start: 0;
+}
+
+.action-group:not(.is-collapsed) .action-list {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+  border-block-start-color: var(--fill-strong);
+}
+
+.action-group-panel[hidden],
+.action-row-body[hidden] {
+  display: none;
+}
+
+.action-list {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--card-radius);
+  background: var(--card);
+  list-style: none;
+}
+
+.action-row {
+  border-block-end: var(--border-w) solid var(--fill-strong);
+}
+
+.action-row:last-child {
+  border-block-end: 0;
+}
+
+.action-row-head {
+  appearance: none;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 14px minmax(100px, 1fr) 84px minmax(0, 1.4fr) 74px;
+  align-items: center;
+  gap: var(--sp-3);
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding-block: var(--sp-3);
+  padding-inline: var(--sp-4);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .action-row-head:hover {
+    background: var(--card-hover);
+  }
+}
+
+.action-name {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+}
+
+.action-cmd {
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.action-cmd.missing {
+  color: var(--warning);
+}
+
+.action-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-1);
+  justify-self: end;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.action-toggle svg {
+  inline-size: 14px;
+  block-size: 14px;
+  transition: transform var(--dur-2) var(--ease-out);
+}
+
+.action-toggle.open svg {
+  transform: rotate(180deg);
+}
+
+.action-row-body {
+  display: none;
+  padding-block: var(--sp-1) var(--sp-5);
+  padding-inline: var(--sp-4);
+  border-block-start: var(--border-w) solid var(--fill-strong);
+  background: var(--canvas);
+}
+
+.action-row-body.open {
+  display: block;
+  animation: panelOpen var(--dur-3) var(--ease-out);
+}
+
+.action-row-body .field-row {
+  margin-block-start: var(--sp-3);
+}
+
+/* Resumen de acciones reutilizado en Inicio. */
+.action-summary-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: var(--sp-3);
+  padding-block: var(--sp-3);
+  padding-inline: var(--sp-4);
+}
+
+.action-summary-main {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--sp-1) / 2);
+  min-inline-size: 0;
+}
+
+.action-summary-main .action-cmd {
+  max-inline-size: 100%;
+}
+
+/* Texto disponible para lectores de pantalla, pero no duplicado visualmente. */
+.action-sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Estados de carga y error compartidos. */
+.action-groups-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-3);
+  min-block-size: 96px;
+  padding: var(--sp-5);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--card-radius);
+  background: var(--card);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.action-groups-state-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  flex: 0 0 auto;
+  border-radius: var(--r-full);
+  background: var(--fill);
+  color: var(--text-muted);
+}
+
+.action-groups-state-icon svg {
+  inline-size: 18px;
+  block-size: 18px;
+}
+
+.action-groups-state-copy {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--sp-1) / 2);
+  min-inline-size: 0;
+}
+
+.action-groups-state-copy strong {
+  color: var(--text);
+}
+
+.action-groups-state.is-error {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.action-groups-state.is-error .action-groups-state-icon {
+  background: var(--card);
+  color: var(--danger);
+}
+
+.action-groups-state.is-error .action-groups-state-copy strong {
+  color: var(--danger);
+}
+
+/* El bloque de Inicio ya aporta la superficie; evitamos otra sombra anidada. */
+.dash-block > #in-acciones-tabla {
+  padding: var(--sp-3);
+}
+
+#grupos {
+  margin-block-start: var(--sp-4);
+}
+
+/* Adaptación al espacio disponible para la lista de grupos. */
+@container action-groups (inline-size < 900px) {
+  .action-row-head {
+    grid-template-columns: 14px minmax(0, 1fr) auto;
+    row-gap: var(--sp-2);
+  }
+
+  .action-row-head .led {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .action-row-head .action-name {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .action-row-head .pill {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: start;
+  }
+
+  .action-row-head .action-cmd {
+    grid-column: 2;
+    grid-row: 3;
+  }
+
+  .action-row-head .action-toggle {
+    grid-column: 3;
+    grid-row: 1 / span 3;
+  }
+}
+
+@container action-groups (inline-size < 680px) {
+  .action-group-toggle {
+    gap: var(--sp-2);
+    padding: var(--sp-3);
+  }
+
+  .action-group-icon {
+    inline-size: 28px;
+    block-size: 28px;
+  }
+
+  .action-row-head,
+  .action-summary-row {
+    padding: var(--sp-3);
+  }
+
+  .action-summary-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .action-summary-main {
+    grid-column: 1 / -1;
+  }
+
+  .action-summary-row > .btn {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+
+@container action-groups (inline-size < 460px) {
+  .action-group-count {
+    min-inline-size: var(--sp-6);
+    padding-inline: var(--sp-2);
+  }
+
+  .action-cmd {
+    overflow: visible;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+    white-space: normal;
+  }
+
+  .action-summary-row {
+    grid-template-columns: 1fr;
+  }
+
+  .action-summary-row > .pill {
+    grid-column: 1;
+    justify-self: start;
+  }
+}
+
+/* El filtro seleccionado mantiene una señal visible además del color. */
+#ac-chips .chip[aria-pressed="true"] {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* 375 px: la búsqueda ocupa una fila completa y las métricas no compiten
+   por un ancho demasiado estrecho para sus etiquetas. */
+@media (max-width: 480px) {
+  .action-filter-search {
+    flex-basis: 100%;
+    max-inline-size: 100%;
+  }
+
+  #ac-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .action-new-app-details {
+    margin-block-start: var(--sp-3);
+    padding-block-start: var(--sp-3);
+  }
+}
+
+/* En pantallas táctiles los controles principales conservan 48 px. */
+@media (pointer: coarse) {
+  .action-group-toggle,
+  .action-row-head {
+    min-block-size: 48px;
+  }
+
+  .stat-card,
+  .action-filter-search .clear,
+  #ac-filter-btn,
+  #ac-toggle-grupos,
+  #ac-chips .chip {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+}
+
+/* Respeta la preferencia del sistema: estado instantáneo, sin animación. */
+@media (prefers-reduced-motion: reduce) {
+  .action-group-toggle,
+  .action-group-chevron svg,
+  .action-row-head,
+  .action-toggle svg {
+    transition: none;
+  }
+
+  .action-row-body.open {
+    animation: none;
+  }
+}

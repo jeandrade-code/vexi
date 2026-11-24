@@ -1,0 +1,220 @@
+/* ==========================================================================
+   TOUR GUIADO (onboarding)
+   Coherente con el sistema de tokens de Vexi (lavanda Wexite).
+   El anillo del spotlight está duplicado (--card + --text)
+   para que SIEMPRE haya un color que contraste con el fondo
+   subyacente: en light la página es clara, el sidebar es
+   oscuro; en dark ambos son oscuros pero --text es claro.
+   ========================================================================== */
+
+.cc-tour__spot {
+  position: fixed;
+  z-index: calc(var(--z-modal) + 10);
+  pointer-events: none;
+  border-radius: var(--r-lg);
+
+  /* Doble anillo + dim semántico. El mismo velo funciona en claro, oscuro
+     y automático porque se deriva de --text, no de una constante por tema. */
+  box-shadow:
+    0 0 0 2px var(--card),
+    0 0 0 4px var(--text),
+    0 0 0 9999px color-mix(in srgb, var(--text) 42%, transparent);
+
+  transition:
+    top var(--dur-3) var(--ease-out),
+    left var(--dur-3) var(--ease-out),
+    width var(--dur-3) var(--ease-out),
+    height var(--dur-3) var(--ease-out),
+    border-radius var(--dur-3) var(--ease-out);
+}
+
+.cc-tour__spot--full {
+  inset: 0;
+  width: auto !important;
+  height: auto !important;
+  border-radius: 0;
+  box-shadow: none;
+  background: color-mix(in srgb, var(--text) 42%, transparent);
+}
+
+/* ── Tooltip ──────────────────────────────────────────────────
+   En dark, reforzamos el borde para que no se funda con el
+   sidebar. En light, se mantiene el hairline. */
+.cc-tour__tip {
+  position: fixed;
+  z-index: calc(var(--z-modal) + 11);
+  width: 380px;
+  max-inline-size: calc(100dvw - 24px);
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-lg);
+  padding: 16px 18px 14px;
+  box-shadow: var(--shadow-3);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+.cc-tour__tip--entering {
+  animation: cc-tour-fade var(--dur-2) var(--ease-out);
+}
+@keyframes cc-tour-fade {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.cc-tour__bar {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: var(--fill-strong);
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  overflow: hidden;
+}
+.cc-tour__bar-fill {
+  height: 100%;
+  background: var(--primary);
+  transition: width var(--dur-3) var(--ease-out);
+}
+
+.cc-tour__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  padding-top: 2px;
+}
+.cc-tour__step {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+.cc-tour__close {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--r-sm);
+  color: var(--text-faint);
+  transition: background var(--dur-1) var(--ease),
+              color var(--dur-1) var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .cc-tour__close:hover { background: var(--fill); color: var(--text); }
+}
+.cc-tour__close svg { width: 14px; height: 14px; }
+
+.cc-tour__body { margin-bottom: 14px; }
+.cc-tour__title {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -.01em;
+  color: var(--text);
+  line-height: 1.3;
+}
+.cc-tour__text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+.cc-tour__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.cc-tour__skip {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--text-faint);
+  padding: 4px 2px;
+  transition: color var(--dur-1) var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .cc-tour__skip:hover { color: var(--text-muted); }
+}
+.cc-tour__nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.cc-tour__nav .btn {
+  padding: 6px 12px;
+  font-size: 12.5px;
+}
+
+html.cc-tour-active { scroll-behavior: auto; }
+
+@media (max-width: 767px) {
+  .cc-tour__tip {
+    width: auto;
+    left: 12px !important;
+    right: 12px !important;
+    padding: 16px;
+  }
+  .cc-tour__foot {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .cc-tour__nav {
+    justify-content: stretch;
+    margin-left: 0;
+    gap: 8px;
+  }
+  .cc-tour__nav .btn {
+    flex: 1;
+    justify-content: center;
+  }
+  .cc-tour__skip { text-align: center; order: -1; }
+}
+/* Agentes en el chat: se apoyan en los tokens para que también lean bien
+   en tema oscuro (antes dependían de un indigo fijo). */
+.chat-espacio-chip { display:inline-block; padding:4px 10px; border-radius:999px; background:var(--brand-softer); color:var(--brand-text); font-size:12px; cursor:pointer; border:1px solid var(--brand-border); }
+.chat-espacio-chip:hover { background:var(--brand-100); }
+:root[data-theme="dark"] .chat-espacio-chip:hover { background:var(--brand-900); }
+.chat-agente-pasos { margin:8px 0; padding:8px; border-left:3px solid var(--brand); background:var(--card); border-radius:var(--r); }
+.chat-agente-estado { font-weight:600; color:var(--brand-text); margin-bottom:6px; }
+.chat-agente-plan { margin:4px 0 8px 18px; }
+.chat-agente-paso { padding:6px 8px; margin:4px 0; background:var(--card); border:1px solid var(--border); border-radius:var(--r-sm); }
+.chat-agente-paso-error { border-color:var(--danger-border); background:var(--danger-bg); }
+.chat-agente-paso-titulo { font-weight:600; font-size:13px; color:var(--text); }
+.chat-agente-paso-detalle { font-size:12px; color:var(--text-muted); white-space:pre-wrap; max-height:120px; overflow:auto; }
+.chat-agente-aprobacion { padding:8px; margin:6px 0; background:var(--warning-bg); border:1px solid var(--warning-border); border-radius:var(--r-sm); }
+.chat-agente-aprobacion-btns { margin-top:6px; display:flex; gap:6px; }
+.chat-agente-subagente { padding:4px 8px; margin:4px 0; background:var(--info-bg); border:1px solid var(--info-border); border-radius:var(--r-sm); font-size:12px; }
+.chat-agente-propuesta { padding:4px 8px; margin:4px 0; background:var(--success-bg); border:1px solid var(--success-border); border-radius:var(--r-sm); font-size:12px; }
+.chat-agente-indexando { padding:4px 8px; margin:4px 0; background:var(--fill); border-radius:var(--r-sm); font-size:12px; color:var(--text-muted); }
+/* Equipo / archivos / propuestas: compartidos con la ventana flotante */
+.agente-modal-body { min-height:120px; }
+.agente-seccion-titulo { font-weight:600; color:var(--brand-text); margin:12px 0 6px; font-size:13px; }
+.agente-fila { display:flex; align-items:center; gap:6px; padding:8px 4px; border-bottom:1px solid var(--border); }
+.agente-fila:last-child { border-bottom:0; }
+.agente-sub { font-size:12px; color:var(--text-muted); }
+.agente-archivo-fila { display:flex; gap:8px; padding:5px 4px; font-size:13px; border-bottom:1px solid var(--fill-strong); }
+.agente-archivo-fila.carpeta { font-weight:600; color:var(--brand-text); }
+.chat-agente-plan li.hecho { color:var(--success); }
+.chat-agente-plan li.pendiente { color:var(--text-faint); }

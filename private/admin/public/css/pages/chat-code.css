@@ -1,0 +1,246 @@
+/* ============================================================
+   Bloques de código — cápsula semántica
+   Los tokens --code-* ya resuelven los temas claro y oscuro; esta
+   hoja no necesita mantener paletas paralelas.
+   ============================================================ */
+
+.md-code-block {
+  margin-block: var(--sp-3);
+  border: var(--border-w) solid var(--code-border);
+  border-radius: var(--card-radius);
+  background: var(--code-bg);
+  overflow: visible; /* el header sticky necesita que el padre no recorte */
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.md-code-header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding-block: var(--sp-2);
+  padding-inline: var(--sp-3);
+  background: var(--code-header-bg);
+  border-block-end: var(--border-w) solid var(--code-border);
+  border-start-start-radius: var(--card-radius);
+  border-start-end-radius: var(--card-radius);
+}
+
+.md-code-lang {
+  color: var(--code-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  letter-spacing: var(--tracking-wide);
+  text-transform: lowercase;
+}
+
+.md-code-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex-shrink: 0;
+}
+
+.md-code-copy svg,
+.md-code-download svg,
+.md-code-preview svg {
+  inline-size: var(--icon-xs);
+  block-size: var(--icon-xs);
+  flex-shrink: 0;
+}
+
+.md-code-copy,
+.md-code-download,
+.md-code-preview {
+  appearance: none;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin: 0;
+  padding-block: var(--sp-1);
+  padding-inline: var(--sp-2);
+  border: var(--border-w) solid transparent;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--code-text-muted);
+  font-family: inherit;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .md-code-copy:hover,
+  .md-code-download:hover,
+  .md-code-preview:hover {
+    background: var(--code-hover);
+    color: var(--code-text);
+  }
+}
+
+.md-code-copy:focus-visible,
+.md-code-download:focus-visible,
+.md-code-preview:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.md-code-copy.copiado {
+  color: var(--success);
+}
+
+/* El bloque <pre> en sí. */
+.md-code-block pre {
+  margin: 0;
+  padding-block: var(--sp-3);
+  padding-inline: var(--sp-3);
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-inline-size: 100%;
+  -webkit-overflow-scrolling: touch;
+  background: transparent;
+  color: var(--code-text);
+  border-end-start-radius: var(--card-radius);
+  border-end-end-radius: var(--card-radius);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+}
+
+.md-code-block pre code {
+  display: block;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  white-space: pre;
+}
+
+/* ============================================================
+   Bloques largos: el scroll queda en el código, no en el mensaje.
+   ============================================================ */
+.chat-shell,
+.chat-main,
+.chat-messages,
+.msg {
+  min-inline-size: 0;
+}
+
+.msg-bubble {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+/* --- Vista previa: diálogo nativo con iframe aislado --- */
+.preview-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-inline-size: 0;
+}
+
+.preview-title-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--fill);
+  color: var(--text-muted);
+}
+
+.preview-title-icon svg {
+  inline-size: var(--icon-md);
+  block-size: var(--icon-md);
+}
+
+.preview-title-copy {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  min-inline-size: 0;
+}
+
+.preview-lang {
+  padding-block: var(--sp-1);
+  padding-inline: var(--sp-2);
+  background: var(--fill-strong);
+  color: var(--text-muted);
+  border-radius: var(--r-xs);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+
+.preview-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex: none;
+}
+
+.preview-body {
+  position: relative;
+  background: var(--card);
+}
+
+.preview-body iframe {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  border: 0;
+  background: var(--card);
+}
+
+/* ============================================================
+   Prompt por chat y estado de pensamiento.
+   ============================================================ */
+#chat-btn-prompt.has-custom-prompt {
+  position: relative;
+  color: var(--warning);
+}
+
+#chat-btn-prompt.has-custom-prompt::after {
+  content: "";
+  position: absolute;
+  inset-block-start: var(--sp-1);
+  inset-inline-end: var(--sp-1);
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: var(--r-full);
+  background: var(--warning);
+  outline: var(--border-w) solid var(--card);
+  outline-offset: 0;
+}
+
+#chat-btn-pensamiento.mode-active {
+  position: relative;
+  background: var(--warning-bg);
+  border-color: var(--warning);
+  color: var(--warning);
+}
+
+#chat-btn-pensamiento.mode-active::after {
+  content: "";
+  position: absolute;
+  inset-block-start: var(--sp-1);
+  inset-inline-end: var(--sp-1);
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: var(--r-full);
+  background: var(--warning);
+  outline: var(--border-w) solid var(--card);
+  outline-offset: 0;
+}

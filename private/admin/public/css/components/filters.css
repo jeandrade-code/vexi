@@ -1,0 +1,138 @@
+/* ==========================================================================
+   FILTROS
+   Barra de búsqueda + popover de facetas + chips activos.
+   ========================================================================== */
+
+.filter-bar { display: flex; flex-direction: column; gap: var(--sp-3); margin-bottom: var(--sp-5); }
+.filter-row { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+
+.filter-search { position: relative; flex: 1 1 260px; max-width: 400px; min-width: 0; }
+.filter-search svg {
+  position: absolute;
+  inset-inline-start: 11px;
+  top: 50%;
+  translate: 0 -50%;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  color: var(--text-faint);
+  pointer-events: none;
+}
+.filter-search input { padding-inline-start: var(--sp-7); }
+
+.filter-search .clear {
+  position: absolute;
+  inset-inline-end: 5px;
+  top: 50%;
+  translate: 0 -50%;
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  padding: 4px;
+  color: var(--text-faint);
+  display: none;
+  border-radius: var(--r-xs);
+}
+.filter-search .clear:hover { color: var(--text); background: var(--fill); }
+.filter-search .clear:focus-visible { outline: var(--focus-ring); outline-offset: 1px; }
+.filter-search.has-text .clear { display: inline-flex; }
+
+/* ---------- Popover de facetas ---------- */
+.filter-pop-wrap { position: relative; flex-shrink: 0; }
+.filter-pop-wrap .btn-icon { position: relative; }
+
+.filter-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--brand);
+  display: none;
+}
+.filter-dot.show { display: block; }
+
+.filter-popover {
+  display: none;
+  position: absolute;
+  inset-block-start: calc(100% + 6px);
+  inset-inline-end: 0;
+  z-index: 20;
+  min-width: 260px;
+  max-width: 340px;
+  max-height: 340px;
+  overflow-y: auto;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-3);
+  padding: var(--sp-3);
+}
+
+.filter-popover.open { display: block; animation: popIn var(--dur-2) var(--ease-out); }
+
+@keyframes popIn {
+  from { opacity: 0; transform: translateY(-4px) scale(.99); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .filter-popover.open { animation: none; }
+}
+
+.filter-popover-label {
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: var(--text-faint);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wide);
+  margin-bottom: var(--sp-2);
+}
+
+/* ---------- Chips ---------- */
+.active-filter { display: flex; align-items: center; gap: 6px; min-height: 0; }
+.active-filter .chip { cursor: default; }
+.active-filter .btn-icon { width: 24px; height: 24px; border-radius: var(--r-full); }
+
+.chip-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+.chip {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-sm);
+  padding: 5px var(--sp-3);
+  border-radius: var(--r-full);
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text-muted);
+  transition: background-color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+
+.chip:hover { border-color: var(--border-strong); color: var(--text); }
+.chip:focus-visible { outline: var(--focus-ring); outline-offset: 1px; }
+
+.chip.active {
+  background: var(--brand-softer);
+  border-color: var(--brand-border);
+  color: var(--brand-text);
+}
+
+.chip .n {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-2xs);
+  opacity: .8;
+}

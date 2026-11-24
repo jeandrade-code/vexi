@@ -1,0 +1,286 @@
+/* ==========================================================================
+   BANDEJA DE NOTIFICACIONES — campana global y vista de historial
+   Usa únicamente tokens del sistema; funciona en claro y oscuro.
+   ========================================================================== */
+
+.notif-bell-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.notif-bell {
+  position: relative;
+}
+
+.notif-bell-movil {
+  margin-inline-start: auto;
+}
+
+.notif-badge {
+  position: absolute;
+  inset-block-start: -4px;
+  inset-inline-end: -4px;
+  min-inline-size: 18px;
+  block-size: 18px;
+  padding: 0 4px;
+  border-radius: var(--r-full);
+  background: var(--danger);
+  color: var(--on-primary);
+  font-size: var(--fs-2xs);
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+  outline: 2px solid var(--card);
+  outline-offset: 0;
+}
+
+.notif-badge[hidden] {
+  display: none;
+}
+
+/* Llegada de una notificación: el número crece y la campana se sacude una
+   sola vez. Es feedback, no decoración permanente. */
+.notif-badge.is-nueva {
+  animation: notifBadgePop 240ms var(--ease-out);
+}
+
+.notif-bell.is-sonando svg {
+  transform-origin: 50% 12%;
+  animation: notifBellRing 240ms var(--ease-in-out);
+}
+
+@keyframes notifBadgePop {
+  0% { scale: .55; }
+  55% { scale: 1.22; }
+  100% { scale: 1; }
+}
+
+@keyframes notifBellRing {
+  0%, 100% { rotate: 0deg; }
+  18% { rotate: -12deg; }
+  38% { rotate: 10deg; }
+  58% { rotate: -7deg; }
+  78% { rotate: 4deg; }
+}
+
+.notif-popover {
+  position: fixed;
+  z-index: var(--z-popover);
+  inset-block-start: calc(var(--topbar-h) + var(--sp-3));
+  inset-inline-end: max(var(--sp-3), var(--gutter));
+  display: flex;
+  flex-direction: column;
+  inline-size: min(380px, calc(100% - 2 * var(--sp-3)));
+  max-block-size: min(70dvh, 560px);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--card-radius);
+  background: var(--card);
+  box-shadow: var(--shadow-2);
+  overflow: hidden;
+}
+
+.notif-popover[hidden] {
+  display: none;
+}
+
+.notif-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-block-end: var(--border-w) solid var(--border);
+}
+
+.notif-popover-list {
+  overflow-y: auto;
+  padding: var(--sp-2);
+}
+
+.notif-popover-vacio {
+  padding: var(--sp-5);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.notif-popover .btn-block {
+  inline-size: 100%;
+  justify-content: center;
+  border-block-start: var(--border-w) solid var(--border);
+  border-radius: 0;
+}
+
+.notif-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-2);
+  border-radius: var(--r-md);
+}
+
+.notif-item + .notif-item {
+  border-block-start: var(--border-w) solid var(--border);
+}
+
+/* El estado leído cambia el texto, no la opacidad de toda la fila: sus
+   controles deben conservar el mismo contraste y peso. */
+.notif-item.is-leida {
+  color: var(--text-muted);
+}
+
+.notif-item.is-leida .notif-item-body strong {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.notif-item-icon,
+.notif-titulo > span:first-child {
+  color: var(--brand-ink);
+}
+
+.notif-item-icon svg,
+.notif-titulo svg {
+  inline-size: 18px;
+  block-size: 18px;
+  flex: 0 0 auto;
+}
+
+.notif-item-body {
+  min-inline-size: 0;
+}
+
+.notif-item-body strong,
+.notif-titulo span:last-child {
+  display: block;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notif-item-body small {
+  display: block;
+  margin-block-start: var(--sp-1);
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+}
+
+.notif-item-actions {
+  display: flex;
+  gap: var(--sp-1);
+}
+
+.notif-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  max-inline-size: var(--content-max);
+  container: notifications / inline-size;
+}
+
+.notif-filtros .filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp-3);
+}
+
+.notif-campo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-inline-size: 150px;
+}
+
+.notif-campo label {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+.notif-campo-buscar {
+  flex: 1 1 240px;
+}
+
+.notif-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.notif-resumen {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.notif-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.notif-tabla {
+  overflow-x: auto;
+}
+
+.notif-titulo {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-inline-size: 0;
+}
+
+.notif-mensaje {
+  display: block;
+  margin-block-start: var(--sp-1);
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  white-space: normal;
+}
+
+.notif-row-actions {
+  display: flex;
+  gap: var(--sp-1);
+}
+
+@container notifications (inline-size < 720px) {
+  .notif-filtros .filter-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .notif-campo,
+  .notif-campo-buscar {
+    inline-size: 100%;
+  }
+
+  .notif-cabecera,
+  .notif-acciones {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
+
+/* La campana es un overlay global: este único corte depende del viewport. */
+@media (max-width: 720px) {
+  .notif-popover {
+    inset-block-start: 64px;
+    inset-inline: var(--sp-3);
+    inline-size: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notif-badge,
+  .notif-popover,
+  .notif-item {
+    transition: none;
+    animation: none;
+  }
+}

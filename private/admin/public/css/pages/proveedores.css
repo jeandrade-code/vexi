@@ -1,0 +1,336 @@
+/* ==========================================================================
+   Capacidades de proveedores (imágenes / documentos)
+   ========================================================================== */
+.cap-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-block-start: var(--sp-1);
+}
+.cap-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-block-size: var(--control-h-sm);
+  font-size: var(--fs-2xs);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.cap-toggle input { margin: 0; }
+
+/* ==========================================================================
+   Proveedores IA: estructura, accesibilidad y desbordes
+   ========================================================================== */
+.prov-create-card {
+  margin-block-end: var(--sp-4);
+}
+.prov-create-copy {
+  min-inline-size: 0;
+}
+.prov-create-panel {
+  margin-block-start: var(--sp-4);
+  margin-block-end: 0;
+}
+.prov-timeout-input {
+  inline-size: 8rem;
+  max-inline-size: 100%;
+}
+
+/* El tirador es un <button> para poder enfocarlo y usar flechas; se le quita
+   el aspecto nativo de botón sin perder el estilo global de .drag-handle. */
+.prov-orden .drag-handle {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: var(--sp-1);
+  font: inherit;
+  line-height: 1;
+  min-inline-size: var(--control-h-sm);
+  min-block-size: var(--control-h-sm);
+}
+.prov-orden .drag-handle:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+  border-radius: var(--r-sm);
+}
+
+/* El chevron del detalle apunta abajo cuando el panel está abierto. */
+.prov-detalle-chevron { transition: transform var(--dur-2) var(--ease-out); }
+.prov-detalle-toggle[aria-expanded="true"] .prov-detalle-chevron { transform: rotate(90deg); }
+
+/* El alta de proveedor cambia de icono y color al abrirse: el estado es
+   visible incluso cuando el panel se cierra y queda el botón enfocado. */
+.btn-prov-toggle { gap: var(--sp-2); }
+.btn-prov-toggle .prov-toggle-icon { display: inline-flex; align-items: center; }
+.btn-prov-toggle .prov-toggle-icon svg {
+  width: var(--icon-md);
+  height: var(--icon-md);
+  transition: transform var(--dur-2) var(--ease-out);
+}
+.btn-prov-toggle.is-open {
+  color: var(--brand-text);
+  background: var(--brand-softer);
+  border-color: var(--brand-border);
+}
+.btn-prov-toggle.is-open .prov-toggle-icon svg { transform: rotate(90deg) scale(1.08); }
+.btn-prov-toggle:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+@keyframes prov-toggle-pop {
+  0%   { transform: scale(.72); opacity: .4; }
+  60%  { transform: scale(1.18); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.btn-prov-toggle.is-cambiando .prov-toggle-icon { animation: prov-toggle-pop var(--dur-3) var(--ease-out); }
+
+/* La tabla conserva un contexto de scroll propio: nunca desplaza la página.
+   El contenedor también es navegable con teclado cuando hay columnas que
+   no entran en el ancho disponible. */
+.prov-table-wrap {
+  container: prov-table / inline-size;
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-x: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior-inline: contain;
+}
+.prov-table-wrap:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.prov-table {
+  min-inline-size: 72rem;
+}
+.prov-table-caption {
+  padding: var(--sp-3) var(--sp-4);
+  border-block-end: var(--border-w) solid var(--border);
+  background: var(--card);
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: var(--lh-normal);
+  text-align: start;
+}
+
+/* La primera celda es el encabezado de fila, no un encabezado de columna. */
+.prov-row > .prov-provider-cell {
+  border-block-end: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-md);
+  font-weight: 500;
+  letter-spacing: var(--tracking-normal);
+  text-align: start;
+  text-transform: none;
+  white-space: normal;
+  block-size: auto;
+}
+.prov-provider-cell .cell-sub {
+  display: block;
+  margin-block-start: 1px;
+  color: var(--text-faint);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  line-height: var(--lh-normal);
+  overflow-wrap: anywhere;
+}
+
+.prov-active-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--control-h-sm);
+  min-block-size: var(--control-h-sm);
+  cursor: pointer;
+}
+
+/* Los roles asignados son chips con una acción de quitar claramente
+   asociada. Los botones de alta siguen siendo texto visible. */
+.prov-roles {
+  align-items: center;
+  gap: var(--sp-2);
+  min-inline-size: 0;
+}
+.prov-role-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-block-size: var(--control-h-sm);
+  max-inline-size: 100%;
+  padding-inline: var(--sp-2);
+  border: var(--border-w) solid var(--brand-border);
+  border-radius: var(--r-full);
+  background: var(--brand-softer);
+  color: var(--brand-text);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: var(--lh-snug);
+}
+.prov-role-label {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.prov-role-remove {
+  appearance: none;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  inline-size: var(--control-h-sm);
+  block-size: var(--control-h-sm);
+  margin-inline-end: calc(-1 * var(--sp-1));
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-full);
+  background: transparent;
+  color: inherit;
+  font-size: var(--fs-lg);
+  line-height: 1;
+  cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) {
+  .prov-role-remove:hover { background: var(--brand-border); }
+}
+.prov-role-remove:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.prov-role-add { white-space: normal; }
+
+.prov-row .table-actions {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  min-inline-size: 0;
+}
+/* La fila arrastrada sigue el puntero, pero no es un overlay: conserva la
+   superficie plana y usa sólo contraste para separarse del resto. */
+.prov-row.dragging td {
+  box-shadow: none;
+  background: var(--fill);
+}
+.prov-delete-button[aria-disabled="true"] {
+  opacity: .45;
+  cursor: not-allowed;
+}
+.prov-delete-block {
+  display: block;
+  max-inline-size: 32ch;
+  margin-block-start: var(--sp-1);
+  color: var(--danger);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-normal);
+}
+
+.prov-detalle-row > td {
+  block-size: auto;
+}
+.prov-detail-panel {
+  margin: 0;
+}
+.prov-detail-actions {
+  margin-block-end: var(--sp-5);
+}
+.prov-test-field {
+  flex: 1 1 20rem;
+}
+.prov-test-result {
+  max-block-size: min(40vh, 22rem);
+  margin-block-start: var(--sp-3);
+  padding: var(--sp-3);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r);
+  background: var(--canvas);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+  white-space: pre-wrap;
+}
+.prov-test-result.is-loading,
+.prov-test-result[data-state="pending"] {
+  border-color: var(--info-border);
+  background: var(--info-bg);
+  color: var(--info);
+}
+.prov-test-result.is-error,
+.prov-test-result[data-state="error"] {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.prov-test-result.is-success,
+.prov-test-result[data-state="success"] {
+  border-color: var(--success-border);
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+/* Debajo de 760 px la tabla se apila. El encabezado de fila recibe el mismo
+   tratamiento que las celdas para no conservar el aspecto de cabecera. */
+@container prov-table (max-width: 760px) {
+  .prov-table {
+    min-inline-size: 0;
+  }
+  .prov-table-caption {
+    padding: var(--sp-3);
+  }
+  .prov-row > .prov-provider-cell {
+    display: block;
+    inline-size: 100%;
+    padding: 0 0 var(--sp-2);
+  }
+  table.prov-table td .prov-timeout-input {
+    inline-size: 100%;
+  }
+  .prov-row .table-actions .btn {
+    white-space: normal;
+  }
+  .prov-detalle-row > td {
+    display: block;
+    inline-size: 100%;
+    padding: 0;
+  }
+  .prov-detail-panel {
+    inline-size: 100%;
+  }
+  .prov-role-chip,
+  .prov-role-label {
+    max-inline-size: 100%;
+  }
+}
+
+/* En punteros gruesos los controles conservan un objetivo táctil cómodo. */
+@media (pointer: coarse) {
+  .prov-create-panel .input,
+  .prov-table-wrap .input,
+  .prov-table-wrap select,
+  .prov-table-wrap .btn,
+  .prov-role-remove,
+  .prov-orden .drag-handle,
+  .prov-active-control {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-prov-toggle .prov-toggle-icon svg,
+  .prov-detalle-chevron,
+  .prov-row,
+  .prov-row td,
+  .prov-row.deslizando,
+  .drag-handle {
+    transition: none;
+  }
+  .btn-prov-toggle.is-cambiando .prov-toggle-icon,
+  .prov-row.recien-soltada td {
+    animation: none;
+  }
+}

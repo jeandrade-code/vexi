@@ -1,0 +1,75 @@
+/* ==========================================================================
+   COMPATIBILIDAD · modo aplicación (vexi.exe)
+   --------------------------------------------------------------------------
+   La app inyecta #vexi-titlebar en el webview. Este archivo ajusta el panel
+   para que el layout sea el mismo que en la web y el scrollbar viva DENTRO
+   del contenido (debajo del topbar), no pegado al borde derecho subiendo
+   hasta la barra de título.
+
+   Todo se alcance con `body:has(#vexi-titlebar)`, así que no afecta a la
+   versión web, donde ese elemento no existe.
+   ========================================================================== */
+
+/* El documento no scrollea: el scroll es del área de contenido. Así no
+   aparece la barra vertical global que se sobreponía al topbar. Al no haber
+   scrollbar en el documento, `right: 0` del titlebar llega al borde real de
+   la ventana; no hace falta forzar `100vw`, que podría desbordar. */
+html:has(#vexi-titlebar),
+body:has(#vexi-titlebar) {
+  height: 100dvh !important;
+  overflow: hidden !important;
+  scrollbar-gutter: auto !important;
+}
+
+body:has(#vexi-titlebar) .app-shell {
+  height: calc(100dvh - 32px) !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+body:has(#vexi-titlebar) .app-main {
+  height: 100% !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+body:has(#vexi-titlebar) .view {
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+/* Aquí vive el único scrollbar de la app. Empieza debajo del encabezado,
+   por lo que nunca toca el topbar ni el titlebar. */
+body:has(#vexi-titlebar) .view-body {
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  overscroll-behavior: contain;
+}
+
+/* El `body` ya reservó 32 px con `padding-top`, así que la sidebar y las
+   barras llegan pegadas al titlebar en su posición normal. `top: 32px`
+   sería un doble desplazamiento: `position:sticky` se mide desde el borde
+   de `.app-shell` (que tiene `overflow:hidden`), no desde la ventana,
+   dejando un hueco de 32 px y tapando el H1 con la barra. */
+body:has(#vexi-titlebar) .sidebar {
+  top: 0 !important;
+  height: calc(100dvh - 32px) !important;
+}
+
+body:has(#vexi-titlebar) .topbar,
+body:has(#vexi-titlebar) .mobile-topbar {
+  top: 0 !important;
+  flex: 0 0 auto !important;
+}
+
+/* El gutter del panel se mantiene igual que en la web. */
+body:has(#vexi-titlebar) .view-header {
+  padding: var(--sp-6) var(--gutter) var(--sp-3) !important;
+}
+
+@media (max-width: 880px) {
+  body:has(#vexi-titlebar) .view-header {
+    padding: var(--sp-5) var(--sp-4) var(--sp-3) !important;
+  }
+}

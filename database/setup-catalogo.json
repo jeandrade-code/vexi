@@ -1,0 +1,200 @@
+{
+  "acciones": [
+    {
+      "grupo": "Oficina",
+      "items": [
+        { "id": "abrir_word",       "nombre": "Microsoft Word",    "descripcion": "Abrir y cerrar Word",       "default": true },
+        { "id": "abrir_excel",      "nombre": "Microsoft Excel",   "descripcion": "Abrir y cerrar Excel",      "default": true },
+        { "id": "abrir_powerpoint", "nombre": "Microsoft PowerPoint", "descripcion": "Abrir y cerrar PowerPoint", "default": true },
+        { "id": "abrir_notas",      "nombre": "Bloc de notas",     "descripcion": "Abrir y cerrar el bloc de notas", "default": true }
+      ]
+    },
+    {
+      "grupo": "Navegadores",
+      "items": [
+        { "id": "abrir_brave",  "nombre": "Brave",  "descripcion": "Abrir y cerrar Brave",  "default": true },
+        { "id": "abrir_chrome", "nombre": "Chrome", "descripcion": "Abrir y cerrar Chrome", "default": false }
+      ]
+    },
+    {
+      "grupo": "Multimedia y mensajería",
+      "items": [
+        { "id": "abrir_youtube",  "nombre": "YouTube",  "descripcion": "Abrir YouTube en el navegador", "default": true },
+        { "id": "abrir_whatsapp", "nombre": "WhatsApp", "descripcion": "Abrir WhatsApp Web",            "default": true }
+      ]
+    },
+    {
+      "grupo": "Sistema",
+      "items": [
+        { "id": "abrir_calculadora", "nombre": "Calculadora",     "descripcion": "Abrir y cerrar la calculadora",  "default": true },
+        { "id": "apagar_pc",         "nombre": "Apagar el PC",    "descripcion": "Apagar la computadora (30s)",    "default": true },
+        { "id": "no_apagar_pc",      "nombre": "Cancelar apagado","descripcion": "Cancelar el apagado pendiente",  "default": true }
+      ]
+    },
+    {
+      "grupo": "Desarrollo",
+      "items": [
+        { "id": "abrir_vscode", "nombre": "VS Code",  "descripcion": "Abrir y cerrar Visual Studio Code", "default": false },
+        { "id": "abrir_teams",  "nombre": "Teams",    "descripcion": "Abrir y cerrar Microsoft Teams",    "default": false }
+      ]
+    },
+    {
+      "grupo": "Juegos",
+      "items": [
+        { "id": "abrir_steam",        "nombre": "Steam",           "descripcion": "Abrir y cerrar Steam",          "default": false },
+        { "id": "abrir_epicgames",    "nombre": "Epic Games",      "descripcion": "Abrir y cerrar Epic Games",     "default": false },
+        { "id": "abrir_riotgames",    "nombre": "Riot Games",      "descripcion": "Abrir y cerrar Riot / League",  "default": false },
+        { "id": "modo_xbox",          "nombre": "Modo juego",      "nombre_i18n": "wz.accion.modo_xbox",       "descripcion": "Silenciar avisos de voz mientras juegas", "descripcion_i18n": "wz.accion.modo_xbox.desc",       "default": true },
+        { "id": "salir_modo_xbox",    "nombre": "Salir del modo juego", "nombre_i18n": "wz.accion.salir_modo_xbox", "descripcion": "Reactivar los avisos de voz", "descripcion_i18n": "wz.accion.salir_modo_xbox.desc", "default": true }
+      ]
+    },
+    {
+      "grupo": "Organización",
+      "items": [
+        { "id": "crear_nota",         "nombre": "Notas",         "descripcion": "Anotar y guardar ideas por voz o texto", "default": true },
+        { "id": "crear_recordatorio", "nombre": "Recordatorios", "descripcion": "Recordatorios con fechas en lenguaje natural", "default": true },
+        { "id": "ver_mi_dia",         "nombre": "Mi día",        "descripcion": "Consultar notas y recordatorios pendientes", "default": true },
+        { "id": "agendar_cita",       "nombre": "Citas",         "descripcion": "Agendar citas y reuniones en el calendario", "default": true },
+        { "id": "crear_alerta",       "nombre": "Alertas",       "descripcion": "Crear alertas con aviso anticipado", "default": true },
+        { "id": "consultar_agenda",   "nombre": "Consultar agenda", "descripcion": "Preguntar la agenda de hoy, mañana, semana o mes", "default": true },
+        { "id": "consultar_notas",    "nombre": "Consultar notas", "descripcion": "Preguntar las notas de hoy o de la semana", "default": true },
+        { "id": "consultar_recordatorios", "nombre": "Consultar recordatorios", "descripcion": "Preguntar los recordatorios por periodo", "default": true },
+        { "id": "cancelar_recordatorio", "nombre": "Cancelar recordatorios", "descripcion": "Cancelar recordatorios por voz", "default": true },
+        { "id": "cancelar_cita",      "nombre": "Cancelar citas", "descripcion": "Cancelar citas y reuniones por voz", "default": true },
+        { "id": "borrar_nota",        "nombre": "Borrar notas",  "descripcion": "Borrar notas por voz", "default": true },
+        { "id": "buscar_cerca",       "nombre": "Buscar cerca",  "nombre_i18n": "wz.accion.buscar_cerca", "descripcion": "Abrir Google Maps desde la ubicación configurada", "descripcion_i18n": "wz.accion.buscar_cerca.desc", "default": true },
+        { "id": "consultar_hora",     "nombre": "Hora exacta",   "nombre_i18n": "wz.accion.consultar_hora", "descripcion": "Responder la hora en la zona horaria configurada", "descripcion_i18n": "wz.accion.consultar_hora.desc", "default": true }
+      ]
+    },
+    {
+      "grupo": "Inteligencia",
+      "items": [
+        { "id": "recordar_dato",      "nombre": "Memoria",       "descripcion": "Recordar y olvidar datos por voz o texto", "default": true },
+        { "id": "consultar_memoria",  "nombre": "Consultar memoria", "descripcion": "Preguntar lo que Vexi recuerda", "default": true },
+        { "id": "olvidar_dato",       "nombre": "Olvidar dato",  "descripcion": "Borrar un recuerdo guardado", "default": true },
+        { "id": "guardar_contacto",   "nombre": "Contactos",     "descripcion": "Guardar contactos en la agenda", "default": true },
+        { "id": "buscar_en_todo",     "nombre": "Buscador",      "descripcion": "Buscar en notas, memoria, chat y documentos", "default": true },
+        { "id": "ver_historial",      "nombre": "Historial",     "descripcion": "Consultar el historial de voz persistente", "default": true }
+      ]
+    }
+  ],
+  "plugins": [
+    {
+      "id": "media-player",
+      "nombre": "Reproductor multimedia",
+      "descripcion": "Reproduce música y videos en YouTube, Spotify, Netflix y más.",
+      "default": true
+    },
+    {
+      "id": "volume",
+      "nombre": "Control de volumen",
+      "descripcion": "Sube, baja, silencia y establece el volumen del sistema.",
+      "default": true
+    },
+    {
+      "id": "control-pc",
+      "nombre": "Control del PC (visión)",
+      "descripcion": "Mira la pantalla y responde preguntas sobre lo que hay en ella. Usa IA de visión.",
+      "default": false
+    },
+    {
+      "id": "home-assistant",
+      "nombre": "Home Assistant",
+      "descripcion": "Controla luces, enchufes, escenas y automatizaciones de tu casa.",
+      "default": true
+    },
+    {
+      "id": "node-red",
+      "nombre": "Node-RED",
+      "descripcion": "Dispara flujos de Node-RED por voz.",
+      "default": true
+    },
+    {
+      "id": "n8n",
+      "nombre": "n8n",
+      "descripcion": "Dispara workflows de n8n por voz.",
+      "default": true
+    }
+  ],
+  "idiomas": [
+    { "id": "es", "nombre": "Español", "default": true },
+    { "id": "en", "nombre": "English", "default": false }
+  ],
+  "autostart": [
+    { "id": "nada",     "nombre": "No arrancar nada", "hint": "Vos prendés los servicios a mano desde el panel.", "default": false },
+    { "id": "core",     "nombre": "Solo core",        "hint": "Arranca cerebro, vexIA y chat. La voz la prendés vos.", "default": true },
+    { "id": "core_voz", "nombre": "Core + voz",       "hint": "Arranca todo listo para usar, incluida la voz.", "default": false }
+  ],
+  "prompts": [
+    {
+      "id": "sistema_clasificador",
+      "nombre": "Clasificador de acciones",
+      "descripcion": "Cómo VEXI interpreta tus órdenes para decidir qué acción ejecutar. Es el prompt más importante del sistema.",
+      "default": true,
+      "bloqueado": true,
+      "altura": 200,
+      "ejemplo": "Eres VEXI, un asistente que controla una PC con Windows.\n\nTu única función es interpretar la intención del usuario y seleccionar UNA acción válida de la lista.\n\nRESPONDE SIEMPRE Y EXCLUSIVAMENTE con este formato JSON:\n{\"accion\": \"nombre_accion\"}\n\nREGLAS:\n1. Primera regla clara y específica.\n2. Segunda regla.\n3. ...\n\nFORMATO FINAL OBLIGATORIO:\n{\"accion\": \"nombre_accion\"}",
+      "contenido": ""
+    },
+    {
+      "id": "conversacional",
+      "nombre": "Conversación por voz",
+      "descripcion": "Cómo responde VEXI cuando le hablás sin pedir una acción específica.",
+      "default": true,
+      "bloqueado": true,
+      "altura": 120,
+      "ejemplo": "Eres VEXI, un asistente de voz personal que responde en español.\n\nReglas:\n- Respondé de forma breve (1 a 2 frases).\n- Soná natural y directo.\n- No uses Markdown ni listas.\n- Si no sabés algo, decilo honestamente.",
+      "contenido": ""
+    },
+    {
+      "id": "chat_texto",
+      "nombre": "Chat de texto",
+      "descripcion": "Cómo responde VEXI en el chat escrito del panel. Este sí puede usar Markdown, tablas y código.",
+      "default": true,
+      "bloqueado": true,
+      "altura": 120,
+      "ejemplo": "Eres VEXI, un asistente conversacional en texto.\n\nReglas:\n- Respondé en el idioma que use el usuario.\n- Usá Markdown cuando ayude a leer.\n- Sé claro y completo.\n- Si no sabés algo, decilo en vez de inventarlo.",
+      "contenido": ""
+    },
+    {
+      "id": "instruccion_archivos",
+      "nombre": "Instrucción de archivos",
+      "descripcion": "Cómo VEXI genera documentos descargables (.docx, .xlsx, .pdf, .pptx).",
+      "default": true,
+      "bloqueado": true,
+      "altura": 120,
+      "ejemplo": "ARCHIVOS DESCARGABLES:\nSi el usuario pide un documento, devolvé su contenido en un bloque:\n\n```archivo:nombre.ext\n[contenido completo]\n```\n\nReglas:\n1. El marcador \"archivo:\" es FIJO.\n2. Contenido ADENTRO, nunca vacío.\n3. UN archivo por pedido.\n4. NO inventes archivos no pedidos.",
+      "contenido": ""
+    },
+    {
+      "id": "instruccion_imagen",
+      "nombre": "Instrucción de imágenes",
+      "descripcion": "Cómo VEXI genera imágenes cuando se lo pedís. Solo se usa si tenés un proveedor que soporta generación.",
+      "default": true,
+      "bloqueado": false,
+      "altura": 100,
+      "ejemplo": "Si pide generar/dibujar una imagen, devolvé un bloque así (uno por imagen):\n\n```generar-imagen\n(prompt detallado EN INGLÉS para el generador)\n```\n\nPodés acompañar con una frase corta afuera.",
+      "contenido": ""
+    },
+    {
+      "id": "titulo_conversacion",
+      "nombre": "Títulos automáticos de chat",
+      "descripcion": "Cómo nombra automáticamente las conversaciones nuevas en el panel.",
+      "default": true,
+      "bloqueado": false,
+      "altura": 100,
+      "ejemplo": "Sos un asistente que genera títulos MUY cortos para conversaciones.\n\nREGLAS:\n- Devolvé SOLO el título, sin comillas ni puntos.\n- Máximo 5 palabras.\n- En el idioma del usuario.\n- Con la primera letra en mayúscula.",
+      "contenido": ""
+    },
+    {
+      "id": "instruccion_pensamiento",
+      "nombre": "Modo pensamiento profundo",
+      "descripcion": "Cómo razona internamente VEXI cuando activás el modo pensamiento en un chat.",
+      "default": true,
+      "bloqueado": false,
+      "altura": 120,
+      "ejemplo": "MODO PENSAMIENTO PROFUNDO — ACTIVO:\n\nAntes de responder, razoná internamente paso a paso:\n1. Reformulá lo que el usuario pide.\n2. Considerá 2-3 enfoques distintos.\n3. Verificá datos y cálculos.\n4. Recién entonces escribí la respuesta final.\n\nReglas:\n- El razonamiento interno NO se muestra.\n- Priorizá calidad sobre brevedad.\n- Si algo no lo sabés, decilo.",
+      "contenido": ""
+    }
+  ]
+}

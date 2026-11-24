@@ -1,0 +1,55 @@
+/* ==========================================================================
+   REGLAS GLOBALES Y UTILIDADES
+   Pocas, transversales y sin acoplarse a un módulo concreto.
+   Las utilidades de maqueta (stack, row, grid) viven en layout/content.css.
+   ========================================================================== */
+
+/* Capas: el contenido nunca debe quedar por debajo de barras fijas */
+.safe-top { padding-top: env(safe-area-inset-top, 0px); }
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom, 0px); }
+
+.divider {
+  height: 1px;
+  background: var(--border);
+  border: 0;
+  margin: var(--sp-4) 0;
+}
+
+.hidden,
+[hidden] { display: none !important; }
+
+/* Enlace de salto: permanece fuera del flujo hasta recibir foco. */
+.skip-link {
+  position: fixed;
+  inset-block-start: var(--sp-3);
+  inset-inline-start: var(--sp-3);
+  z-index: var(--z-toast);
+  transform: translateY(calc(-100% - var(--sp-4)));
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--card);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: var(--shadow-2);
+  transition: transform var(--dur-2) var(--ease-out);
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* ==========================================================================
+   MOVIMIENTO REDUCIDO
+   Se anula el movimiento decorativo manteniendo el cambio de estado
+   instantáneo: la información sigue siendo legible, sólo deja de animar.
+   La regla universal vive en base/reset.css; aquí se apagan los bucles
+   concretos que no dependen de `transition` (pulsos, indicadores).
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .view-fade { animation: none; }
+}

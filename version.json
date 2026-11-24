@@ -1,0 +1,5 @@
+{
+  "producto": "Vexi",
+  "version": "1.0.0",
+  "nota": "Fuente única de la versión instalada. El panel, el buscador de actualizaciones y los empaquetados deben leer este archivo."
+}

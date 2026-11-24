@@ -1,0 +1,253 @@
+# ============================================================
+# VEXI - .gitignore
+# ============================================================
+
+# ------------------------------------------------------------
+# CRITICO - Datos de usuario, claves y secretos
+# ------------------------------------------------------------
+data/*
+!data/.gitkeep
+
+# Modelos binarios (.onnx). La voz Piper NO se versiona: su licencia depende
+# del dataset original y pesa 60 MB; se entrega por separado. Sí se versiona
+# su configuración (.onnx.json), que es texto.
+/resources/voice/*.onnx
+# El wakeword de Vexi SÍ se publica (303 KB, generado con openWakeWord).
+# Cualquier otro .onnx que el usuario importe sigue ignorado.
+/resources/wakewords/*.onnx
+!/resources/wakewords/hey_vexi.onnx
+
+# Volcados de la BD y secretos
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+base_de_datos_completa.xml
+.env
+.env.*
+*.key
+*.pem
+*.token
+auth.json
+credentials*.json
+service-account*.json
+*.pfx
+*.p12
+
+# ============================================================
+# NO LISTO PARA SALIR
+# ============================================================
+# Plugin en desarrollo: no subir hasta que esté listo (ni su ZIP, que
+# arrastra capturas y configuraciones de prueba).
+plugins/control-pc/
+/plugins/control-pc*.zip
+plugins/control-pc*/
+
+# ============================================================
+# Build artifacts - se regeneran
+# ============================================================
+
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Rust / Tauri
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/
+apps/desktop/target/
+**/target/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+.venv/
+venv/
+ENV/
+env/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# ============================================================
+# WAKEWORD TRAINER (Entorno y datasets)
+# ============================================================
+# Entornos virtuales locales y de backup
+apps/wakeword-trainer/venv/
+apps/wakeword-trainer/openWakeWord/
+apps/wakeword-trainer/venv-original/
+
+# Carpetas generadas automáticamente
+apps/wakeword-trainer/output/
+
+# Datasets descargados (pesan GBs)
+apps/wakeword-trainer/*.npy
+apps/wakeword-trainer/*.npy.part
+
+# Archivos generados por el instalador On-Demand
+apps/wakeword-trainer/.install_state.json
+apps/wakeword-trainer/.instalado
+apps/wakeword-trainer/requirements.txt
+apps/wakeword-trainer/patch_oww.py
+
+# ============================================================
+# Logs, PIDs y runtime
+# ============================================================
+*.log
+logs/
+!logs/
+logs/*
+!logs/.gitkeep
+*.pid
+*.pid.lock
+_arbol_temporal.txt
+
+# Logs específicos de módulos
+installer/logs/
+data/logs/
+private/admin/logs/
+apps/windows-chat/helper-autostart.log
+
+# ============================================================
+# Configuración local del usuario
+# ============================================================
+apps/windows-chat/prefs.json
+apps/windows-chat/ultima_captura.jpg
+plugins/control-pc/helper/ultima_captura.jpg
+plugins/control-pc/helper/test-confirm.json
+plugins/control-pc/helper/test-overlay.json
+
+# ============================================================
+# Documentación interna del desarrollador: no se publica.
+# Los únicos textos públicos son README.md, LICENSE,
+# THIRD_PARTY_NOTICES.md y DISCLAIMER_PLUGINS.md en la raíz.
+# ============================================================
+documentation/
+
+# ============================================================
+# Copias duplicadas en la raíz (NO se usan en runtime)
+# Hash verificado: son idénticas a los módulos reales bajo private/
+# y installer/. Los require() apuntan siempre a las copias reales.
+# La barra inicial limita el ignore a la raíz del proyecto.
+# ============================================================
+/historial.js
+/inteligencia.js
+/configuracion.js
+/limpieza.js
+/install.ps1
+
+# Notas de producto/análisis: no las lee ningún módulo.
+# OJO: DISCLAIMER_PLUGINS.md SÍ se lee en plugins-routes.js -> NO ignorar.
+/PRODUCT.md
+/CHANGES_ANALYSIS.md
+
+# Scripts de diagnóstico manual (no son parte del producto).
+/scripts/test/
+/scripts/xbox/
+/apps/voice/test_*.py
+
+# Módulo sin ningún require() ni endpoint que lo exponga.
+/private/agents/profiles.js
+
+# Launcher de escritorio: se entrega compilado en GitHub Releases, no como
+# fuente en este repositorio (incluye Cargo.lock, iconos y target/ de 1,5 GB).
+apps/desktop/
+
+# ============================================================
+# Utilidades personales y huérfanas
+# ============================================================
+dev/
+# La suite de pruebas se ejecuta localmente durante el desarrollo; no se
+# publica en este repositorio.
+test/
+
+# Backups manuales y archivos viejos
+backup-redesign/
+private/admin/_backup/
+plugins/control-pc - copia/
+*- copia/
+*.backup
+*.old
+*.bak
+
+# ============================================================
+# IDE / Editores
+# ============================================================
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+*~
+*.code-workspace
+
+# ============================================================
+# Sistema operativo
+# ============================================================
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store
+.AppleDouble
+.LSOverride
+$RECYCLE.BIN/
+
+# ============================================================
+# Compilados / ejecutables
+# ============================================================
+# Vexi.exe se publica en GitHub Releases, no en el repo.
+Vexi.exe
+*.exe
+*.msi
+!plugins/**/bin/*.exe
+
+# Intento de escritorioElectron abandonado; no es el launcher usado.
+apps/desktop-electron/
+
+# Generado por el wizard, no versionable.
+_setup_config.json
+
+# ============================================================
+# Archivos temporales
+# ============================================================
+*.tmp
+*.temp
+.cache/
+
+# ============================================================
+# Herramientas de desarrollo / agentes / capturas
+# No son necesarias para ejecutar Vexi: no se suben a GitHub.
+# ============================================================
+.impeccable/
+.playwright/
+.playwright-cli/
+playwright-report/
+test-results/
+.scratch/
+shots/
+*.trace.zip
+*.webm

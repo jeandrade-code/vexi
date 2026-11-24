@@ -1,0 +1,171 @@
+/* ============================================================
+   Pantalla de bienvenida (setup)
+   Mismo sistema visual que el panel: tokens, radios y movimiento.
+   ============================================================ */
+#setup-screen {
+  position: fixed;
+  inset: 0;
+  min-block-size: 100dvh;
+  display: none;
+  align-items: safe center;
+  justify-content: center;
+  padding: var(--sp-4);
+  overflow-y: auto;
+  background: var(--canvas);
+  z-index: var(--z-modal);
+  container: setup / inline-size;
+}
+
+.setup-card {
+  inline-size: 100%;
+  max-inline-size: 560px;
+  margin: auto;
+  padding-block: var(--sp-7) var(--sp-6);
+  padding-inline: var(--sp-8);
+  background: var(--card);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--card-radius);
+  text-align: center;
+}
+
+.setup-emoji {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  block-size: 84px;
+  margin-block-end: var(--sp-5);
+  color: var(--brand);
+}
+
+/* La mano pivotea cerca de la muñeca sólo cuando el sistema permite
+   movimiento; en reducir movimiento permanece en su estado final. */
+.wz-mano {
+  inline-size: 60px;
+  block-size: 60px;
+  transform-origin: 50% 92%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wz-mano {
+    animation: wz-wave 2.75s cubic-bezier(.45, .05, .55, .95) infinite;
+    will-change: transform;
+  }
+}
+
+@keyframes wz-wave {
+  0%     { transform: rotate(0deg); }
+  9.09%  { transform: rotate(-18deg); }
+  18.18% { transform: rotate(18deg); }
+  27.27% { transform: rotate(-18deg); }
+  36.36% { transform: rotate(18deg); }
+  45.45% { transform: rotate(0deg); }
+  100%   { transform: rotate(0deg); }
+}
+
+.setup-title {
+  font-size: var(--fs-3xl);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  letter-spacing: var(--tracking-tight);
+  margin-block: 0 var(--sp-3);
+  margin-inline: 0;
+}
+
+.setup-lede {
+  margin-block: 0 var(--sp-6);
+  margin-inline: 0;
+  font-size: var(--fs-base);
+  line-height: var(--lh-normal);
+  color: var(--text-muted);
+}
+
+.setup-lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin-block-end: var(--sp-6);
+  padding: var(--sp-4) var(--sp-5);
+  background: var(--fill);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r);
+  text-align: start;
+  font-size: var(--fs-md);
+  color: var(--text);
+}
+
+.setup-lista-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  line-height: var(--lh-snug);
+}
+
+.setup-lista-check {
+  inline-size: var(--icon-md);
+  block-size: var(--icon-md);
+  flex: none;
+  margin-block-start: var(--sp-1);
+  color: var(--success);
+  stroke-width: 2.5;
+}
+
+.setup-btn {
+  inline-size: 100%;
+  min-block-size: var(--control-h);
+  justify-content: center;
+  padding: var(--sp-3) var(--sp-5);
+  border: var(--border-w) solid var(--primary);
+  border-radius: var(--r);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: var(--fs-base);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--dur-1) var(--ease),
+              border-color var(--dur-1) var(--ease);
+}
+.setup-btn:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
+.setup-btn:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+.setup-btn:disabled { opacity: .6; cursor: wait; }
+
+.setup-status {
+  min-block-size: 18px;
+  margin-block-start: var(--sp-3);
+  font-size: var(--fs-md);
+  color: var(--text-muted);
+}
+
+.setup-detalle {
+  display: none;
+  margin-block-start: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--danger-bg);
+  border: var(--border-w) solid var(--danger-border);
+  border-radius: var(--r);
+  color: var(--danger);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.setup-foot {
+  margin-block-start: var(--sp-4);
+  margin-inline: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-faint);
+}
+.setup-foot code {
+  padding: var(--sp-1);
+  background: var(--fill);
+  border-radius: var(--r-xs);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+}
+
+@container setup (inline-size < 640px) {
+  .setup-card { padding-block: var(--sp-6) var(--sp-5); padding-inline: var(--sp-4); }
+  .setup-title { font-size: var(--fs-2xl); }
+  .setup-emoji { block-size: 64px; }
+  .wz-mano { inline-size: 48px; block-size: 48px; }
+}

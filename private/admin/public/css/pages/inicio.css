@@ -1,0 +1,784 @@
+/* ==========================================================================
+   INICIO — centro de control
+   --------------------------------------------------------------------------
+   La vista responde tres preguntas en orden de lectura:
+
+     1. ¿Está Vexi funcionando?   → banda de estado con los dos controles.
+     2. ¿Quéops hay abiertas?     → servicios y resumen.
+     3. ¿Qué hago ahora?          → voz, calendario, accesos rápidos.
+
+   Superficies planas con borde. Ninguna tarjeta lleva sombra: la profundidad
+   la da el escalón de tono entre el lienzo y la tarjeta.
+   ========================================================================== */
+
+.home {
+  container: home / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+  min-inline-size: 0;
+}
+
+/* ==========================================================================
+   1. Banda de estado
+   La pieza principal usa la misma gramática de superficie que el resto del
+   panel: fondo semántico, borde y jerarquía tipográfica. Así responde al
+   tema efectivo (claro, oscuro o automático) sin excepciones de color.
+   ========================================================================== */
+.home-hero {
+  container: hero / inline-size;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-5);
+  flex-wrap: wrap;
+  padding: var(--sp-5) var(--sp-6);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-xl);
+  background: var(--card);
+  color: var(--text);
+  min-inline-size: 0;
+  overflow: hidden;
+}
+
+.home-hero-id {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  flex: 1 1 340px;
+  min-inline-size: 0;
+}
+
+.home-hero-mark {
+  display: grid;
+  place-items: center;
+  inline-size: 46px;
+  block-size: 46px;
+  flex-shrink: 0;
+  border-radius: var(--r-md);
+  background: var(--brand-softer);
+  color: var(--brand-text);
+  border: 1px solid var(--brand-border);
+}
+
+.home-hero-mark svg { inline-size: 24px; block-size: 24px; }
+
+.home-hero-copy { min-inline-size: 0; }
+
+.home-hero-title {
+  font-size: var(--fs-3xl);
+  font-weight: 600;
+  letter-spacing: var(--tracking-tighter);
+  line-height: 1.1;
+  color: inherit;
+}
+
+.home-hero-sub {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+  margin-block-start: var(--sp-1);
+  max-inline-size: 60ch;
+}
+
+.home-hero-id > .status-pill { align-self: flex-start; flex-shrink: 0; }
+
+.home-hero-actions {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+/* Los botones usan los componentes globales: su contraste cambia con los
+   tokens del tema activo sin variantes locales de color. */
+.home-hero .btn-danger {
+  background: transparent;
+  border-color: var(--danger-border);
+  color: var(--danger);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .home-hero .btn-danger:hover:not(:disabled) {
+    background: var(--danger-bg);
+    border-color: var(--danger);
+  }
+}
+
+@container hero (inline-size < 640px) {
+  .home-hero { padding: var(--sp-5); }
+  .home-hero-id { flex-basis: 100%; }
+  .home-hero-title { font-size: var(--fs-2xl); }
+  .home-hero-actions { inline-size: 100%; }
+  .home-hero-actions .btn { flex: 1 1 auto; justify-content: center; }
+}
+
+/* ==========================================================================
+   2. Barra de accesos rápidos
+   Una sola superficie segmentada: los destinos importantes aparecen de
+   inmediato, sin repetirlos como tarjetas ni convertirlos en la acción
+   primaria de la vista.
+   ========================================================================== */
+.home-quickbar {
+  min-inline-size: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  background: var(--border);
+}
+
+.home-quick-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-quick-item {
+  min-inline-size: 0;
+  background: var(--card);
+}
+
+.home-quick-link {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: var(--sp-2) var(--sp-3);
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+
+.home-quick-link:hover {
+  background: var(--card-hover);
+  color: var(--text);
+}
+
+.home-quick-link:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.home-quick-icon {
+  display: grid;
+  place-items: center;
+  inline-size: var(--icon-md);
+  block-size: var(--icon-md);
+  flex: none;
+  color: var(--text-faint);
+  transition: color var(--dur-1) var(--ease);
+}
+
+.home-quick-icon svg {
+  inline-size: var(--icon-sm);
+  block-size: var(--icon-sm);
+}
+
+.home-quick-link:hover .home-quick-icon,
+.home-quick-link:focus-visible .home-quick-icon {
+  color: var(--brand-text);
+}
+
+.home-quick-label {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   3. Rejilla principal
+   ========================================================================== */
+.home-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 340px);
+  gap: var(--sp-5);
+  align-items: start;
+  min-inline-size: 0;
+}
+
+.home-main,
+.home-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+  min-inline-size: 0;
+}
+
+/* ---------- Tarjeta base ---------- */
+.home-card,
+.home-side .dash-block {
+  container: home-card / inline-size;
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  background: var(--card);
+  overflow: clip;
+  min-inline-size: 0;
+}
+
+.home-card-head,
+.home-side .dash-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-block-end: 1px solid var(--border);
+  min-inline-size: 0;
+}
+
+.home-card-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-inline-size: 0;
+}
+
+.home-card-title-copy { min-inline-size: 0; }
+
+.home-card-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  flex-shrink: 0;
+  border-radius: var(--r-sm);
+  background: var(--fill);
+  color: var(--text-muted);
+}
+
+.home-card-icon svg { inline-size: var(--icon-sm); block-size: var(--icon-sm); }
+
+.home-card h2,
+.home-card h3,
+.home-side .dash-block h3 {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  letter-spacing: -.005em;
+  line-height: var(--lh-tight);
+  margin: 0;
+}
+
+.home-card-sub,
+.home-side .dash-block .hint {
+  font-size: var(--fs-sm);
+  color: var(--text-faint);
+  line-height: var(--lh-normal);
+  margin: 2px 0 0;
+}
+
+.home-card-head > .btn,
+.home-side .dash-block-head > .btn { margin-inline-start: auto; flex-shrink: 0; }
+
+.home-card-body,
+.home-side .dash-block-body { padding: var(--sp-4); }
+
+.home-side .dash-block-body > .hint { margin: 0; }
+.home-side .dash-block-body > .hint-spaced { margin-block-start: var(--sp-3); }
+.home-side .dash-block-body > .btn { margin-block-start: var(--sp-3); }
+
+@container home-card (inline-size < 360px) {
+  .home-card-head,
+  .home-side .dash-block-head { flex-wrap: wrap; }
+  .home-card-head > .btn,
+  .home-side .dash-block-head > .btn { margin-inline-start: 0; }
+}
+
+/* ==========================================================================
+   3. Servicios
+   ========================================================================== */
+.svc-table { display: flex; flex-direction: column; }
+
+.svc-skeleton {
+  display: flex;
+  flex-direction: column;
+}
+
+.svc-skeleton-row {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-3);
+  min-block-size: 64px;
+  padding: var(--sp-3) var(--sp-4);
+  border-block-end: 1px solid var(--border);
+}
+
+.svc-skeleton-row:last-child { border-block-end: 0; }
+.svc-skeleton-row .sk-stack { gap: var(--sp-2); }
+
+.svc-item {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  transition: background-color var(--dur-1) var(--ease);
+}
+
+.svc-item:not(:last-child) { border-block-end: 1px solid var(--border); }
+
+@media (hover: hover) and (pointer: fine) {
+  .svc-item:hover { background: var(--card-hover); }
+}
+
+.svc-item-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 30px;
+  block-size: 30px;
+  border-radius: var(--r-sm);
+  background: var(--fill);
+  color: var(--text-muted);
+}
+
+.svc-item-icon svg { inline-size: var(--icon-sm); block-size: var(--icon-sm); }
+
+.svc-item.service-state-running .svc-item-icon { color: var(--success); }
+.svc-item.service-state-stopped .svc-item-icon { color: var(--danger); }
+.svc-item.service-state-error .svc-item-icon,
+.svc-item.service-state-degraded .svc-item-icon { color: var(--warning); }
+.svc-item.service-state-starting .svc-item-icon,
+.svc-item.service-state-stopping .svc-item-icon { color: var(--info); }
+
+.svc-item-copy { display: flex; flex-direction: column; min-inline-size: 0; gap: 1px; }
+.svc-item-name { font-size: var(--fs-md); font-weight: 500; }
+.svc-item-desc {
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.svc-item-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+.svc-item-controls .service-status { white-space: nowrap; }
+.svc-item-btn { white-space: nowrap; }
+
+@container home-card (inline-size < 380px) {
+  .svc-item { grid-template-columns: 30px minmax(0, 1fr); row-gap: var(--sp-2); }
+  .svc-item-controls { grid-column: 2; justify-content: flex-start; }
+}
+
+/* ==========================================================================
+   4. Resumen
+   Cifras en mono tabular, etiquetas en versalitas. Es el bloque que se
+   escanea de un vistazo: sin color salvo el punto de estado.
+   ========================================================================== */
+.metric-strip {
+  display: grid;
+  /* Cuatro métricas por fila y la quinta a todo el ancho. Con `auto-fit`
+     el quinto elemento (span 1/-1) forzaba todas las pistas posibles y
+     dejaba celdas vacías del color del borde en pantallas anchas. */
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--border);
+}
+
+.metric {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  box-sizing: border-box;
+  cursor: pointer;
+  text-align: start;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: var(--sp-4);
+  background: var(--card);
+  min-inline-size: 0;
+  transition: background-color var(--dur-1) var(--ease);
+}
+
+.metric:hover { background: var(--card-hover); }
+.metric:focus-visible { outline: var(--focus-ring); outline-offset: -3px; }
+
+.metric-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--text-faint);
+  min-width: 0;
+}
+
+.metric-label span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.metric-label .d {
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: var(--r-full);
+  background: var(--brand);
+  flex-shrink: 0;
+}
+
+.metric-value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-xl);
+  font-weight: 600;
+  letter-spacing: -.03em;
+  line-height: 1.15;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.metric-value.text {
+  font-family: var(--font-sans);
+  font-size: var(--fs-base);
+  font-weight: 500;
+  letter-spacing: var(--tracking-tight);
+}
+
+.metric-foot { font-size: var(--fs-xs); color: var(--text-faint); }
+
+/* La quinta métrica cierra la tarjeta a lo ancho: evita una celda vacía
+   del grid con el color del borde a la vista en temas claro y oscuro. */
+.metric-strip .metric-wide {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: baseline;
+  gap: var(--sp-3);
+}
+
+.metric-wide .metric-value {
+  margin-inline-start: auto;
+  font-size: var(--fs-lg);
+}
+
+.metric-wide .metric-foot { margin: 0; }
+
+/* ==========================================================================
+   5. Proveedores
+   ========================================================================== */
+.home-card .chain-row { margin-block-start: 0; }
+
+/* ==========================================================================
+   6. Catálogo de acciones (plegable)
+   Fuera de la vista por defecto: en Inicio se consulta, no se administra.
+   ========================================================================== */
+.home-fold {
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  background: var(--card);
+  overflow: clip;
+  min-inline-size: 0;
+  transition: border-color var(--dur-1) var(--ease);
+}
+
+.home-fold:hover { border-color: var(--border-strong); }
+
+.home-fold-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  cursor: pointer;
+  list-style: none;
+}
+
+.home-fold-summary::-webkit-details-marker { display: none; }
+.home-fold-summary:focus-visible { outline: var(--focus-ring); outline-offset: -3px; }
+
+.home-fold-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.home-fold-copy strong { font-size: var(--fs-md); font-weight: 600; }
+
+.home-fold-link { margin-inline-start: auto; flex-shrink: 0; }
+
+.home-fold-chevron {
+  display: grid;
+  place-items: center;
+  color: var(--text-faint);
+  flex-shrink: 0;
+  transition: rotate var(--dur-2) var(--ease);
+}
+
+.home-fold-chevron svg { inline-size: var(--icon-sm); block-size: var(--icon-sm); }
+.home-fold[open] .home-fold-chevron { rotate: 180deg; }
+
+.home-fold-body {
+  padding: var(--sp-3);
+  border-block-start: 1px solid var(--border);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 240px;
+}
+
+.home-fold-body .action-list { box-shadow: none; }
+
+@container home-card (inline-size < 380px) {
+  .home-fold-summary { flex-wrap: wrap; }
+  .home-fold-link { margin-inline-start: 0; }
+}
+
+/* ==========================================================================
+   7. Alertas
+   ========================================================================== */
+.home-alerts {
+  border: 1px solid var(--warning-border);
+  border-radius: var(--card-radius);
+  background: var(--warning-bg);
+  overflow: clip;
+}
+
+.home-alerts-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  border-block-end: 1px solid var(--warning-border);
+  color: var(--warning);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.home-alerts-title svg { inline-size: var(--icon-sm); block-size: var(--icon-sm); flex-shrink: 0; }
+
+.alert-list { display: flex; flex-direction: column; }
+
+.alert-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  font-size: var(--fs-md);
+  color: var(--text);
+}
+
+.alert-item:not(:last-child) { border-block-end: 1px solid var(--warning-border); }
+.alert-item svg { inline-size: var(--icon-sm); block-size: var(--icon-sm); color: var(--warning); flex-shrink: 0; margin-block-start: 3px; }
+.alert-item button { margin-inline-start: auto; flex-shrink: 0; }
+
+/* ==========================================================================
+   8. Voz
+   ========================================================================== */
+.home-hint {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  line-height: var(--lh-normal);
+  margin-block-start: var(--sp-3);
+}
+
+.home-voice-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-2);
+  margin-block-start: var(--sp-4);
+}
+
+.home-voice-actions .btn { justify-content: center; }
+.home-voice-actions .btn:only-child { grid-column: 1 / -1; }
+
+/* ==========================================================================
+   9. Registro de voz
+   ========================================================================== */
+.log-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  margin-block-end: var(--sp-3);
+}
+
+.log-panel-title { font-weight: 600; font-size: var(--fs-sm); }
+.log-panel-hint { font-size: var(--fs-xs); color: var(--text-muted); margin-block-start: 2px; }
+.log-panel-actions { display: flex; gap: 4px; flex-shrink: 0; flex-wrap: wrap; }
+
+#in-log-contenido {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+  border: 1px solid var(--sunken-border);
+  border-radius: var(--r-sm);
+  background: var(--sunken-bg);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  padding: var(--sp-3);
+  color: var(--text-muted);
+  max-block-size: 320px;
+  overflow-y: auto;
+}
+
+/* ==========================================================================
+   10. Calendario mensual
+   ========================================================================== */
+.in-cal-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}
+
+.in-cal-nav strong {
+  min-inline-size: 9rem;
+  text-align: center;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+  white-space: nowrap;
+}
+
+/* "noviembre de 2026": en español el mes va en minúscula y "de" nunca
+   se capitaliza. En inglés Intl ya devuelve "November 2026". */
+.in-cal-nav strong::first-letter {
+  text-transform: uppercase;
+}
+
+.in-cal-body { padding: var(--sp-3) var(--sp-4) var(--sp-4); }
+.in-cal-grid { min-inline-size: 0; }
+.in-cal-grid .sk-calendario { border: 0; padding: 0; background: transparent; }
+.in-cal-grid .sk-cal-celda { aspect-ratio: 1 / .9; }
+
+.in-cal-semana-cab,
+.in-cal-grid-dias {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.in-cal-semana-cab { margin-block-end: 3px; }
+
+.in-cal-semana-cab span {
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wide);
+  color: var(--text-faint);
+}
+
+.in-cal-vacio { aspect-ratio: 1; }
+
+.in-cal-dia {
+  position: relative;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: var(--fill);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .in-cal-dia:hover { background: var(--card-hover); border-color: var(--border-strong); }
+}
+
+.in-cal-dia:focus-visible { outline: var(--focus-ring); outline-offset: 1px; }
+.in-cal-dia.is-hoy { border-color: var(--brand); color: var(--brand-text); font-weight: 700; }
+.in-cal-dia.is-selected { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
+
+.in-cal-punto {
+  position: absolute;
+  inset-block-end: 3px;
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  inline-size: 4px;
+  block-size: 4px;
+  border-radius: var(--r-full);
+  background: var(--brand);
+}
+
+.in-cal-punto--recordatorio { background: var(--warning); }
+.in-cal-punto--rutina { background: var(--success); }
+.in-cal-dia.is-selected .in-cal-punto { background: var(--on-brand); }
+
+.in-cal-aviso {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin-block-start: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--border-w) solid var(--warning-border);
+  border-radius: var(--r-sm);
+  background: var(--warning-bg);
+  color: var(--text);
+  font-size: var(--fs-sm);
+}
+
+.in-cal-aviso[hidden] { display: none; }
+.in-cal-aviso .btn { margin-inline-start: auto; }
+
+@container home-card (inline-size < 360px) {
+  .in-cal-nav { inline-size: 100%; margin-inline-start: 0; justify-content: space-between; }
+  .in-cal-nav strong { min-inline-size: 0; font-size: var(--fs-sm); }
+}
+
+/* ==========================================================================
+   Adaptación
+   La decisión depende del espacio real del contenido, no del ancho de la
+   ventana: al compactar la navegación, Inicio recupera su segunda columna.
+   ========================================================================== */
+@container home (inline-size < 980px) {
+  .home-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 560px) {
+  .home-hero { padding: var(--sp-4); }
+  .home-hero-title { font-size: var(--fs-xl); }
+  .metric-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metric-strip .metric-wide {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+  }
+  .metric-wide .metric-value { margin-inline-start: 0; }
+}
+
+@media (max-width: 380px) {
+  .metric-strip { grid-template-columns: minmax(0, 1fr); }
+}

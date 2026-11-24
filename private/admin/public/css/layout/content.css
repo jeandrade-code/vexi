@@ -1,0 +1,95 @@
+/* ==========================================================================
+   ÁREA DE CONTENIDO
+   Cabecera de sección + cuerpo. El cuerpo ocupa todo el ancho disponible:
+   en pantallas grandes un tope dejaba una banda vacía a la derecha y, en
+   modo aplicación, situaba el único scrollbar lejos del borde de la ventana.
+   La medida de lectura (--reading-max) sólo limita el texto corrido.
+
+   Cada vista es un contenedor: las páginas consultan su propio ancho con
+   container queries en lugar de adivinar el ancho de la ventana.
+   ========================================================================== */
+
+.view {
+  container: view / inline-size;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* ---------- Cabecera ---------- */
+.view-header {
+  padding: var(--sp-7) var(--gutter) var(--sp-4);
+  border-bottom: var(--border-w) solid var(--border);
+  background: var(--canvas);
+}
+
+/* ---------- Cuerpo ---------- */
+.view-body {
+  flex: 1;
+  padding: var(--sp-6) var(--gutter) calc(var(--sp-10) + env(safe-area-inset-bottom, 0px));
+  width: 100%;
+  max-width: none;
+}
+
+/* ---------- Entrada de cada vista ----------
+   Un desplazamiento corto: la vista aparece, no "se monta". */
+.view-fade { animation: viewEnter var(--dur-3) var(--ease-out) both; }
+
+@keyframes viewEnter {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view-fade { animation: none; }
+}
+
+/* ---------- Rejillas de página ----------
+   Bloques reutilizables para que cada vista no reinvente su maqueta. */
+.grid { display: grid; gap: var(--sp-4); }
+.grid-2 { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+.grid-3 { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.grid-4 { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+
+.stack { display: flex; flex-direction: column; gap: var(--sp-4); }
+.stack-sm { display: flex; flex-direction: column; gap: var(--sp-2); }
+.stack-lg { display: flex; flex-direction: column; gap: var(--sp-6); }
+
+.row { display: flex; align-items: center; gap: var(--sp-2); }
+.row-between { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.wrap { flex-wrap: wrap; }
+.grow { flex: 1; min-width: 0; }
+
+/* Cabecera de bloque dentro de una vista: título a la izquierda,
+   acciones a la derecha, sin caja alrededor. */
+.section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  margin-block-end: var(--sp-3);
+}
+
+.section-head h2,
+.section-head h3 { margin: 0; }
+
+.section-head .section-sub {
+  color: var(--text-faint);
+  font-size: var(--fs-sm);
+  margin-top: 2px;
+}
+
+@container view (inline-size < 640px) {
+  .grid-2 { grid-template-columns: minmax(0, 1fr); }
+  .view-header {
+    align-items: flex-start;
+    padding-top: var(--sp-5);
+  }
+  .view-header-actions {
+    width: 100%;
+    justify-content: flex-start;
+    padding-bottom: 0;
+  }
+}

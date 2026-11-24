@@ -1,0 +1,53 @@
+{
+  "name": "jarvis-plugin-volume",
+  "version": "1.1.0",
+  "description": "Volume and mute control for Windows",
+  "main": "index.js",
+  "keywords": ["jarvis-plugin"],
+  "license": "MIT",
+  "dependencies": {
+    "loudness": "^0.4.1"
+  },
+  "jarvisPlugin": {
+    "manifestVersion": 1,
+    "displayName": {
+      "es": "Control de volumen",
+      "en": "Volume Control"
+    },
+    "permisos": ["shell:powershell", "audio:volumen"],
+    "settingsMode": "auto",
+    "configSchema": [
+      {
+        "key": "default_level",
+        "label": {
+          "es": "Nivel por defecto (0-100)",
+          "en": "Default level (0-100)"
+        },
+        "type": "text",
+        "default": "50"
+      },
+      {
+        "key": "max_level",
+        "label": {
+          "es": "Límite máximo de volumen (0-100)",
+          "en": "Max volume limit (0-100)"
+        },
+        "type": "text",
+        "default": "98"
+      },
+      {
+        "key": "unmute_on_change",
+        "label": {
+          "es": "Desmutear al cambiar el volumen",
+          "en": "Unmute when changing volume"
+        },
+        "type": "toggle",
+        "default": true
+      }
+    ],
+    "promptClasificador": {
+      "es": "Las acciones volume_set y volume_mute controlan el volumen del sistema.\n\nPara volume_set, DEBES extraer parametros.nivel (número entero del 0 al 100):\n  \"subí el volumen al 70\" -> {\"accion\":\"volume_set\",\"parametros\":{\"nivel\":70}}\n  \"poné el volumen al máximo\" -> {\"accion\":\"volume_set\",\"parametros\":{\"nivel\":100}}\n  \"bajá el volumen a la mitad\" -> {\"accion\":\"volume_set\",\"parametros\":{\"nivel\":50}}\n  \"volumen al mínimo\" -> {\"accion\":\"volume_set\",\"parametros\":{\"nivel\":10}}\n\nSi el usuario no especifica un número, usá 50 como nivel por defecto.\n\nPara volume_mute NO hay parámetros.",
+      "en": "volume_set and volume_mute control system volume.\n\nFor volume_set extract parametros.nivel (0-100):\n  \"set volume to 70\" -> {\"accion\":\"volume_set\",\"parametros\":{\"nivel\":70}}\n  \"turn volume up to max\" -> {\"accion\":\"volume_set\",\"parametros\":{\"nivel\":100}}\n\nFor volume_mute there are no parameters."
+    }
+  }
+}

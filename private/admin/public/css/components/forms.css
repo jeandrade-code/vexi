@@ -1,0 +1,226 @@
+/* ==========================================================================
+   FORMULARIOS
+   --------------------------------------------------------------------------
+   Los controles se diseñan una sola vez, con un selector de baja
+   especificidad (:where), para que cualquier vista —incluidas las que
+   todavía no añaden la clase .input— herede el mismo lenguaje visual.
+   Las reglas específicas de cada página siguen pudiendo ganar sin !important.
+
+   El error sólo aparece después de interactuar: `:user-invalid` evita marcar
+   en rojo un campo vacío el primer día que se abre la página.
+   ========================================================================== */
+
+:where(html) {
+  --control-bg: var(--card);
+  --control-bg-hover: var(--card-hover);
+  --control-border: var(--border-strong);
+  --control-border-hover: var(--text-faint);
+  --control-focus: var(--brand-ink);
+  --control-ring: color-mix(in srgb, var(--brand) 20%, transparent);
+  --autofill-ring-color: var(--brand-400);
+}
+
+.field { margin-bottom: var(--sp-4); }
+
+.field > label {
+  display: block;
+  font-size: var(--fs-sm);
+  color: var(--text);
+  margin-bottom: var(--sp-2);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.field > label .req { color: var(--danger); margin-inline-start: 2px; }
+
+.hint { font-size: var(--fs-sm); color: var(--text-muted); line-height: var(--lh-normal); }
+.field > .hint { font-size: var(--fs-xs); color: var(--text-faint); margin-top: var(--sp-1); }
+.field > .warn { font-size: var(--fs-xs); color: var(--ochre); margin-top: var(--sp-1); }
+
+/* Base compartida por .input y por los controles sin clase. Se excluyen los
+   botones y los controles nativos cuya apariencia resuelve accent-color. */
+:where(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="image"]):not([hidden]),
+    select:not([hidden]),
+    textarea:not([hidden])
+  ) {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: var(--input-h);
+  margin: 0;
+  padding: 0 var(--input-pad-x);
+  font-family: inherit;
+  font-size: var(--fs-base);
+  line-height: 1.45;
+  color: var(--text);
+  background-color: var(--control-bg);
+  border: var(--border-w) solid var(--control-border);
+  border-radius: var(--input-radius);
+  transition: border-color var(--dur-1) var(--ease),
+              background-color var(--dur-1) var(--ease),
+              box-shadow var(--dur-1) var(--ease);
+}
+
+:where(input, select, textarea)::placeholder { color: var(--placeholder); opacity: 1; }
+
+@media (hover: hover) and (pointer: fine) {
+  :where(input, select, textarea):not(:disabled):hover {
+    background-color: var(--control-bg-hover);
+    border-color: var(--control-border-hover);
+  }
+}
+
+:where(input, select, textarea):focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+  border-color: var(--control-focus);
+  box-shadow: 0 0 0 4px var(--control-ring);
+}
+
+/* Sólo después de interactuar: un campo requerido vacío no es un error al
+   cargar. Los aria-invalid="true" del servidor se mantienen en sincronía. */
+:where(input:not([type="range"]):user-invalid, select:user-invalid, textarea:user-invalid, [aria-invalid="true"]) {
+  border-color: var(--danger);
+  background-color: var(--danger-bg);
+}
+
+/* Autofill: un anillo interior (no sólo color) y sin cambios de maqueta. */
+:where(input, select, textarea):is(:autofill, :-webkit-autofill) {
+  box-shadow: inset 0 0 0 2px var(--autofill-ring-color);
+  border-color: var(--autofill-ring-color);
+}
+:where(input, select, textarea):is(:autofill, :-webkit-autofill):focus-visible {
+  outline-style: dashed;
+  outline-width: 3px;
+}
+
+:where(input, select, textarea):disabled { opacity: .6; cursor: not-allowed; }
+
+/* Compatibilidad con las vistas que ya usaban la clase .input. */
+.input.mono, textarea.input.code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  letter-spacing: 0;
+}
+
+select.input {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b8c9c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right var(--sp-3) center;
+  background-size: 14px;
+  padding-right: var(--sp-7);
+}
+
+textarea.input { line-height: 1.5; }
+textarea.input.code { min-block-size: 240px; line-height: 1.65; }
+
+:where(textarea) {
+  min-block-size: 72px;
+  resize: vertical; /* nunca resize:none sin mecanismo alternativo */
+  max-inline-size: 100%;
+}
+@supports (field-sizing: content) {
+  :where(textarea):not(.code) {
+    field-sizing: content;
+    max-block-size: 40vh;
+  }
+}
+
+:where(input[type="checkbox"], input[type="radio"]) {
+  inline-size: auto;
+  min-block-size: 0;
+  padding: 0;
+  accent-color: var(--brand-strong);
+  cursor: pointer;
+}
+:where(input[type="checkbox"], input[type="radio"]):focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.field-row { display: flex; gap: var(--sp-3); flex-wrap: wrap; }
+.field-row > .field { flex: 1 1 220px; min-width: 0; }
+
+/* Interruptores: el input sigue en el árbol de accesibilidad y recibe foco. */
+.switch-line {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-4);
+  cursor: pointer;
+  width: fit-content;
+}
+
+.switch {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  flex-shrink: 0;
+  background: var(--fill-strong);
+  border: 1px solid var(--control-border);
+  border-radius: var(--r-full);
+  transition: background var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease);
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--card);
+  transition: transform var(--dur-2) var(--ease-out);
+}
+
+.switch-line input {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  inline-size: 1px !important;
+  block-size: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.switch-line input:checked ~ .switch { background: var(--brand); border-color: var(--brand); }
+.switch-line input:checked ~ .switch::after { transform: translateX(18px); }
+
+.switch-line input:focus-visible ~ .switch {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.switch-line .switch-label { font-size: var(--fs-sm); color: var(--text); }
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+}
+
+/* Panel desplegable dentro de un formulario (log de voz, ajustes) */
+.inline-panel {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: var(--sp-4);
+  margin-bottom: var(--sp-4);
+  background: var(--fill);
+  display: none;
+}
+
+.inline-panel.open { display: block; animation: panelOpen var(--dur-3) var(--ease-out); }
+
+@keyframes panelOpen {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inline-panel.open { animation: none; }
+}

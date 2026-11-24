@@ -1,0 +1,42 @@
+/* ==========================================================================
+   NAVEGACIÓN — desplegables
+   El grupo "Configuración" se despliega dentro de la sidebar. El indicador
+   de sección activa viaja con el grupo padre.
+   ========================================================================== */
+
+.nav-parent .nav-chevron {
+  margin-left: auto;
+  width: 14px;
+  height: 14px;
+  transition: transform var(--dur-2) var(--ease);
+}
+
+.nav-parent[aria-expanded="true"] .nav-chevron { transform: rotate(180deg); }
+.nav-parent.has-active { color: var(--sidebar-text); }
+
+.nav-sub {
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  margin: var(--sp-1) 0 var(--sp-2) 16px;
+  padding-left: var(--sp-2);
+  border-left: 1px solid var(--sidebar-border);
+}
+
+.nav-sub.open { display: flex; }
+.nav-sub .nav-item { padding: 6px 10px; font-size: var(--fs-sm); }
+
+/* Acciones inline de las tarjetas de mensaje del chat */
+.msg-acciones {
+  display: flex;
+  gap: 4px;
+  margin-top: 8px;
+  opacity: .4;
+  transition: opacity var(--dur-1) var(--ease);
+}
+
+.msg:hover .msg-acciones,
+.msg:focus-within .msg-acciones { opacity: 1; }
+
+.msg-acciones .btn-icon { width: 26px; height: 26px; padding: 3px; }
+.msg-acciones .btn-icon svg { width: 16px; height: 16px; }

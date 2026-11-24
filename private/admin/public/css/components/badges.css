@@ -1,0 +1,78 @@
+/* ==========================================================================
+   INSIGNIAS / ESTADO
+   El color nunca es el único indicador: cada insignia lleva texto, y el
+   punto de color es un refuerzo, no el mensaje.
+   ========================================================================== */
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: 1;
+  border: 1px solid var(--border);
+  border-radius: var(--r-full);
+  padding: 4px 9px;
+  color: var(--text-muted);
+  background: var(--fill);
+  width: fit-content;
+  white-space: nowrap;
+}
+
+/* Una insignia puede llevar un icono. Sin tamaño explícito el SVG ocuparía
+   su caja por defecto (150 px) y rompería la fila de la tarjeta. */
+.pill > svg {
+  inline-size: var(--icon-sm);
+  block-size: var(--icon-sm);
+  flex: 0 0 auto;
+}
+
+.pill-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.pill-sky    { color: var(--sky);    border-color: var(--sky-border);    background: var(--sky-bg); }
+.pill-ochre  { color: var(--ochre);  border-color: var(--ochre-border);  background: var(--ochre-bg); }
+.pill-brick  { color: var(--brick);  border-color: var(--brick-border);  background: var(--brick-bg); }
+.pill-sage   { color: var(--sage);   border-color: var(--sage-border);   background: var(--sage-bg); }
+.pill-neutral { color: var(--text-muted); background: var(--fill); }
+
+/* Punto de estado suelto (sin texto) */
+.led {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--border-strong);
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.led.on { background: var(--sage); }
+.led.warn { background: var(--ochre); }
+.led.off { background: var(--border-strong); }
+
+/* ---------- Contador ----------
+   Un número pequeño en una píldora. Se usa en navegación y cabeceras. */
+.count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--r-full);
+  background: var(--fill-strong);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.count-badge.accent { background: var(--brand); color: var(--on-brand); }

@@ -1,0 +1,52 @@
+/* ==========================================================================
+   TOAST
+   Aviso transitorio en la esquina inferior. Es la única superficie que
+   lleva sombra, porque es la única que flota de verdad.
+   ========================================================================== */
+
+.toast {
+  position: fixed;
+  inset-block-end: calc(var(--sp-5) + env(safe-area-inset-bottom, 0px));
+  inset-inline-end: var(--sp-5);
+  z-index: var(--z-toast);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  max-inline-size: 360px;
+  padding: 10px var(--sp-4);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  box-shadow: var(--shadow-3);
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out);
+  pointer-events: none;
+}
+
+.toast.show { opacity: 1; transform: translateY(0); }
+.toast.err { border-color: var(--brick-border); }
+.toast .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--sage);
+  flex-shrink: 0;
+}
+.toast.err .dot { background: var(--brick); }
+
+@media (prefers-reduced-motion: reduce) {
+  .toast { transition: none; }
+}
+
+/* En ventanas angostas el aviso cruza el ancho completo */
+@media (max-width: 560px) {
+  .toast {
+    inset-inline: var(--sp-4);
+    inset-block-end: calc(var(--sp-4) + env(safe-area-inset-bottom, 0px));
+    max-inline-size: none;
+  }
+}

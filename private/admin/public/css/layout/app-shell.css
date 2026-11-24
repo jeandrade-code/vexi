@@ -1,0 +1,66 @@
+/* ==========================================================================
+   APP SHELL
+   Rejilla de dos columnas: navegación y área de trabajo. La navegación
+   tiene tres estados (expandida / compacta / oculta) que se aplican con
+   `data-nav-state` sobre el contenedor, de modo que el cambio de ancho es
+   una transición del grid y no un salto del contenido.
+   ========================================================================== */
+
+.app-shell {
+  display: grid;
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  min-height: 100dvh;
+  transition: grid-template-columns var(--dur-3) var(--ease-out);
+}
+
+.app-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--canvas);
+}
+
+/* Estado compacto: sólo iconos, con tooltip al pasar el cursor */
+.app-shell[data-nav-state="compact"] {
+  grid-template-columns: var(--sidebar-w-compact) minmax(0, 1fr);
+}
+
+/* Estado oculto: la navegación se retira y el contenido ocupa todo el ancho */
+.app-shell[data-nav-state="hidden"] {
+  grid-template-columns: 0 minmax(0, 1fr);
+}
+
+.app-shell[data-nav-state="hidden"] .sidebar {
+  transform: translateX(-100%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Superficie que separa la navegación del contenido */
+.app-shell[data-nav-state="hidden"] .app-main {
+  border-left: 0;
+}
+
+/* Velo para ventanas angostas */
+.sidebar-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay);
+  background: rgba(10, 10, 16, .55);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-2) var(--ease);
+}
+
+.sidebar-overlay.show {
+  display: block;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Cuando el cajón está abierto en móvil, el velo sube de z-index para
+   tapar el contenido y recibir los toques fuera del cajón. */
+@media (max-width: 880px) {
+  .sidebar-overlay.show { z-index: calc(var(--z-sidebar) + 10); }
+}

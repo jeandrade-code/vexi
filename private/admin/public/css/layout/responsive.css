@@ -1,0 +1,161 @@
+/* ==========================================================================
+   RESPONSIVE
+   El panel es una aplicación de escritorio: el diseño base está pensado
+   para 1280–1920 px y se degrada con elegancia cuando la ventana se
+   reduce. Por debajo de 880 px la navegación pasa a cajón deslizante y
+   aparece una barra compacta.
+   ========================================================================== */
+
+/* Ventana ancha: más aire en los laterales */
+@media (min-width: 1600px) {
+  :root { --gutter: 36px; }
+}
+
+/* Portátiles y ventanas divididas */
+@media (max-width: 1320px) {
+  :root { --gutter: 24px; }
+}
+
+@media (max-width: 1160px) {
+  :root { --gutter: 20px; --sidebar-w: 232px; }
+}
+
+/* La consola apila sus dos paneles */
+@media (max-width: 1080px) {
+  .console-grid { grid-template-columns: 1fr; }
+}
+
+/* Ventana angosta: la navegación se abre sobre el contenido */
+@media (max-width: 880px) {
+  .app-shell,
+  .app-shell[data-nav-state="compact"],
+  .app-shell[data-nav-state="hidden"] {
+    display: block;
+    grid-template-columns: none;
+  }
+
+  .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(300px, 85vw);
+    transform: translateX(-100%);
+    opacity: 1;
+    pointer-events: auto;
+    box-shadow: var(--shadow-3);
+  }
+
+  .sidebar.open { transform: translateX(0); }
+  .sidebar-close { display: inline-grid; }
+  .sidebar-collapse { display: none; }
+
+  /* El velo sólo puede existir mientras el cajón está abierto. Así un
+     estado heredado de `.show` nunca deja la pantalla oscura y sin control. */
+  .sidebar-overlay:not(.show) {
+    display: none !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+
+  .app-shell[data-nav-state="hidden"] .sidebar {
+    transform: translateX(-100%);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .mobile-topbar {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+    height: var(--topbar-h);
+    padding: env(safe-area-inset-top, 0px) 16px 0;
+    border-bottom: var(--border-w) solid var(--border);
+    background: var(--canvas);
+    position: sticky;
+    top: 0;
+    z-index: var(--z-topbar);
+  }
+
+  .mobile-topbar .name { font-weight: 600; font-size: var(--fs-base); }
+  .mobile-topbar .btn-icon { width: 36px; height: 36px; }
+
+  .subnav { padding: 0 var(--sp-3); }
+  .subnav-link { padding: 0 var(--sp-2); }
+
+  .topbar { display: none; }
+
+  .view-header { padding: var(--sp-5) var(--sp-4) var(--sp-3); }
+  .view-body { padding: var(--sp-4) var(--sp-4) calc(var(--sp-8) + env(safe-area-inset-bottom, 0px)); }
+
+  .field-row { flex-direction: column; gap: 0; }
+  .action-row-head { grid-template-columns: 12px 1fr auto; }
+
+  .toolbar { flex-direction: column; align-items: stretch; }
+  .toolbar-actions { justify-content: stretch; }
+  .toolbar-actions .btn { flex: 1; justify-content: center; }
+
+  .stat-row { grid-template-columns: repeat(2, 1fr); }
+
+  .toast {
+    inset-inline: 16px;
+    inset-block-end: calc(16px + env(safe-area-inset-bottom, 0px));
+    max-inline-size: none;
+  }
+}
+
+/* Tablas apiladas según el ancho real del contenedor, no de la ventana:
+   con la navegación expandida una tabla de 9 columnas se comprime aunque
+   el viewport sea de escritorio. */
+@container (max-width: 760px) {
+  /* Los encabezados permanecen disponibles para lectores de pantalla sin
+     ocupar espacio: técnica visually-hidden en lugar de display:none. */
+  table.responsive thead {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    clip-path: inset(50%) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+  }
+  table.responsive,
+  table.responsive tbody,
+  table.responsive tr,
+  table.responsive td { display: block; width: 100%; }
+  table.responsive tr { padding: 12px 14px; border-bottom: var(--border-w) solid var(--fill-strong); }
+  table.responsive tr:last-child { border-bottom: none; }
+  table.responsive td {
+    border-bottom: none;
+    padding: 5px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-3);
+  }
+  table.responsive td::before {
+    content: attr(data-label);
+    font-size: var(--fs-sm);
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+  /* No generar globos vacíos en celdas sin etiqueta. */
+  table.responsive td:not([data-label])::before,
+  table.responsive td[data-label=""]::before {
+    display: none !important;
+    content: none !important;
+  }
+  .table-actions { flex-wrap: wrap; }
+  table.responsive td .input { width: 100%; max-width: 100%; min-width: 0; }
+  table.responsive td.cell-stack { display: block; }
+  table.responsive td.cell-stack::before { display: block; margin-bottom: 4px; }
+
+  /* Celdas con título + subtítulo: se apilan para que el texto largo
+     no empuje la fila fuera del contenedor en pantallas angostas. */
+  table.responsive td:has(.cell-sub) { display: block; }
+  table.responsive td:has(.cell-sub)::before { display: block; margin-bottom: 2px; }
+  table.responsive td:has(.cell-sub) .input { max-width: 100%; }
+  table.responsive td .cell-title,
+  table.responsive td .cell-sub { overflow-wrap: anywhere; }
+}

@@ -1,0 +1,44 @@
+/* ==========================================================================
+   ESTADOS VACÍOS
+   Un vacío nunca es una pantalla en blanco: dice qué falta y ofrece la
+   acción que lo resuelve.
+   ========================================================================== */
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  text-align: center;
+  padding: var(--sp-8) var(--sp-5);
+  color: var(--text-muted);
+  font-size: var(--fs-md);
+}
+
+.empty-state svg {
+  display: block;
+  width: 26px;
+  height: 26px;
+  margin-bottom: var(--sp-1);
+  color: var(--text-faint);
+  opacity: .6;
+}
+
+.empty-state strong {
+  font-size: var(--fs-base);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.empty-state p {
+  max-width: 48ch;
+  font-size: var(--fs-sm);
+  color: var(--text-faint);
+  line-height: var(--lh-normal);
+}
+
+.empty-state .btn { margin-top: var(--sp-2); }
+
+/* Variante compacta para dentro de una tarjeta o una lista */
+.empty-state.compact { padding: var(--sp-5) var(--sp-4); font-size: var(--fs-sm); }
+.empty-state.compact svg { width: 20px; height: 20px; }

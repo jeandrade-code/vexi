@@ -1,0 +1,96 @@
+/* ==========================================================================
+   RESET
+   Base mínima y predecible. Sólo reglas que el navegador resuelve de forma
+   distinta entre motores (Chrome/Edge en Windows).
+
+   No hay reset universal sobre `*`: un selector global no se puede
+   sobreescribir desde una capa inferior sin `!important` y rompe los
+   web components que los plugins inyectan en iframes.
+   ========================================================================== */
+
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+html {
+  height: 100%;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+  scrollbar-gutter: stable;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--canvas);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-base);
+  line-height: var(--lh-normal);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "tnum" 1;
+  transition: background-color var(--dur-3) var(--ease), color var(--dur-3) var(--ease);
+}
+
+h1, h2, h3, h4, h5, h6, p, ul, ol, figure, blockquote, dl, dd { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+
+button { font: inherit; color: inherit; }
+input, select, textarea { font: inherit; color: inherit; }
+a { color: inherit; }
+code, pre, kbd, samp { font-family: var(--font-mono); }
+
+button, a, [role="button"] { touch-action: manipulation; }
+
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+legend { padding: 0; }
+
+img, svg, video, canvas { display: block; max-width: 100%; }
+
+/* Un SVG sin width/height propios se dimensiona como texto (1em) en vez de
+   ocupar su caja por defecto. Las reglas de cada componente mandan sobre
+   esta base porque :where() no aporta especificidad. */
+:where(svg:not([width]):not([height])) {
+  width: 1em;
+  height: 1em;
+}
+
+::selection { background: var(--brand-softer); color: var(--brand-text); }
+
+/* Scrollbars discretas, coherentes con las superficies */
+::-webkit-scrollbar { width: 11px; height: 11px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: var(--r-full);
+  border: 3px solid var(--canvas);
+}
+::-webkit-scrollbar-thumb:hover { background: var(--text-faint); }
+
+/* Foco visible y consistente en todo el panel */
+:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+  border-radius: var(--r-xs);
+}
+:focus:not(:focus-visible) { outline: none; }
+
+/* En pantallas táctiles los campos no deben hacer zoom al enfocar */
+@media (pointer: coarse) {
+  input, select, textarea { font-size: 16px; }
+}
+
+/* El desplazamiento programático se desactiva con la preferencia del
+   sistema. Cada animación espacial se controla junto a su componente para
+   conservar los cambios de color y estado, que siguen siendo legibles. */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto !important; }
+}
+
+/* Respeta el grado de texto del sistema operativo: si el usuario amplió la
+   tipografía, la interfaz crece con ella en lugar de recortar etiquetas. */
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}

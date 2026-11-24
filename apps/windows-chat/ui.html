@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vexi</title> 
+<!-- Marca este documento como ventana flotante. Lo usa i18n.js
+     para saber a qué endpoint pedir la identidad. NO hardcodea puertos. -->
+<script>window.__VEXI_ES_VENTANA__ = true;</script>
+<link rel="stylesheet" href="/styles.css?v=11">
+</head>
+<body>
+
+  <!-- Barra de título custom (ventana nativa) -->
+  <div id="titlebar">
+    <div class="tb-titulo">
+      <span class="tb-punto"></span>
+      <span class="tb-texto" data-i18n="chat.titlebar">Chat con IA</span>
+    </div>
+    <div id="topbar-actions" class="tb-actions"></div>
+    <div class="tb-controles">
+      <button id="btn-min" type="button" data-i18n-aria="ui.minimizar_ventana" aria-label="Minimizar">
+        <svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2 6h8"/></svg>
+      </button>
+      <button id="btn-max" type="button" data-i18n-aria="ui.maximizar_ventana" aria-label="Maximizar" aria-pressed="false">
+        <svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><rect x="2.5" y="2.5" width="7" height="7" rx="0.5"/></svg>
+      </button>
+      <button id="btn-cerrar" class="tb-cerrar" type="button" data-i18n-aria="ui.cerrar" aria-label="Cerrar">
+        <svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M3 3l6 6M9 3l-6 6"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Barra de visión -->
+  <div id="vision-bar">
+    <button id="btn-ojo" class="vision-btn" type="button" aria-label="Ver pantalla" aria-pressed="false">
+      <span class="ojo-icon" id="ojo-icon"></span>
+      <span data-i18n="chat.vision_eye">Ver pantalla</span>
+    </button>
+    <label id="vision-monitor-label" class="visually-hidden" for="selector-monitor">Monitor</label>
+    <select id="selector-monitor" class="vision-select"></select>
+    <button id="btn-identificar" class="vision-btn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <rect x="3" y="4.5" width="18" height="12" rx="1.6"/>
+        <path d="M8.5 20h7M12 16.5V20"/>
+      </svg>
+      <span data-i18n="chat.vision_identify">Identificar</span>
+    </button>
+    <button id="btn-oculto" class="vision-btn" type="button" aria-label="Ocultar grabación" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <rect x="2.5" y="7" width="13" height="10" rx="2.5"/>
+        <path d="M6 7V5a1 1 0 011-1h4a1 1 0 011 1v2"/>
+        <path d="M15.5 10.5l5-2.5v8l-5-2.5z"/>
+      </svg>
+      <span id="btn-oculto-texto" data-i18n="chat.vision_hide">Ocultar grabación</span>
+    </button>
+
+    <div id="vision-estado" role="status" aria-live="polite" aria-atomic="true"></div>
+    <div id="vision-actions-derecha"></div>
+  </div>
+
+  <!-- Confirmación modal de visión. El <dialog> nativo aporta top layer,
+       foco contenido y Escape; Escape se interpreta como "No". -->
+  <dialog id="banner-duda" class="vision-dialog" aria-labelledby="banner-duda-title">
+    <div class="vision-dialog-card">
+      <h2 id="banner-duda-title" class="banner-txt" data-i18n="chat.vision_confirm">¿Querés que vea tu pantalla?</h2>
+      <div class="vision-dialog-actions">
+        <button id="btn-duda-si" class="banner-btn banner-si" type="button" data-i18n="chat.vision_yes">Sí</button>
+        <button id="btn-duda-no" class="banner-btn banner-no" type="button" data-i18n="chat.vision_no" autofocus>No</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Contenedor donde chat-core.js inyecta todo su HTML -->
+  <div id="view"></div>
+
+  <!-- Avisos transitorios de la ventana. El elemento existe desde la carga
+       para que los lectores de pantalla puedan observar sus cambios. -->
+  <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Elementos que chat-core.js espera encontrar -->
+  <div class="chat-layout-metadata">
+    <span id="crumb-current"></span>
+    <span id="view-title"></span>
+    <p id="view-lede"></p>
+  </div>
+
+  <!-- i18n: carga el MISMO archivo que el panel, vía proxy de window.py -->
+  <script src="/admin/app/i18n.js?v=56"></script>
+  <script src="/js/marked.min.js"></script>
+  <script src="/js/purify.min.js"></script>
+  <!-- La query rompe la caché del webview; window.py sirve siempre del disco. -->
+  <script src="/window-helpers.js?v=6"></script>
+  <script src="/chat-core.js?v=10"></script>
+  <script src="/ui-bootstrap.js?v=6"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+/* ==========================================================================
+   styles.css — punto de entrada de compatibilidad
+   El diseño vive en css/ (ver css/main.css). Este archivo se conserva
+   porque otras superficies (ventana flotante, tests, installations
+   antiguas) siguen pidiendo /styles.css.
+   ========================================================================== */
+
+@import url("css/main.css?v=82");

@@ -1,0 +1,23 @@
+{
+  "name": "jarvis-plugin-n8n",
+  "version": "1.0.0",
+  "description": "Conecta Vexi con flujos de n8n (webhooks HTTP)",
+  "main": "index.js",
+  "keywords": ["jarvis-plugin", "n8n", "automation", "webhook"],
+  "license": "MIT",
+  "jarvisPlugin": {
+    "manifestVersion": 1,
+    "displayName": {
+      "es": "n8n",
+      "en": "n8n"
+    },
+    "permisos": ["red:n8n"],
+    "settingsMode": "custom",
+    "settingsEntry": "settings.html",
+    "secretFields": ["token"],
+    "promptClasificador": {
+      "es": "Las acciones n8n_trigger y n8n_status conectan con n8n.\n\nPara n8n_trigger, DEBES extraer parametros.workflow: el identificador del flujo que el usuario quiere disparar, usando las palabras que dijo el usuario.\n\nEjemplos:\n  \"disparar workflow de ventas\" -> {\"accion\":\"n8n_trigger\",\"parametros\":{\"workflow\":\"workflow de ventas\"}}\n  \"ejecutá el flujo de mails\" -> {\"accion\":\"n8n_trigger\",\"parametros\":{\"workflow\":\"flujo de mails\"}}\n  \"activar workflow\" -> {\"accion\":\"n8n_trigger\",\"parametros\":{}}\n\nSi el usuario no dice cuál workflow quiere, omití el parámetro workflow.\n\nPara n8n_status no hay parámetros.",
+      "en": "The n8n_trigger and n8n_status actions connect to n8n.\n\nFor n8n_trigger, extract parametros.workflow: the workflow identifier in the user's own words.\n\nExamples:\n  \"trigger sales workflow\" -> {\"accion\":\"n8n_trigger\",\"parametros\":{\"workflow\":\"sales workflow\"}}\n\nFor n8n_status there are no parameters."
+    }
+  }
+}

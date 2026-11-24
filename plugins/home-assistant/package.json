@@ -1,0 +1,23 @@
+{
+  "name": "jarvis-plugin-home-assistant",
+  "version": "1.1.0",
+  "description": "Controla dispositivos de Home Assistant por voz",
+  "main": "index.js",
+  "keywords": ["jarvis-plugin", "home-assistant", "domotica", "smart-home"],
+  "license": "MIT",
+  "jarvisPlugin": {
+    "manifestVersion": 1,
+    "displayName": {
+      "es": "Home Assistant",
+      "en": "Home Assistant"
+    },
+    "permisos": ["red:home-assistant"],
+    "settingsMode": "custom",
+    "settingsEntry": "settings.html",
+    "secretFields": ["token"],
+    "promptClasificador": {
+      "es": "Las acciones ha_turn_on, ha_turn_off, ha_toggle, ha_status y ha_activate controlan dispositivos y escenas de Home Assistant (luces, enchufes, termostatos, escenas, scripts, automatizaciones, etc.).\n\nPara TODAS esas acciones, DEBES extraer parametros.dispositivo: el nombre del dispositivo o escena tal como lo dijo el usuario, SIN cortar palabras.\n\nUsá ha_turn_on cuando el usuario diga prender, encender, activar un dispositivo común (luz, ventilador, enchufe, TV).\nUsá ha_turn_off cuando diga apagar, desactivar, cortar.\nUsá ha_toggle cuando diga alternar, cambiar, invertir.\nUsá ha_status cuando pregunte por el estado o si algo está prendido/apagado.\nUsá ha_activate cuando diga activá / corré / ejecutá / iniciá / poné + una rutina, escena, automatización o modo (ej: \"modo cine\", \"rutina de mañana\", \"escena de noche\").\n\nEjemplos:\n  \"prende la luz del living\" -> {\"accion\":\"ha_turn_on\",\"parametros\":{\"dispositivo\":\"luz del living\"}}\n  \"apaga las luces del dormitorio\" -> {\"accion\":\"ha_turn_off\",\"parametros\":{\"dispositivo\":\"luces del dormitorio\"}}\n  \"está prendida la luz de la cocina\" -> {\"accion\":\"ha_status\",\"parametros\":{\"dispositivo\":\"luz de la cocina\"}}\n  \"cambiá el estado del enchufe\" -> {\"accion\":\"ha_toggle\",\"parametros\":{\"dispositivo\":\"enchufe\"}}\n  \"activá modo cine\" -> {\"accion\":\"ha_activate\",\"parametros\":{\"dispositivo\":\"modo cine\"}}\n  \"corré la rutina de mañana\" -> {\"accion\":\"ha_activate\",\"parametros\":{\"dispositivo\":\"rutina de mañana\"}}\n  \"ejecutá la escena de noche\" -> {\"accion\":\"ha_activate\",\"parametros\":{\"dispositivo\":\"escena de noche\"}}\n  \"iniciá la rutina de dormir\" -> {\"accion\":\"ha_activate\",\"parametros\":{\"dispositivo\":\"rutina de dormir\"}}\n\nMUY IMPORTANTE: extraé el nombre COMPLETO del dispositivo o escena tal como lo dijo el usuario. No cortes palabras.\n  \"apaga la luz de la cama\" -> dispositivo: \"luz de la cama\" (NO \"luz\")\n  \"activá modo cine del living\" -> dispositivo: \"modo cine del living\" (NO \"modo\")\n\nSi el usuario no dice qué dispositivo o escena, omití el parámetro dispositivo.",
+      "en": "The actions ha_turn_on, ha_turn_off, ha_toggle, ha_status and ha_activate control Home Assistant devices and scenes.\n\nFor ALL these actions, extract parametros.dispositivo: the device or scene name in the user's own words, WITHOUT cutting words.\n\nUse ha_turn_on for turn on / activate a regular device.\nUse ha_turn_off for turn off / deactivate.\nUse ha_toggle for toggle / flip.\nUse ha_status for status questions.\nUse ha_activate for activate / run / start + a routine, scene, automation or mode.\n\nExamples:\n  \"turn on the living room light\" -> {\"accion\":\"ha_turn_on\",\"parametros\":{\"dispositivo\":\"living room light\"}}\n  \"activate cinema mode\" -> {\"accion\":\"ha_activate\",\"parametros\":{\"dispositivo\":\"cinema mode\"}}\n  \"run the morning routine\" -> {\"accion\":\"ha_activate\",\"parametros\":{\"dispositivo\":\"morning routine\"}}"
+    }
+  }
+}

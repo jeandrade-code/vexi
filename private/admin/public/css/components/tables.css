@@ -1,0 +1,111 @@
+/* ==========================================================================
+   TABLAS
+   Superficie plana, filas de 44 px, encabezado en versalitas mono.
+   La alineación de cifras es tabular para que las columnas se comparen.
+   ========================================================================== */
+
+.table-wrap {
+  container-type: inline-size;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  overflow-x: auto;
+  background: var(--card);
+}
+
+table { width: 100%; border-collapse: collapse; }
+
+th, td {
+  padding: 0 var(--sp-4);
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-md);
+  vertical-align: middle;
+}
+
+th {
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: var(--text-faint);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wide);
+  background: var(--fill);
+  height: 36px;
+  white-space: nowrap;
+}
+
+td { height: 46px; }
+
+tr:last-child td { border-bottom: none; }
+
+tbody tr { transition: background-color var(--dur-1) var(--ease); }
+@media (hover: hover) and (pointer: fine) {
+  tbody tr:hover { background: var(--card-hover); }
+}
+
+/* Cifras alineadas a la derecha cuando la celda lo pide */
+td.num,
+th.num {
+  text-align: right;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Orden de proveedores (drag handle) */
+.prov-orden { display: flex; align-items: center; gap: var(--sp-2); }
+
+.drag-handle {
+  cursor: grab;
+  color: var(--text-faint);
+  display: inline-flex;
+  touch-action: none;
+  border-radius: var(--r-xs);
+  transition: color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease-out);
+}
+.drag-handle:hover { color: var(--text); }
+.drag-handle:active { cursor: grabbing; transform: scale(.92); }
+.drag-handle:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.drag-handle svg { width: var(--icon-sm); height: var(--icon-sm); }
+
+.orden-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-sm);
+  min-width: 14px;
+  text-align: center;
+  color: var(--text-faint);
+}
+
+/* Reordenar arrastrando: la fila que se levanta se atenúa (el navegador ya
+   dibuja su propio "fantasma" siguiendo el cursor); las filas vecinas se
+   deslizan con una transición corta para mostrar dónde va a caer, en vez
+   de saltar de golpe (ver animarReordenFilas() en app.js, técnica FLIP). */
+tr.prov-row { transition: opacity var(--dur-1) var(--ease); }
+tr.prov-row td { transition: background-color var(--dur-1) var(--ease); }
+tr.prov-row.dragging { position: relative; z-index: 20; opacity: .95; }
+tr.prov-row.dragging td { background: var(--fill); box-shadow: 0 8px 20px -8px rgba(0, 0, 0, .25); }
+tr.prov-row.deslizando { transition: transform var(--dur-2) var(--ease-out); }
+tr.prov-row.recien-soltada td { animation: prov-asentar var(--dur-3) var(--ease-out); }
+
+/* mientras se arrastra una fila, toda la página muestra "grabbing" y no
+   deja seleccionar texto por accidente al mover el mouse rápido */
+body.arrastrando-fila { cursor: grabbing; user-select: none; }
+
+@keyframes prov-asentar {
+  from { background: var(--sage-bg); }
+  to { background: transparent; }
+}
+
+/* ---------- Celdas compuestas ---------- */
+td .input { font-size: var(--fs-sm); padding: 5px var(--sp-2); height: 30px; }
+
+td .cell-title { font-weight: 500; font-size: var(--fs-md); }
+
+td .cell-sub {
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+  margin-top: 1px;
+  line-height: 1.35;
+}
+
+.table-actions { display: flex; gap: 4px; align-items: center; }

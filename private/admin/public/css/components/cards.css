@@ -1,0 +1,253 @@
+/* ==========================================================================
+   TARJETAS Y PANELES
+   Superficies planas: borde de 1 px y fondo de tarjeta. Sin sombra.
+
+   La sombra es el atajo más fácil para que una interfaz parezca "de IA":
+   apila profundidad que el contenido no necesita y compite con la
+   información. Aquí la jerarquía la da el borde y el escalón de tono.
+   ========================================================================== */
+
+.panel {
+  background: var(--card);
+  border: var(--border-w) solid var(--card-border);
+  border-radius: var(--card-radius);
+  overflow: hidden;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--card-head-pad);
+  border-block-end: var(--border-w) solid var(--border);
+}
+
+.panel-header .title { font-weight: 600; font-size: var(--fs-md); }
+.panel-header .sub { font-size: var(--fs-sm); color: var(--text-faint); margin-block-start: 2px; }
+
+/* ==========================================================================
+   Bloque compartido de dashboard (.dash-block)
+   Superficie plana compartida por Inicio, Rutinas y Windows. La profundidad
+   depende del borde y del contraste de fondo; nunca de una sombra.
+   ========================================================================== */
+.dash-block {
+  min-inline-size: 0;
+  background: var(--card);
+  border: var(--border-w) solid var(--card-border);
+  border-radius: var(--card-radius);
+}
+
+.dash-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-inline-size: 0;
+  padding: var(--card-head-pad);
+  border-block-end: var(--border-w) solid var(--border);
+}
+
+.dash-block-head > .btn {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}
+
+.dash-block-body {
+  min-inline-size: 0;
+  padding: var(--card-pad);
+}
+
+/* ==========================================================================
+   Tarjeta de contenido (.panel-card)
+   Componente transversal: lo usan Inicio, Agentes, Plugins, Proveedores,
+   Wakewords y los modales de Chat. Define una superficie con aire, sin
+   inventar jerarquías por página.
+   ========================================================================== */
+.panel-card {
+  background: var(--card);
+  border: var(--border-w) solid var(--card-border);
+  border-radius: var(--card-radius);
+  padding: var(--card-pad-lg);
+  container: panel / inline-size;
+}
+
+.panel-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+
+.panel-card-title {
+  font-weight: 600;
+  font-size: var(--fs-lg);
+  line-height: var(--lh-snug);
+  letter-spacing: var(--tracking-tight);
+}
+
+.panel-card-sub {
+  font-size: var(--fs-sm);
+  color: var(--text-faint);
+  margin-block-start: 3px;
+  max-inline-size: 62ch;
+  line-height: var(--lh-normal);
+}
+
+/* Barra de herramientas dentro de un panel (Consola, Chat) */
+.panel-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  padding: 10px var(--sp-4);
+  border-block-end: var(--border-w) solid var(--border);
+}
+
+.panel-toolbar .title { font-weight: 600; font-size: var(--fs-md); }
+
+.panel-toolbar .status-line {
+  font-size: var(--fs-sm);
+  color: var(--text-faint);
+  margin-block-start: 2px;
+}
+
+/* ==========================================================================
+   Tarjeta de métrica (.stat-card)
+   Cifra grande en mono tabular, etiqueta arriba, pie opcional. Es el
+   componente que más abusa del color: aquí el número manda y el acento
+   sólo aparece si el estado lo justifica.
+   ========================================================================== */
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--sp-3);
+  margin-block-end: var(--sp-5);
+}
+
+.stat-card {
+  appearance: none;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--card);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-md);
+  color: inherit;
+  font: inherit;
+  padding: var(--sp-4);
+  text-align: start;
+  min-inline-size: 0;
+  transition: border-color var(--dur-1) var(--ease), background-color var(--dur-1) var(--ease);
+}
+
+.stat-card:hover { border-color: var(--border-strong); background: var(--card-hover); }
+.stat-card:focus-visible { outline: var(--focus-ring); outline-offset: -3px; }
+.stat-card.active { border-color: var(--text); background: var(--fill); }
+
+.stat-card .lbl {
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--text-faint);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+.stat-card .lbl .d {
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: var(--r-full);
+  background: var(--success);
+  flex-shrink: 0;
+}
+
+.stat-card .val {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-2xl);
+  font-weight: 600;
+  letter-spacing: var(--tracking-tighter);
+  line-height: 1.15;
+  color: var(--text);
+}
+
+.stat-card .stat-foot {
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+  margin-block-start: 2px;
+}
+
+/* ==========================================================================
+   Cadena de proveedores
+   Cada eslabón muestra el proveedor, el modelo y su estado. El eslabón
+   activo se distingue con el borde de marca, no con un color distinto.
+   ========================================================================== */
+.chain-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--sp-3);
+  margin-block-start: var(--sp-3);
+}
+
+.chain-card {
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--fill);
+  padding: var(--sp-3);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+.chain-card:not(.off) {
+  border-color: var(--brand-border);
+  background: var(--card);
+}
+
+/* El borde de marca distingue al proveedor activo; el fondo se mantiene
+   en el tono de tarjeta para que el acento no domine la vista. */
+
+.chain-card.off { opacity: .62; }
+
+.chain-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.chain-order {
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: var(--text-faint);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wide);
+}
+
+.chain-name { font-weight: 600; font-size: var(--fs-md); }
+
+.chain-model {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.chain-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+  margin-block-start: 2px;
+  font-variant-numeric: tabular-nums;
+}

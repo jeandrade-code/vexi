@@ -1,0 +1,76 @@
+/* ==========================================================================
+   TEMA CLARO
+   El estado por defecto del panel. Repite la capa semántica de tokens.css
+   para que la elección explícita "claro" gane siempre sobre la preferencia
+   del sistema operativo.
+   ========================================================================== */
+
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --canvas: var(--neutral-50);
+  --canvas-sunken: var(--neutral-100);
+  --card: var(--neutral-0);
+  --card-hover: var(--neutral-25);
+  --fill: var(--neutral-100);
+  --fill-strong: var(--neutral-200);
+  --border: var(--neutral-200);
+  --border-strong: var(--neutral-300);
+
+  --text: #121218;
+  --text-muted: #555564;
+  --text-faint: #7a7a8c;
+  --placeholder: #9a9aab;
+
+  --sidebar-bg: #0e0e14;
+  --sidebar-text: #edeef4;
+  --sidebar-text-dim: #9494aa;
+  --sidebar-border: #1c1c26;
+  --sidebar-fill: #17171f;
+  --sidebar-fill-hover: #20202c;
+
+  --brand: var(--brand-400);
+  --brand-strong: var(--brand-500);
+  --brand-ink: var(--brand-700);
+  --brand-ink-hover: var(--brand-800);
+  --brand-softer: var(--brand-50);
+  --brand-border: var(--brand-200);
+  --brand-text: var(--brand-800);
+  --on-brand: #ffffff;
+
+  --primary: var(--brand-700);
+  --primary-hover: var(--brand-800);
+  --primary-active: var(--brand-900);
+  --on-primary: #ffffff;
+
+  --success: #157a4c;
+  --success-bg: #e9f6ef;
+  --success-border: #bfe4d1;
+  --warning: #8a5a12;
+  --warning-bg: #fdf4e6;
+  --warning-border: #eeddba;
+  --danger: #b3261e;
+  --danger-bg: #fdecea;
+  --danger-border: #f3cac5;
+  --info: #1f6f8b;
+  --info-bg: #e8f3f7;
+  --info-border: #c2dfe9;
+
+  --sage: var(--success);
+  --sage-bg: var(--success-bg);
+  --sage-border: var(--success-border);
+  --sky: var(--info);
+  --sky-bg: var(--info-bg);
+  --sky-border: var(--info-border);
+  --ochre: var(--warning);
+  --ochre-bg: var(--warning-bg);
+  --ochre-border: var(--warning-border);
+  --brick: var(--danger);
+  --brick-bg: var(--danger-bg);
+  --brick-border: var(--danger-border);
+
+  --shadow-1: 0 1px 2px rgba(16, 16, 24, .04);
+  --shadow-2: 0 8px 24px -12px rgba(16, 16, 24, .20), 0 2px 6px rgba(16, 16, 24, .05);
+  --shadow-3: 0 28px 64px -24px rgba(12, 12, 20, .32), 0 8px 20px rgba(12, 12, 20, .08);
+}

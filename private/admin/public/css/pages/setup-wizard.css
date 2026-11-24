@@ -1,0 +1,466 @@
+/* ============================================================
+   WIZARD DE SETUP — 5 pasos, mismo sistema visual que el panel.
+   Todo resuelve contra tokens: claro/oscuro sin hojas paralelas.
+   ============================================================ */
+.wz-pantalla[hidden] { display: none; }
+
+/* El asistente es el propietario de esta superficie cuando comparte nodo
+   con la clase base .setup-card. Así la pantalla y el wizard no compiten por
+   ancho, padding, fondo o alineación. */
+.setup-card.setup-wizard {
+  inline-size: 100%;
+  max-inline-size: 720px;
+  margin: auto;
+  padding-block: var(--sp-7) var(--sp-6);
+  padding-inline: var(--sp-7);
+  background: var(--card);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--card-radius);
+  text-align: start;
+}
+
+/* --- Indicador de pasos ------------------------------------------------- */
+.wz-pasos {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--sp-2);
+  margin: 0;
+  margin-block-end: var(--sp-6);
+  padding: 0;
+  list-style: none;
+  counter-reset: wz-paso;
+}
+
+.wz-paso {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  min-inline-size: 0;
+  color: var(--text-faint);
+  transition: color var(--dur-2) var(--ease);
+}
+
+/* El conector queda detrás del círculo y hereda el estado del paso hecho. */
+.wz-paso:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 13px;
+  inset-inline-start: calc(50% + 18px);
+  inline-size: calc(100% - 36px);
+  block-size: var(--border-w);
+  background: var(--border);
+}
+.wz-paso.hecho:not(:last-child)::after { background: var(--brand-border); }
+
+.wz-paso span {
+  position: relative;
+  z-index: 1;
+  inline-size: 26px;
+  block-size: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-full);
+  background: var(--fill);
+  color: var(--text-faint);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  transition: background-color var(--dur-2) var(--ease),
+              border-color var(--dur-2) var(--ease),
+              color var(--dur-2) var(--ease);
+}
+.wz-paso.activo { color: var(--text); }
+.wz-paso.activo span {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+.wz-paso.hecho { color: var(--text-muted); }
+.wz-paso.hecho span {
+  background: var(--success-bg);
+  border-color: var(--success-border);
+  color: var(--success);
+}
+.wz-paso em {
+  font-style: normal;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: var(--lh-snug);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* --- Contenido ---------------------------------------------------------- */
+.wz-pantalla {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 320px;
+  animation: wz-fade var(--dur-3) var(--ease-out) both;
+}
+@keyframes wz-fade {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.wz-titulo {
+  margin-block: 0 var(--sp-2);
+  margin-inline: 0;
+  font-size: var(--fs-xl);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  letter-spacing: var(--tracking-tight);
+}
+.wz-titulo:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
+
+.wz-lede {
+  margin-block: 0 var(--sp-4);
+  margin-inline: 0;
+  font-size: var(--fs-md);
+  line-height: var(--lh-normal);
+  color: var(--text-muted);
+}
+
+.wz-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-3);
+  margin-block-end: var(--sp-2);
+}
+.wz-btn-link {
+  padding-block: 2px;
+  padding-inline: 0;
+  border: 0;
+  background: none;
+  color: var(--brand-text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.wz-btn-link:hover { color: var(--brand-ink-hover); }
+.wz-btn-link:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+
+/* --- Listas de selección ------------------------------------------------ */
+.wz-lista {
+  flex: 1;
+  min-block-size: 0;
+  max-block-size: min(380px, 46dvh);
+  overflow-y: auto;
+  padding: var(--sp-1);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r);
+  background: var(--card);
+}
+.wz-grupo-titulo-wz {
+  padding-block: var(--sp-3) var(--sp-1);
+  padding-inline: var(--sp-3);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wide);
+  color: var(--text-faint);
+}
+.wz-item,
+.wz-grupo label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  transition: background-color var(--dur-1) var(--ease);
+}
+.wz-item:hover,
+.wz-grupo label:hover { background: var(--fill); }
+.wz-item input[type="checkbox"],
+.wz-item input[type="radio"],
+.wz-grupo input[type="checkbox"],
+.wz-grupo input[type="radio"] {
+  margin-block-start: 3px;
+  margin-inline: 0;
+  flex: none;
+  accent-color: var(--brand-strong);
+  cursor: pointer;
+}
+.wz-item-texto { min-inline-size: 0; line-height: var(--lh-snug); }
+.wz-item-nombre { font-size: var(--fs-md); font-weight: 500; }
+.wz-item-desc { margin-block-start: var(--sp-1); font-size: var(--fs-sm); color: var(--text-muted); }
+
+.wz-grupo { margin-block-end: var(--sp-5); }
+.wz-grupo > div { display: flex; flex-direction: column; gap: var(--sp-1); }
+/* El grupo de inicio es un fieldset real: sin borde y con el legend como
+   título, para que el agrupamiento de radios también sea semántico. */
+.wz-autostart-grupo { min-inline-size: 0; margin: 0; margin-block-end: var(--sp-5); padding: 0; border: 0; }
+.wz-autostart-grupo > div { display: flex; flex-direction: column; gap: var(--sp-1); }
+.wz-autostart-grupo > .wz-grupo-titulo { padding: 0; }
+.wz-grupo-titulo {
+  display: block;
+  margin-block-end: var(--sp-2);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+.wz-grupo-idioma {
+  margin-block-start: var(--sp-5);
+  margin-inline: 0;
+  padding: var(--sp-4);
+  text-align: start;
+  background: var(--fill);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-lg);
+}
+.wz-grupo-titulo-bloque { display: block; color: var(--text); }
+.wz-select-idioma { inline-size: 100%; cursor: pointer; }
+
+/* --- Pie ---------------------------------------------------------------- */
+.wz-footer {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-block-start: var(--sp-5);
+  padding-block-start: var(--sp-4);
+  border-block-start: var(--border-w) solid var(--border);
+}
+.wz-footer-medio { flex: 1; display: flex; justify-content: center; }
+.wz-btn {
+  min-block-size: var(--control-h);
+  padding-block: 0;
+  padding-inline: var(--sp-4);
+  font: inherit;
+  font-size: var(--fs-md);
+  font-weight: 500;
+  border: var(--border-w) solid transparent;
+  border-radius: var(--r);
+  cursor: pointer;
+  transition: background-color var(--dur-1) var(--ease),
+              border-color var(--dur-1) var(--ease),
+              color var(--dur-1) var(--ease);
+}
+.wz-btn:disabled { opacity: .55; cursor: wait; }
+.wz-btn:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+.wz-btn-primario {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+.wz-btn-primario:hover:not(:disabled) {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+.wz-btn-secundario {
+  background: var(--card);
+  border-color: var(--border);
+  color: var(--text);
+}
+.wz-btn-secundario:hover:not(:disabled) { background: var(--fill); }
+.wz-btn-secundario:disabled { opacity: .35; }
+
+.wz-spinner {
+  inline-size: 40px;
+  block-size: 40px;
+  margin-block: var(--sp-6) var(--sp-4);
+  margin-inline: auto;
+  border: 3px solid var(--fill-strong);
+  border-block-start-color: var(--brand-strong);
+  border-radius: var(--r-full);
+  animation: wz-spin .9s linear infinite;
+}
+@keyframes wz-spin { to { transform: rotate(360deg); } }
+
+/* --- Estados especiales ------------------------------------------------- */
+.wz-item-bloqueado { opacity: .8; cursor: default; }
+.wz-item-bloqueado:hover { background: transparent; }
+.wz-item-bloqueado input:disabled { cursor: not-allowed; }
+.wz-tag-requerido,
+.wz-tag-custom {
+  display: inline-block;
+  padding: var(--sp-1) var(--sp-2);
+  border: var(--border-w) solid var(--warning-border);
+  border-radius: var(--r-xs);
+  background: var(--warning-bg);
+  color: var(--warning);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wide);
+  vertical-align: middle;
+}
+.wz-tag-custom { border-color: var(--brand-border); background: var(--brand-softer); color: var(--brand-text); }
+
+/* --- Prompts ------------------------------------------------------------ */
+.wz-lista-prompts { padding: var(--sp-1); }
+.wz-prompt { padding: var(--sp-3); border-block-end: var(--border-w) solid var(--border); }
+.wz-prompt:last-child { border-block-end: 0; }
+.wz-prompt-head { display: flex; align-items: flex-start; gap: var(--sp-3); padding-block: var(--sp-1); }
+.wz-prompt-head input[type="checkbox"] { margin-block-start: 3px; margin-inline: 0; flex: none; accent-color: var(--brand-strong); }
+.wz-prompt-info { min-inline-size: 0; line-height: var(--lh-snug); }
+.wz-prompt-nombre { font-size: var(--fs-md); font-weight: 500; }
+.wz-prompt-desc { margin-block-start: var(--sp-1); font-size: var(--fs-sm); color: var(--text-muted); }
+.wz-prompt-textarea {
+  inline-size: 100%;
+  box-sizing: border-box;
+  min-block-size: 64px;
+  block-size: 100px;
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r);
+  background: var(--fill);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+  resize: vertical;
+}
+.wz-prompt-textarea:hover { border-color: var(--border-strong); }
+.wz-prompt-textarea:focus-visible { border-color: var(--brand-strong); background: var(--card); outline: var(--focus-ring); }
+.wz-prompt-textarea::placeholder { color: var(--placeholder); font-style: italic; }
+
+/* Selector de idioma por prompt. Antes se inyectaba desde bootstrap.js;
+   vive aquí para conservar el foco nativo y la trazabilidad de estilos. */
+.wz-prompt-lang-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin-inline-start: auto;
+  padding: var(--sp-1);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--fill);
+  flex-shrink: 0;
+}
+.wz-prompt-lang-tab {
+  appearance: none;
+  box-sizing: border-box;
+  cursor: pointer;
+  padding: var(--sp-1) var(--sp-2);
+  border: var(--border-w) solid transparent;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: var(--lh-snug);
+  letter-spacing: var(--tracking-wide);
+  transition: background-color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+.wz-prompt-lang-tab:hover { color: var(--text); }
+.wz-prompt-lang-tab:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+.wz-prompt-lang-tab.active {
+  background: var(--card);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+.wz-prompt-lang-content { display: none; }
+.wz-prompt-lang-content.active { display: block; }
+
+/* --- Acciones personalizadas -------------------------------------------- */
+.wz-custom-card {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-block: var(--sp-1);
+  margin-inline: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--card);
+  border: var(--border-w) solid var(--brand-border);
+  border-radius: var(--r);
+}
+.wz-custom-card:hover { background: var(--card-hover); }
+.wz-custom-card-info { flex: 1; min-inline-size: 0; line-height: var(--lh-snug); }
+.wz-custom-card-examples { margin-block-start: var(--sp-1); }
+.wz-custom-card-del {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 26px;
+  block-size: 26px;
+  flex: none;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-faint);
+  font-size: var(--fs-xl);
+  line-height: 1;
+  cursor: pointer;
+}
+.wz-custom-card-del:hover { background: var(--danger-bg); color: var(--danger); }
+.wz-custom-card-del:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+.wz-custom-add-block { padding: var(--sp-2); }
+.wz-btn-agregar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  inline-size: 100%;
+  box-sizing: border-box;
+  padding: var(--sp-3);
+  border: var(--border-w) dashed var(--border-strong);
+  border-radius: var(--r);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--fs-md);
+  font-weight: 500;
+  cursor: pointer;
+}
+.wz-btn-agregar:hover { border-color: var(--brand-strong); background: var(--brand-softer); color: var(--brand-text); }
+.wz-btn-agregar svg { inline-size: var(--icon-sm); block-size: var(--icon-sm); }
+.wz-btn-agregar:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+.wz-custom-form {
+  margin-block-start: var(--sp-2);
+  padding: var(--sp-4);
+  background: var(--fill);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-lg);
+  animation: wz-fade var(--dur-2) var(--ease-out) both;
+}
+.wz-custom-form-title { margin-block-end: var(--sp-3); font-size: var(--fs-md); font-weight: 600; }
+.wz-custom-form-row { margin-block-end: var(--sp-3); }
+.wz-custom-form-row.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); }
+.wz-custom-form-row label { display: block; }
+.wz-custom-form-row label > span { display: block; margin-block-end: var(--sp-1); font-size: var(--fs-sm); font-weight: 500; color: var(--text-muted); }
+.wz-custom-form-row label > small { display: block; margin-block-start: var(--sp-1); font-size: var(--fs-xs); color: var(--text-faint); line-height: var(--lh-snug); }
+.wz-custom-form-row label > small code { padding: var(--sp-1); border: var(--border-w) solid var(--border); border-radius: var(--r-xs); background: var(--card); font-family: var(--font-mono); }
+.wz-custom-form-row .input { inline-size: 100%; box-sizing: border-box; font-size: var(--fs-md); }
+.wz-custom-form-row .input.mono { font-family: var(--font-mono); font-size: var(--fs-sm); }
+.wz-custom-form-row textarea.input { min-block-size: 64px; line-height: var(--lh-normal); resize: vertical; }
+.wz-custom-form-error {
+  margin-block-end: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--border-w) solid var(--danger-border);
+  border-radius: var(--r);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-snug);
+}
+.wz-custom-form-actions { display: flex; justify-content: flex-end; gap: var(--sp-2); }
+.wz-success-icon { inline-size: var(--icon-lg); block-size: var(--icon-lg); color: var(--success); display: inline-block; vertical-align: -4px; margin-inline-start: var(--sp-2); }
+.wz-btn-retry { margin-block-start: var(--sp-3); }
+
+@container setup (inline-size < 640px) {
+  .setup-card.setup-wizard { padding-block: var(--sp-5) var(--sp-4); padding-inline: var(--sp-4); }
+  .wz-pasos { gap: var(--sp-1); }
+  .wz-paso em { font-size: var(--fs-2xs); }
+  .wz-paso:not(:last-child)::after { inset-inline-start: calc(50% + 14px); inline-size: calc(100% - 28px); }
+  .wz-paso span { inline-size: 24px; block-size: 24px; }
+  .wz-custom-form-row.two-col { grid-template-columns: 1fr; }
+  .wz-prompt-head { flex-wrap: wrap; }
+  .wz-prompt-lang-tabs { margin-inline-start: 0; inline-size: 100%; }
+  .wz-footer { flex-wrap: wrap; }
+  .wz-footer-medio { order: 3; flex-basis: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wz-pantalla, .wz-custom-form { animation: none; }
+  .wz-spinner { animation-duration: 1ms; }
+  .wz-paso, .wz-paso span, .wz-item, .wz-grupo label, .wz-btn { transition-duration: 1ms; }
+}

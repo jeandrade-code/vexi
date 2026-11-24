@@ -1,0 +1,175 @@
+/* ==========================================================================
+   TEMA OSCURO
+   Diseñado desde cero para superficies profundas: no es una inversión del
+   tema claro. El lienzo es grafito casi negro, las tarjetas suben un escalón
+   y el acento lavanda gana saturación porque el fondo no compite con él.
+
+   Se aplica en dos casos:
+     1. Eligió "oscuro" explícitamente        → :root[data-theme="dark"]
+     2. Prefiere "sistema" y el SO está oscuro → @media prefers-color-scheme
+   ========================================================================== */
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --canvas: #0a0a0d;
+  --canvas-sunken: #07070a;
+  --card: #111114;
+  --card-hover: #17171c;
+  --fill: #16161a;
+  --fill-strong: #1f1f26;
+  --border: #1e1e24;
+  --border-strong: #2c2c36;
+
+  --text: #f3f3f7;
+  --text-muted: #a8a8bb;
+  --text-faint: #86869c;
+  --placeholder: #5f5f72;
+
+  --sidebar-bg: #08080c;
+  --sidebar-text: #eceef5;
+  --sidebar-text-dim: #8c8ca2;
+  --sidebar-border: #14141a;
+  --sidebar-fill: #101014;
+  --sidebar-fill-hover: #181820;
+
+  --brand: var(--brand-400);
+  --brand-strong: var(--brand-300);
+  --brand-ink: var(--brand-300);
+  --brand-ink-hover: var(--brand-200);
+  --brand-softer: #161624;
+  --brand-border: #323254;
+  --brand-text: var(--brand-200);
+  --on-brand: #101018;
+
+  --primary: var(--brand-300);
+  --primary-hover: var(--brand-200);
+  --primary-active: var(--brand-100);
+  --on-primary: #101018;
+
+  --success: #6fd09a;
+  --success-bg: rgba(56, 142, 96, .15);
+  --success-border: rgba(111, 208, 154, .32);
+  --warning: #e3b568;
+  --warning-bg: rgba(176, 122, 40, .15);
+  --warning-border: rgba(227, 181, 104, .32);
+  --danger: #f18d83;
+  --danger-bg: rgba(183, 63, 55, .17);
+  --danger-border: rgba(241, 141, 131, .32);
+  --info: #7ec7e2;
+  --info-bg: rgba(46, 122, 148, .17);
+  --info-border: rgba(126, 199, 226, .32);
+
+  --sage: var(--success);
+  --sage-bg: var(--success-bg);
+  --sage-border: var(--success-border);
+  --sky: var(--info);
+  --sky-bg: var(--info-bg);
+  --sky-border: var(--info-border);
+  --ochre: var(--warning);
+  --ochre-bg: var(--warning-bg);
+  --ochre-border: var(--warning-border);
+  --brick: var(--danger);
+  --brick-bg: var(--danger-bg);
+  --brick-border: var(--danger-border);
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, .6);
+  --shadow-2: 0 10px 28px -14px rgba(0, 0, 0, .75), 0 2px 8px rgba(0, 0, 0, .4);
+  --shadow-3: 0 32px 72px -26px rgba(0, 0, 0, .85), 0 8px 24px rgba(0, 0, 0, .5);
+  --shadow-inset: inset 0 0 0 1px rgba(255, 255, 255, .05);
+
+  --code-bg: #0d0d14;
+  --code-header-bg: #17171f;
+  --code-border: rgba(255, 255, 255, .09);
+  --code-text: #e8e8f2;
+  --code-text-muted: rgba(255, 255, 255, .56);
+  --code-hover: rgba(255, 255, 255, .07);
+  --code-shadow: 0 2px 10px rgba(0, 0, 0, .4);
+
+  --sunken-bg: var(--canvas-sunken);
+  --sunken-border: var(--border);
+}
+
+/* Automático: sigue al sistema operativo salvo que se haya elegido "claro". */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) {
+    color-scheme: dark;
+
+    --canvas: #0a0a0d;
+    --canvas-sunken: #07070a;
+    --card: #111114;
+    --card-hover: #17171c;
+    --fill: #16161a;
+    --fill-strong: #1f1f26;
+    --border: #1e1e24;
+    --border-strong: #2c2c36;
+
+    --text: #f3f3f7;
+    --text-muted: #a8a8bb;
+    --text-faint: #86869c;
+    --placeholder: #5f5f72;
+
+    --sidebar-bg: #08080c;
+    --sidebar-text: #eceef5;
+    --sidebar-text-dim: #8c8ca2;
+    --sidebar-border: #14141a;
+    --sidebar-fill: #101014;
+    --sidebar-fill-hover: #181820;
+
+    --brand: var(--brand-400);
+    --brand-strong: var(--brand-300);
+    --brand-ink: var(--brand-300);
+    --brand-ink-hover: var(--brand-200);
+    --brand-softer: #161624;
+    --brand-border: #323254;
+    --brand-text: var(--brand-200);
+    --on-brand: #101018;
+
+    --primary: var(--brand-300);
+    --primary-hover: var(--brand-200);
+    --primary-active: var(--brand-100);
+    --on-primary: #101018;
+
+    --success: #6fd09a;
+    --success-bg: rgba(56, 142, 96, .15);
+    --success-border: rgba(111, 208, 154, .32);
+    --warning: #e3b568;
+    --warning-bg: rgba(176, 122, 40, .15);
+    --warning-border: rgba(227, 181, 104, .32);
+    --danger: #f18d83;
+    --danger-bg: rgba(183, 63, 55, .17);
+    --danger-border: rgba(241, 141, 131, .32);
+    --info: #7ec7e2;
+    --info-bg: rgba(46, 122, 148, .17);
+    --info-border: rgba(126, 199, 226, .32);
+
+    --sage: var(--success);
+    --sage-bg: var(--success-bg);
+    --sage-border: var(--success-border);
+    --sky: var(--info);
+    --sky-bg: var(--info-bg);
+    --sky-border: var(--info-border);
+    --ochre: var(--warning);
+    --ochre-bg: var(--warning-bg);
+    --ochre-border: var(--warning-border);
+    --brick: var(--danger);
+    --brick-bg: var(--danger-bg);
+    --brick-border: var(--danger-border);
+
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, .6);
+    --shadow-2: 0 10px 28px -14px rgba(0, 0, 0, .75), 0 2px 8px rgba(0, 0, 0, .4);
+    --shadow-3: 0 32px 72px -26px rgba(0, 0, 0, .85), 0 8px 24px rgba(0, 0, 0, .5);
+    --shadow-inset: inset 0 0 0 1px rgba(255, 255, 255, .05);
+
+    --code-bg: #0d0d14;
+    --code-header-bg: #17171f;
+    --code-border: rgba(255, 255, 255, .09);
+    --code-text: #e8e8f2;
+    --code-text-muted: rgba(255, 255, 255, .56);
+    --code-hover: rgba(255, 255, 255, .07);
+    --code-shadow: 0 2px 10px rgba(0, 0, 0, .4);
+
+    --sunken-bg: var(--canvas-sunken);
+    --sunken-border: var(--border);
+  }
+}

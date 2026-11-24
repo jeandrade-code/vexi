@@ -1,0 +1,434 @@
+/* ==========================================================================
+   SERVICIOS — estado, salud y acciones explícitas
+   ========================================================================== */
+
+.service-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-3);
+  margin-block-end: var(--sp-5);
+}
+
+.service-summary-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-inline-size: 0;
+  padding: var(--sp-4);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--card-radius);
+  background: var(--card);
+}
+
+.service-summary-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 34px;
+  block-size: 34px;
+  flex-shrink: 0;
+  border-radius: var(--r);
+  background: var(--fill);
+  color: var(--text-muted);
+}
+
+.service-summary-icon svg {
+  inline-size: var(--icon-lg);
+  block-size: var(--icon-lg);
+}
+
+.service-summary-copy {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.service-summary-copy > span {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.service-summary-copy strong {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xl);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.service-list-region {
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--card-radius);
+  background: var(--card);
+  overflow: hidden;
+}
+
+.service-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  padding: var(--sp-4) var(--sp-5);
+  border-block-end: var(--border-w) solid var(--border);
+}
+
+.service-list-title {
+  color: var(--text);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.service-list-sub {
+  margin-block-start: var(--sp-1);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+}
+
+.service-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.service-card {
+  border-block-end: var(--border-w) solid var(--border);
+  background: var(--card);
+}
+
+.service-card:last-child {
+  border-block-end: 0;
+}
+
+.service-card-main {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--sp-4);
+  padding: var(--sp-5);
+}
+
+.service-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r);
+  background: var(--fill);
+  color: var(--text-muted);
+}
+
+.service-icon svg {
+  inline-size: var(--icon-lg);
+  block-size: var(--icon-lg);
+}
+
+/* El estado se lee en la insignia de texto; el icono conserva su caja
+   neutra para que ningún bloque quede teñido de verde o rojo. */
+.service-icon.service-state-running { color: var(--success); }
+
+.service-icon.service-state-error,
+.service-icon.service-state-degraded { color: var(--warning); }
+
+.service-icon.service-state-stopped { color: var(--danger); }
+
+.service-icon.service-state-starting,
+.service-icon.service-state-stopping { color: var(--info); }
+
+.service-copy {
+  min-inline-size: 0;
+}
+
+.service-title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+
+.service-title {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-size: var(--fs-base);
+  font-weight: 600;
+}
+
+.service-description,
+.service-message {
+  margin-block-start: var(--sp-2);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+}
+
+.service-message {
+  color: var(--warning);
+}
+
+.service-status,
+.service-health,
+.service-owner {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  inline-size: fit-content;
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-full);
+  padding: var(--sp-1) var(--sp-2);
+  color: var(--text-muted);
+  background: var(--fill);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.service-status svg,
+.service-health svg,
+.service-owner svg {
+  inline-size: 12px;
+  block-size: 12px;
+  flex-shrink: 0;
+}
+
+:is(.service-status, .service-health, .service-owner).service-state-running {
+  border-color: var(--success-border);
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+:is(.service-status, .service-health, .service-owner).service-state-error,
+:is(.service-status, .service-health, .service-owner).service-state-degraded {
+  border-color: var(--warning-border);
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+:is(.service-status, .service-health, .service-owner).service-state-stopped {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+:is(.service-status, .service-health, .service-owner).service-state-starting,
+:is(.service-status, .service-health, .service-owner).service-state-stopping {
+  border-color: var(--info-border);
+  background: var(--info-bg);
+  color: var(--info);
+}
+
+.service-health.is-healthy {
+  border-color: var(--success-border);
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.service-health.is-unhealthy {
+  border-color: var(--warning-border);
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.service-badges {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  margin-block-start: var(--sp-3);
+}
+
+.service-owner {
+  border-color: var(--border);
+  background: transparent;
+  color: var(--text-faint);
+}
+
+.service-meta {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-5);
+  flex-wrap: wrap;
+  margin-block-start: var(--sp-3);
+}
+
+.service-meta > div {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  min-inline-size: 0;
+}
+
+.service-meta dt {
+  color: var(--text-faint);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+}
+
+.service-meta dd {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.service-meta dd.mono {
+  font-family: var(--font-mono);
+}
+
+.service-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  max-inline-size: 280px;
+}
+
+.service-error {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-3);
+  margin: var(--sp-4);
+  padding: var(--sp-5);
+  border: var(--border-w) solid var(--danger-border);
+  border-radius: var(--card-radius);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.service-error > svg {
+  inline-size: var(--icon-lg);
+  block-size: var(--icon-lg);
+}
+
+.service-error strong {
+  color: var(--text);
+  font-size: var(--fs-md);
+}
+
+.service-error p {
+  margin-block-start: var(--sp-1);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.service-card-skeleton {
+  pointer-events: none;
+}
+
+.skeleton-block {
+  display: block;
+  border-radius: var(--r-sm);
+  background: var(--fill-strong);
+  animation: serviceSkeletonFade var(--dur-3) var(--ease-out) both;
+}
+
+.skeleton-title {
+  inline-size: min(240px, 70%);
+  block-size: 18px;
+}
+
+.skeleton-line {
+  inline-size: min(460px, 92%);
+  block-size: 12px;
+  margin-block-start: var(--sp-3);
+}
+
+.skeleton-line-short {
+  inline-size: min(300px, 62%);
+  margin-block-start: var(--sp-2);
+}
+
+@keyframes serviceSkeletonFade {
+  from { opacity: .68; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .is-refreshing svg { animation: serviceRefreshRotate 700ms linear infinite; }
+}
+
+@keyframes serviceRefreshRotate {
+  to { rotate: 360deg; }
+}
+
+@container view (inline-size < 960px) {
+  .service-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container view (inline-size < 640px) {
+  .service-summary {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--sp-2);
+  }
+
+  .service-summary-item {
+    gap: var(--sp-2);
+    padding: var(--sp-3);
+  }
+
+  .service-summary-icon {
+    inline-size: 30px;
+    block-size: 30px;
+  }
+
+  .service-list-head {
+    align-items: flex-start;
+    padding: var(--sp-4);
+  }
+
+  .service-list-head .btn {
+    min-inline-size: 42px;
+    justify-content: center;
+  }
+
+  .service-card-main {
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: var(--sp-3);
+    padding: var(--sp-4);
+  }
+
+  .service-icon {
+    inline-size: 36px;
+    block-size: 36px;
+  }
+
+  .service-actions {
+    grid-column: 2;
+    justify-content: flex-start;
+    max-inline-size: none;
+  }
+
+  .service-actions .btn {
+    min-block-size: 36px;
+  }
+
+  .service-meta {
+    gap: var(--sp-2) var(--sp-4);
+  }
+
+  .service-error {
+    grid-template-columns: auto minmax(0, 1fr);
+    margin: 0;
+    padding: var(--sp-4);
+  }
+
+  .service-error .btn {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-block,
+  .is-refreshing svg {
+    animation: none;
+  }
+}

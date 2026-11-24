@@ -1,0 +1,73 @@
+/* ==========================================================================
+   SUBNAVEGACIÓN
+   Segundo nivel de navegación bajo el encabezado. Es una fila desplazable
+   de páginas del área activa: no usa el patrón ARIA de pestañas y el estado
+   activo se marca con `aria-current="page"` + un riel inferior de 2 px.
+
+   La fila es compacta (44 px) y no compite con el título: el texto va en
+   12.5 px y sólo el activo gana peso.
+   ========================================================================== */
+
+.subnav {
+  position: sticky;
+  top: var(--topbar-h);
+  z-index: calc(var(--z-topbar) - 1);
+  display: flex;
+  align-items: stretch;
+  gap: var(--sp-1);
+  min-height: 42px;
+  padding: 0 var(--gutter);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  background: var(--canvas);
+  border-bottom: 1px solid var(--border);
+}
+
+.subnav[hidden] { display: none !important; }
+
+.subnav::-webkit-scrollbar { height: 0; }
+
+.subnav-link {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  scroll-snap-align: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 var(--sp-3);
+  border-bottom: 2px solid transparent;
+  color: var(--text-faint);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease),
+    background var(--dur-1) var(--ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .subnav-link:hover { color: var(--text); background: var(--fill); }
+}
+
+.subnav-link[aria-current="page"] {
+  color: var(--text);
+  font-weight: 600;
+  border-bottom-color: var(--brand);
+}
+
+.subnav-link:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -3px;
+  border-radius: var(--r-sm) var(--r-sm) 0 0;
+}
