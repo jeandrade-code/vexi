@@ -1,5 +1,5 @@
 {
   "producto": "Vexi",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "nota": "Fuente de la versión que muestran el panel y el buscador de actualizaciones (private/admin/lib/actualizaciones.js). Los empaquetados Tauri fijan la versión a mano en apps/desktop/src-tauri/tauri.conf.json y Cargo.toml; mantenerlos sincronizados al publicar un release."
 }
