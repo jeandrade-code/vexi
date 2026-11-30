@@ -35,6 +35,8 @@ import rutas  # noqa: E402
 # Guardias puras anti-bucle: viven aparte para poder probarlas sin cargar
 # Whisper, Piper ni abrir el micrófono.
 from audio_guardias import (  # noqa: E402
+    DetectorBargeIn,
+    VentanaEco,
     normalizar_texto,
     es_respuesta_propia as _es_respuesta_propia,
     es_eco as _es_eco,
@@ -110,6 +112,18 @@ def cfg_num(clave, default, convertir=float):
     except (TypeError, ValueError, OverflowError):
         print(f"{Colores.AMARILLO}[config] {clave} inválido; uso {default}.{Colores.RESET}")
         return default
+
+
+def cfg_bool(clave, default=False):
+    """Booleano de la BD aceptando las variantes que guarda el panel.
+
+    `bool("0")` es True en Python: sin esta normalización, poner
+    REARMAR_SOLO_CON_WAKEWORD=0 seguía activando la escucha multi-turno.
+    """
+    valor = CFG.get(clave)
+    if valor is None or valor == "":
+        return default
+    return str(valor).strip().lower() in ("1", "true", "on", "si", "sí", "yes")
 
 
 # ------------------------------------------------------------
@@ -300,8 +314,16 @@ _ref_lock = threading.Lock()
 _ref_ultimo_escritura = 0.0
 
 _BARGEIN_CHUNK = 1024
-_BARGEIN_FRAMES_NECESARIOS = 3
-_BARGEIN_ENERGIA_MIN = 0.015
+# Más exigente que la correlación de grabación: si el usuario habla encima
+# del parlante (double-talk), la correlación baja y debe contar como voz.
+_BARGEIN_ECO_CORRELACION_MIN = 0.75
+_ECO_ENERGIA_MIN = 0.015
+
+# Estos tres se ajustan desde la configuración (ver más abajo). Los valores
+# de aquí son sólo el respaldo seguro.
+_BARGEIN_FRAMES_NECESARIOS = 8
+_BARGEIN_ENERGIA_MIN = 0.03
+_BARGEIN_VAD_MIN = 0.55
 
 
 
@@ -349,51 +371,42 @@ def _ref_leer(n, delay=0):
             ]).copy()
 
 
-def _correlacion_maxima(a, b):
-    a = np.asarray(a, dtype=np.float32).flatten()
-    b = np.asarray(b, dtype=np.float32).flatten()
-    if len(a) == 0 or len(b) == 0:
-        return 0.0, 0
-    a = a - np.mean(a)
-    b = b - np.mean(b)
-    va = float(np.sum(a * a))
-    vb = float(np.sum(b * b))
-    if va < 1e-10 or vb < 1e-10:
-        return 0.0, 0
-    n = len(a) + len(b) - 1
-    nfft = 1 << (n - 1).bit_length()
-    A = np.fft.rfft(a, n=nfft)
-    B = np.fft.rfft(b, n=nfft)
-    corr = np.fft.irfft(A * np.conj(B), n=nfft)[:len(b)]
-    corr = corr / np.sqrt(va * vb)
-    idx = int(np.argmax(np.abs(corr)))
-    return float(corr[idx]), idx
-
-
 def _en_guarda_eco():
     """¿Estamos todavía dentro del margen posterior a la reproducción?"""
     return tts.en_guarda(ECO_GUARDA_SEGUNDOS)
 
 
-def es_eco(audio):
+def es_eco(audio, corr_min=None):
     """¿Este pedazo de micrófono es en realidad la voz de Vexi?
 
-    Compara contra el buffer de referencia en varios retardos. Un altavoz
-    Bluetooth / Echo Dot introduce latencia acústica que el viejo cálculo
-    de un solo retardo (64 ms) no alcanzaba: el eco parecía "voz del
-    usuario" y se disparaba el bucle. La lógica pura está en
-    `audio_guardias.py` para poder probarla sin abrir el micrófono.
+    Compara contra el buffer de referencia en todos los retardos posibles
+    (resolución de una muestra). Un altavoz Bluetooth / Echo Dot introduce
+    latencia acústica que el viejo cálculo de un solo retardo (64 ms) no
+    alcanzaba: el eco parecía "voz del usuario" y se disparaba el bucle. La
+    lógica pura está en `audio_guardias.py` para poder probarla sin abrir el
+    micrófono.
+
+    `audio` debe ser una ventana de 128 ms (ver `VentanaEco`). Con bloques
+    de 64 ms dos vocales distintas pueden correlacionar alto por azar y la
+    voz del usuario se descartaría como eco.
     """
     ahora = time.time()
-    # Si hace mucho que no reproducimos nada, la referencia ya es vieja.
-    if not _ref_ultimo_escritura or (ahora - _ref_ultimo_escritura) > (_REF_BUFFER_SEGUNDOS + 2.0):
+    if not _ref_ultimo_escritura:
+        return False
+    edad = ahora - _ref_ultimo_escritura
+    # Mientras Vexi habla la referencia siempre es válida. Cuando calla, sólo
+    # la cola de reverberación puede confundirse con eco: pasado ese margen,
+    # comparar contra audio viejo sólo produce falsos positivos con la voz
+    # del usuario (y haría que se descartaran trozos de su orden).
+    limite = _REF_BUFFER_SEGUNDOS if tts.hablando else max(ECO_GUARDA_SEGUNDOS, 0.3)
+    if edad > limite:
         return False
     return _es_eco(
         audio,
         lambda n, retardo: _ref_leer(n, delay=retardo),
         retardo_max_ms=ECO_RETARDO_MAX_MS,
-        corr_min=ECO_CORRELACION_MIN,
-        energia_min=_BARGEIN_ENERGIA_MIN,
+        corr_min=ECO_CORRELACION_MIN if corr_min is None else corr_min,
+        energia_min=_ECO_ENERGIA_MIN,
     )
 
 
@@ -410,11 +423,20 @@ def _thread_bargein(generacion, fin):
     y `fin` permite esperar a que el micrófono se cierre antes del siguiente
     turno (un `join(timeout=2)` podía dejarlo abierto y pisar la grabación).
     """
-    frames_consecutivos = 0
+    detector = DetectorBargeIn(
+        frames_necesarios=_BARGEIN_FRAMES_NECESARIOS,
+        energia_min=_BARGEIN_ENERGIA_MIN,
+        vad_min=_BARGEIN_VAD_MIN,
+    )
+    # El eco se mide sobre 128 ms, no sobre los 64 ms del bloque: con 64 ms
+    # dos vocales distintas pueden parecerse y la voz del usuario quedaría
+    # descartada como si fuera el parlante.
+    ventana_eco = VentanaEco()
 
     try:
         if tts.debe_cortar(generacion):
             return
+        _reset_vad(vad_bargein)
         with abrir_input(samplerate=16000, channels=1, dtype="int16",
                          blocksize=_BARGEIN_CHUNK) as stream:
             while tts.hablando and not tts.debe_cortar(generacion):
@@ -422,20 +444,22 @@ def _thread_bargein(generacion, fin):
                 audio = chunk[:, 0].astype(np.float32) / 32768.0
 
                 # Eco de nuestra propia voz: nunca cuenta como interrupción.
-                if es_eco(audio):
-                    frames_consecutivos = 0
+                # Para barge-in usamos una correlación más exigente que la de
+                # grabación: así una voz mezclada con el eco (double-talk)
+                # sigue contando como usuario.
+                if es_eco(ventana_eco.agregar(audio),
+                          corr_min=_BARGEIN_ECO_CORRELACION_MIN):
+                    # No borrar toda la evidencia: en double-talk el eco
+                    # fuerte vuelve a correlacionar alto en algunas tramas.
+                    detector.penalizar(1)
                     continue
 
                 energia = float(np.sqrt(np.mean(audio ** 2)))
-                if energia < _BARGEIN_ENERGIA_MIN:
-                    frames_consecutivos = 0
-                    continue
-
-                frames_consecutivos += 1
-                if frames_consecutivos >= _BARGEIN_FRAMES_NECESARIOS:
+                prob_vad = _prob_vad(vad_bargein, audio)
+                if detector.observar(energia, prob_vad):
                     print(f"\n{Colores.AMARILLO}{Colores.NEGRITA}[Barge-in] "
                           f"Voz del usuario detectada "
-                          f"(energia={energia:.3f}). "
+                          f"(energia={energia:.3f}, vad={prob_vad:.2f}). "
                           f"Cortando a {NOMBRE_ASISTENTE}.{Colores.RESET}")
                     detener_reproduccion_actual()
                     break
@@ -495,12 +519,16 @@ def play_beep_desactivado():
 RATE = int(cfg_num("RATE", 16000, int))
 WAKEWORD_CHUNK = int(cfg_num("WAKEWORD_CHUNK", 1280, int))
 VAD_CHUNK = int(cfg_num("VAD_CHUNK", 512, int))
-WAKEWORD_THRESHOLD = cfg_num("WAKEWORD_THRESHOLD", 0.1)
-VAD_THRESHOLD = cfg_num("VAD_THRESHOLD", 0.3)
-COOLDOWN_SEGUNDOS = cfg_num("COOLDOWN_SEGUNDOS", 3.0)
-SILENCIO_MAX_SEGUNDOS = cfg_num("SILENCIO_MAX_SEGUNDOS", 1.5)
-GRABACION_MAX_SEGUNDOS = cfg_num("GRABACION_MAX_SEGUNDOS", 10.0)
-ESCUCHA_ACTIVA_SEGUNDOS = cfg_num("ESCUCHA_ACTIVA_SEGUNDOS", 15.0)
+WAKEWORD_THRESHOLD = min(1.0, max(0.0, cfg_num("WAKEWORD_THRESHOLD", 0.1)))
+VAD_THRESHOLD = min(1.0, max(0.0, cfg_num("VAD_THRESHOLD", 0.3)))
+COOLDOWN_SEGUNDOS = max(0.0, cfg_num("COOLDOWN_SEGUNDOS", 3.0))
+SILENCIO_MAX_SEGUNDOS = max(0.3, cfg_num("SILENCIO_MAX_SEGUNDOS", 1.5))
+GRABACION_MAX_SEGUNDOS = max(1.0, cfg_num("GRABACION_MAX_SEGUNDOS", 15.0))
+ESCUCHA_ACTIVA_SEGUNDOS = max(1.0, cfg_num("ESCUCHA_ACTIVA_SEGUNDOS", 15.0))
+# Cuánto esperamos a que el usuario empiece a hablar después del wakeword.
+# Antes el silencio se contaba desde el primer chunk: una pausa de 1.5 s
+# antes de la orden cerraba la grabación y la orden se perdía.
+ESPERA_VOZ_MAX_SEGUNDOS = max(1.0, cfg_num("ESPERA_VOZ_MAX_SEGUNDOS", 6.0))
 
 # ------------------------------------------------------------
 # ANTES DE HABLAR / DESPUÉS DE HABLAR
@@ -517,11 +545,20 @@ ESCUCHA_ACTIVA_SEGUNDOS = cfg_num("ESCUCHA_ACTIVA_SEGUNDOS", 15.0)
 #      descarta como eco.
 #   3. Si aún así algo llega a transcribirse, se compara con las últimas
 #      respuestas dichas y se descarta cuando es prácticamente igual.
-REARMAR_SOLO_CON_WAKEWORD = CFG.get("REARMAR_SOLO_CON_WAKEWORD", None)
-REARMAR_SOLO_CON_WAKEWORD = True if REARMAR_SOLO_CON_WAKEWORD is None else bool(REARMAR_SOLO_CON_WAKEWORD)
-ECO_GUARDA_SEGUNDOS = float(CFG.get("ECO_GUARDA_SEGUNDOS") or 0.6)
-ECO_CORRELACION_MIN = float(CFG.get("ECO_CORRELACION_MIN") or 0.45)
-ECO_RETARDO_MAX_MS = int(CFG.get("ECO_RETARDO_MAX_MS") or 400)
+REARMAR_SOLO_CON_WAKEWORD = cfg_bool("REARMAR_SOLO_CON_WAKEWORD", True)
+ECO_GUARDA_SEGUNDOS = min(5.0, max(0.0, cfg_num("ECO_GUARDA_SEGUNDOS", 0.6)))
+ECO_CORRELACION_MIN = min(1.0, max(0.0, cfg_num("ECO_CORRELACION_MIN", 0.70)))
+# 800 ms cubre altavoces Bluetooth/Echo Dot; antes 400 ms dejaba fuera
+# parte del eco y el detector lo confundía con voz del usuario.
+ECO_RETARDO_MAX_MS = min(2000, max(0, int(cfg_num("ECO_RETARDO_MAX_MS", 800, int))))
+
+# Barge-in: interrumpir a Vexi hablando encima. Es opcional; si sigue
+# cortando respuestas en un equipo ruidoso se puede desactivar y usar
+# sólo el wakeword para interrumpir.
+BARGEIN_ACTIVO = cfg_bool("BARGEIN_ACTIVO", True)
+_BARGEIN_FRAMES_NECESARIOS = max(1, int(cfg_num("BARGEIN_FRAMES", 8, int)))
+_BARGEIN_ENERGIA_MIN = min(1.0, max(0.0, cfg_num("BARGEIN_ENERGIA_MIN", 0.03)))
+_BARGEIN_VAD_MIN = min(1.0, max(0.0, cfg_num("BARGEIN_VAD_THRESHOLD", 0.55)))
 
 CEREBRO_URL = str(CFG.get("CEREBRO_URL") or rutas.URLS["CEREBRO_URL"])
 CEREBRO_URL_BASE = CEREBRO_URL.replace("/orden", "").rstrip("/")
@@ -577,10 +614,12 @@ def _proceso_sintesis_y_reproduccion(texto, generacion):
         sd.stop()
         _ref_reset()
         fin_bargein = threading.Event()
-        hilo_bargein = threading.Thread(
-            target=_thread_bargein, args=(generacion, fin_bargein), daemon=True
-        )
-        hilo_bargein.start()
+        hilo_bargein = None
+        if BARGEIN_ACTIVO:
+            hilo_bargein = threading.Thread(
+                target=_thread_bargein, args=(generacion, fin_bargein), daemon=True
+            )
+            hilo_bargein.start()
 
         with sd.OutputStream(samplerate=sample_rate, channels=1, dtype='float32') as stream:
             _stream_salida_actual = stream
@@ -607,7 +646,8 @@ def _proceso_sintesis_y_reproduccion(texto, generacion):
         # `fin` confirma que cerró su InputStream: así no queda abierto al
         # empezar la siguiente grabación, aunque Piper tarde más de 2 s.
         tts.pedir_detencion()
-        fin_bargein.wait(timeout=1.0)
+        if hilo_bargein is not None:
+            fin_bargein.wait(timeout=1.0)
 
     except Exception as e:
         print(f"{Colores.ROJO}[X] Error durante la reproducción de voz: {e}{Colores.RESET}")
@@ -803,6 +843,40 @@ else:
 
 print(f"{Colores.VERDE}[i] Cargando modelo VAD (Silero)...{Colores.RESET}")
 vad_model = load_silero_vad()
+# Instancia aparte para el barge-in: así el hilo que detecta la interrupción
+# no comparte estado interno con la grabación de la orden.
+vad_bargein = load_silero_vad()
+
+def _reset_vad(modelo):
+    """Limpia el estado interno de Silero entre grabaciones."""
+    try:
+        modelo.reset_states()
+    except Exception:
+        pass
+
+
+def _prob_vad(modelo, audio, rate=16000):
+    """Máxima probabilidad de voz de Silero en un bloque de audio.
+
+    Silero exige exactamente 512 muestras a 16 kHz (256 a 8 kHz). Antes se
+    le pasaba el chunk entero: con VAD_CHUNK distinto de 512 el modelo
+    lanzaba una excepción y la detección se caía. Ahora se trocea y se
+    rellena el último tramo si hace falta.
+    """
+    audio = np.asarray(audio, dtype=np.float32).flatten()
+    if audio.size == 0:
+        return 0.0
+    frame = 512 if int(rate) >= 16000 else 256
+    probabilidades = []
+    for inicio in range(0, audio.size, frame):
+        trozo = audio[inicio:inicio + frame]
+        if trozo.size < frame:
+            trozo = np.pad(trozo, (0, frame - trozo.size))
+        try:
+            probabilidades.append(float(modelo(torch.from_numpy(trozo), int(rate)).item()))
+        except Exception:
+            return 0.0
+    return max(probabilidades) if probabilidades else 0.0
 
 print(f"{Colores.VERDE}[i] Cargando modelo de transcripción (Faster-Whisper '{WHISPER_MODEL}')...{Colores.RESET}")
 whisper_model = WhisperModel(WHISPER_MODEL, device=WHISPER_DEVICE, compute_type=WHISPER_COMPUTE_TYPE)
@@ -942,17 +1016,24 @@ def grabar_orden():
     audio_completo = []
     silencio_acumulado = 0.0
     tiempo_inicio = time.time()
+    inicio_voz = None
     hubo_voz = False
+    voz_consecutiva = 0
     ultimo_nivel_isla = 0.0
+    ventana_eco = VentanaEco()
+
+    _reset_vad(vad_model)
 
     with abrir_input(samplerate=RATE, channels=1, dtype="int16", blocksize=VAD_CHUNK) as stream:
         while True:
             chunk, _ = stream.read(VAD_CHUNK)
             audio_float = chunk[:, 0].astype(np.float32) / 32768.0
 
-            # Cola de nuestra propia respuesta: no va al archivo de audio.
-            if es_eco(audio_float):
-                continue
+            # Cola de nuestra propia respuesta: no va al archivo de audio,
+            # pero sí cuenta como silencio para los topes de tiempo. Antes un
+            # `continue` acá podía dejar el bucle girando sin límite mientras
+            # durara el eco.
+            eco = es_eco(ventana_eco.agregar(audio_float))
 
             # La forma de onda de la isla sigue la voz real, no un patrón
             # decorativo. 30 fps son suficientes y no inundan la cola.
@@ -962,20 +1043,39 @@ def grabar_orden():
                 isla.emitir("escuchando", nivel=rms * 10.0)
                 ultimo_nivel_isla = ahora_isla
 
-            audio_completo.append(chunk.copy())
-            audio_tensor = torch.from_numpy(audio_float)
-            speech_prob = vad_model(audio_tensor, RATE).item()
+            # El VAD se actualiza siempre para no cortar su estado recurrente;
+            # el eco se ignora después, pero el modelo ya vio el audio real.
+            prob_vad = _prob_vad(vad_model, audio_float, RATE)
+            speech_prob = 0.0 if eco else prob_vad
+            if not eco:
+                audio_completo.append(chunk.copy())
             duracion_chunk = VAD_CHUNK / RATE
+
             if speech_prob > VAD_THRESHOLD:
+                voz_consecutiva += 1
+                # Exigimos dos tramas para dar por iniciada la voz: una
+                # única trama ruidosa no debe abrir el contador de grabación.
+                if not hubo_voz and voz_consecutiva >= 2:
+                    hubo_voz = True
+                    inicio_voz = time.time()
                 silencio_acumulado = 0.0
-                hubo_voz = True
             else:
-                silencio_acumulado += duracion_chunk
-            if silencio_acumulado >= SILENCIO_MAX_SEGUNDOS:
-                break
-            if (time.time() - tiempo_inicio) >= GRABACION_MAX_SEGUNDOS:
-                print(f"{Colores.AMARILLO}(límite de tiempo alcanzado){Colores.RESET}")
-                break
+                voz_consecutiva = 0
+                if hubo_voz:
+                    silencio_acumulado += duracion_chunk
+                    if silencio_acumulado >= SILENCIO_MAX_SEGUNDOS:
+                        break
+                elif (time.time() - tiempo_inicio) >= ESPERA_VOZ_MAX_SEGUNDOS:
+                    # Antes el silencio inicial cerraba la grabación a los
+                    # 1.5 s y la orden se perdía si el usuario se tomaba una
+                    # pausa después del wakeword.
+                    print(f"{Colores.AMARILLO}(no se detectó voz a tiempo, se omite){Colores.RESET}")
+                    break
+
+            if hubo_voz and inicio_voz is not None:
+                if (time.time() - inicio_voz) >= GRABACION_MAX_SEGUNDOS:
+                    print(f"{Colores.AMARILLO}(límite de tiempo alcanzado){Colores.RESET}")
+                    break
 
     play_beep_desactivado()
     if hubo_voz:
@@ -1006,6 +1106,9 @@ def escuchar_activa(timeout_seg):
     silencio_acumulado = 0.0
     voz_detectada = False
     inicio_timeout = time.time()
+    ventana_eco = VentanaEco()
+
+    _reset_vad(vad_model)
 
     with abrir_input(samplerate=RATE, channels=1, dtype="int16",
                      blocksize=VAD_CHUNK) as stream:
@@ -1021,9 +1124,11 @@ def escuchar_activa(timeout_seg):
 
             chunk, _ = stream.read(VAD_CHUNK)
             audio_float = chunk[:, 0].astype(np.float32) / 32768.0
-            if es_eco(audio_float):
-                continue
-            speech_prob = vad_model(torch.from_numpy(audio_float), RATE).item()
+            eco = es_eco(ventana_eco.agregar(audio_float))
+            # El eco no es voz del usuario, pero tampoco debe congelar el
+            # contador de silencio: si no, la escucha activa no cerraría.
+            prob_vad = _prob_vad(vad_model, audio_float, RATE)
+            speech_prob = 0.0 if eco else prob_vad
 
             if speech_prob > VAD_THRESHOLD:
                 if not voz_detectada:
@@ -1034,7 +1139,8 @@ def escuchar_activa(timeout_seg):
                 silencio_acumulado = 0.0
             else:
                 if voz_detectada:
-                    audio_completo.append(chunk.copy())
+                    if not eco:
+                        audio_completo.append(chunk.copy())
                     silencio_acumulado += VAD_CHUNK / RATE
                     if silencio_acumulado >= SILENCIO_MAX_SEGUNDOS:
                         print(f"{Colores.VERDE}[Escucha activa] Fin de la orden.{Colores.RESET}")
@@ -1081,11 +1187,20 @@ def es_frase_salida(texto):
     )
 
 # ---------------- LÓGICA DE WAKE WORD ----------------
+# El callback entrega bloques de WAKEWORD_CHUNK (80 ms por defecto). El
+# detector de eco necesita 128 ms, así que se acumulan entre callbacks.
+_ventana_wakeword = VentanaEco()
+
+
 def callback_wakeword(indata, frames, time_info, status):
     global ultima_deteccion, wakeword_detectado
     if status:
         print(f"{Colores.AMARILLO}[Audio Status] {status}{Colores.RESET}")
     audio_chunk = indata[:, 0].astype(np.int16)
+    # La ventana se actualiza en TODOS los callbacks, no sólo cuando el
+    # wakeword supera el umbral: si no, el detector de eco miraría audio
+    # viejo justo en el momento de decidir.
+    ventana_audio = _ventana_wakeword.agregar(audio_chunk)
     prediction = wakeword_model.predict(audio_chunk)
     score = prediction.get(wakeword_key, 0)
     ahora = time.time()
@@ -1094,7 +1209,7 @@ def callback_wakeword(indata, frames, time_info, status):
     # No aceptar el wakeword si lo que suena es la cola de nuestra propia
     # respuesta (reverberación en el micrófono). Es la causa principal del
     # bucle "se pisa los talones".
-    if _en_guarda_eco() or es_eco(indata[:, 0]):
+    if _en_guarda_eco() or es_eco(ventana_audio):
         return
     ultima_deteccion = ahora
     wakeword_detectado = True
@@ -1111,6 +1226,7 @@ def escuchar_wakeword():
     global wakeword_detectado
     wakeword_detectado = False
     wakeword_model.reset()
+    _ventana_wakeword.reiniciar()
     # OPT-03: WAKEWORD_CHUNK ya estaba en la configuración pero no se usaba
     # (el blocksize era un literal 1280). Default 1280 = comportamiento actual;
     # subirlo reduce las inferencias/s del modelo de wakeword.

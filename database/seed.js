@@ -352,7 +352,12 @@ const configuracion = [
     ["VAD_THRESHOLD", "0.3", "float", "vad", "cfg.desc.VAD_THRESHOLD"],
     ["COOLDOWN_SEGUNDOS", "3", "float", "wakeword", "cfg.desc.COOLDOWN_SEGUNDOS"],
     ["SILENCIO_MAX_SEGUNDOS", "1.5", "float", "vad", "cfg.desc.SILENCIO_MAX_SEGUNDOS"],
-    ["GRABACION_MAX_SEGUNDOS", "10", "float", "vad", "cfg.desc.GRABACION_MAX_SEGUNDOS"],
+    // Tope de la orden en sí, contado desde la primera voz detectada. Antes
+    // eran 10 s y una frase larga se cortaba a mitad.
+    ["GRABACION_MAX_SEGUNDOS", "15", "float", "vad", "cfg.desc.GRABACION_MAX_SEGUNDOS"],
+    // Pausa permitida entre el wakeword y la primera palabra. No es lo mismo
+    // que SILENCIO_MAX_SEGUNDOS: ese sólo cuenta después de haber oído voz.
+    ["ESPERA_VOZ_MAX_SEGUNDOS", "6", "float", "vad", "cfg.desc.ESPERA_VOZ_MAX_SEGUNDOS"],
 
     ["WHISPER_DEVICE", "cuda", "string", "whisper", "cfg.desc.WHISPER_DEVICE"],
     ["WHISPER_COMPUTE_TYPE", "float16", "string", "whisper", "cfg.desc.WHISPER_COMPUTE_TYPE"],
@@ -391,9 +396,17 @@ const configuracion = [
     // activa multi-turno queda como opción explícita, no como default.
     ["REARMAR_SOLO_CON_WAKEWORD", "1", "bool", "voz", "cfg.desc.REARMAR_SOLO_CON_WAKEWORD"],
     ["ECO_GUARDA_SEGUNDOS", "0.6", "float", "voz", "cfg.desc.ECO_GUARDA_SEGUNDOS"],
-    ["ECO_CORRELACION_MIN", "0.45", "float", "voz", "cfg.desc.ECO_CORRELACION_MIN"],
-    ["ECO_RETARDO_MAX_MS", "400", "int", "voz", "cfg.desc.ECO_RETARDO_MAX_MS"],
+    ["ECO_CORRELACION_MIN", "0.70", "float", "voz", "cfg.desc.ECO_CORRELACION_MIN"],
+    // 800 ms cubre altavoces Bluetooth y Echo Dot. Con 400 ms el eco llegaba
+    // tarde, no se reconocía y el barge-in cortaba la respuesta de Vexi.
+    ["ECO_RETARDO_MAX_MS", "800", "int", "voz", "cfg.desc.ECO_RETARDO_MAX_MS"],
     ["ESCUCHA_ACTIVA_SEGUNDOS", "15", "int", "voz", "cfg.desc.ESCUCHA_ACTIVA_SEGUNDOS"],
+    // Barge-in: interrumpir a Vexi hablando encima. Antes bastaban 3 tramas y
+    // -36 dBFS; ahora exige VAD de voz sostenida durante varias tramas.
+    ["BARGEIN_ACTIVO", "1", "bool", "voz", "cfg.desc.BARGEIN_ACTIVO"],
+    ["BARGEIN_FRAMES", "8", "int", "voz", "cfg.desc.BARGEIN_FRAMES"],
+    ["BARGEIN_ENERGIA_MIN", "0.03", "float", "voz", "cfg.desc.BARGEIN_ENERGIA_MIN"],
+    ["BARGEIN_VAD_THRESHOLD", "0.55", "float", "voz", "cfg.desc.BARGEIN_VAD_THRESHOLD"],
 
     ["CORE_AUTOSTART_MODE", (seleccion?.autostart || "core"), "string", "desktop", "cfg.desc.CORE_AUTOSTART_MODE"],
     // Preferencia de recorrido guiado. El espejo en localStorage del panel
