@@ -326,6 +326,7 @@ try {
         console.log(`[seed]   Prompts: ${seleccion.prompts?.length ?? "todos"}`);
         console.log(`[seed]   Idioma: ${seleccion.idioma || "es"}`);
         console.log(`[seed]   Autostart: ${seleccion.autostart || "core"}`);
+        console.log(`[seed]   Onboarding: ${seleccion.onboardingMode || "normal"}`);
     } else {
         console.log("[seed] Sin configuración personalizada. Usando valores por defecto.");
     }
@@ -342,6 +343,9 @@ const textoSemilla = (es, en) => idiomaSemilla === "en" ? en : es;
 // ────────────────────────────────────────────────────────────
 const configuracion = [
     ["RATE", "16000", "int", "audio", "cfg.desc.RATE"],
+    // "default" = micrófono predeterminado de Windows/PortAudio. Si se elige
+    // otro se guarda su NOMBRE (no el índice, que cambia al conectar hardware).
+    ["MICROFONO", "default", "string", "audio", "cfg.desc.MICROFONO"],
     ["WAKEWORD_CHUNK", "1280", "int", "wakeword", "cfg.desc.WAKEWORD_CHUNK"],
     ["VAD_CHUNK", "512", "int", "vad", "cfg.desc.VAD_CHUNK"],
     ["WAKEWORD_THRESHOLD", "0.1", "float", "wakeword", "cfg.desc.WAKEWORD_THRESHOLD"],
@@ -392,7 +396,13 @@ const configuracion = [
     ["ESCUCHA_ACTIVA_SEGUNDOS", "15", "int", "voz", "cfg.desc.ESCUCHA_ACTIVA_SEGUNDOS"],
 
     ["CORE_AUTOSTART_MODE", (seleccion?.autostart || "core"), "string", "desktop", "cfg.desc.CORE_AUTOSTART_MODE"],
+    // Preferencia de recorrido guiado. El espejo en localStorage del panel
+    // permite al motor de tours leerlo antes de que llegue esta respuesta.
+    ["ONBOARDING_MODE", (seleccion?.onboardingMode === "avanzado" ? "avanzado" : "normal"), "string", "general", "cfg.desc.ONBOARDING_MODE"],
     ["DESKTOP_MINIMIZE_TO_TRAY", "0", "bool", "desktop", "cfg.desc.DESKTOP_MINIMIZE_TO_TRAY"],
+    // Inicio automático de Windows: no | panel | fondo. Lo elige el usuario
+    // en Preferencias; el valor "fondo" añade --background al arranque.
+    ["DESKTOP_START_MODE", "no", "string", "desktop", "cfg.desc.DESKTOP_START_MODE"],
     ["WAKEWORD_ACTIVA", "hey_vexi", "string", "wakeword", "cfg.desc.WAKEWORD_ACTIVA"],
 
     ["VOZ_PORT", String(defaults.ports.VOZ_PORT), "int", "puertos", "cfg.desc.VOZ_PORT"],
@@ -445,6 +455,9 @@ const configuracion = [
     ["BANDEJA_AGENDA_ACTIVOS", "1", "bool", "organizacion", "cfg.desc.BANDEJA_AGENDA_ACTIVOS"],
     ["BANDEJA_PLUGINS_ACTIVOS", "1", "bool", "organizacion", "cfg.desc.BANDEJA_PLUGINS_ACTIVOS"],
     ["BANDEJA_AGENDA_HORAS", "24", "int", "organizacion", "cfg.desc.BANDEJA_AGENDA_HORAS"],
+    ["BANDEJA_RECORDATORIO_HORAS", "24", "int", "organizacion", "cfg.desc.BANDEJA_RECORDATORIO_HORAS"],
+    ["RECORDATORIO_REINTENTOS_MAX", "3", "int", "organizacion", "cfg.desc.RECORDATORIO_REINTENTOS_MAX"],
+    ["RECORDATORIO_REINTENTO_MS", "60000", "int", "organizacion", "cfg.desc.RECORDATORIO_REINTENTO_MS"],
     ["BANDEJA_AGENDA_INTERVALO_MS", "60000", "int", "organizacion", "cfg.desc.BANDEJA_AGENDA_INTERVALO_MS"],
     ["BANDEJA_RETENCION_DIAS", "30", "int", "organizacion", "cfg.desc.BANDEJA_RETENCION_DIAS"],
     ["BANDEJA_MAX_ITEMS", "200", "int", "organizacion", "cfg.desc.BANDEJA_MAX_ITEMS"],
@@ -476,10 +489,19 @@ const configuracion = [
     ["CALENDARIO_VISTA_DEFAULT", "mes", "string", "organizacion", "cfg.desc.CALENDARIO_VISTA_DEFAULT"],
     ["CALENDARIO_FALLBACK_LOCAL", "1", "bool", "organizacion", "cfg.desc.CALENDARIO_FALLBACK_LOCAL"],
 
+    // ── TAREAS (Productividad) ──
+    // Ajustes del propio dominio: anticipación de avisos, tamaño máximo de
+    // adjuntos y vínculos opcionales con Recordatorios/Agenda.
+    ["TAREAS_NOTIFICACIONES_ACTIVAS", "1", "bool", "tareas", "cfg.desc.TAREAS_NOTIFICACIONES_ACTIVAS"],
+    ["TAREAS_ANTICIPACION_HORAS", "24", "int", "tareas", "cfg.desc.TAREAS_ANTICIPACION_HORAS"],
+    ["TAREAS_VENCIMIENTO_INTERVALO_MS", "60000", "int", "tareas", "cfg.desc.TAREAS_VENCIMIENTO_INTERVALO_MS"],
+    ["TAREAS_ADJUNTO_MAX_MB", "20", "int", "tareas", "cfg.desc.TAREAS_ADJUNTO_MAX_MB"],
+    ["TAREAS_INTEGRACION_RECORDATORIOS", "1", "bool", "tareas", "cfg.desc.TAREAS_INTEGRACION_RECORDATORIOS"],
+    ["TAREAS_INTEGRACION_AGENDA", "1", "bool", "tareas", "cfg.desc.TAREAS_INTEGRACION_AGENDA"],
+
     // Buscador de actualizaciones (botón del pie del menú lateral).
-    // El repositorio queda VACÍO a propósito: hay que completarlo con el
-    // repo real de GitHub antes de publicar releases. Vacío = sin sondeo.
-    ["VEXI_UPDATES_REPOSITORY", "", "string", "general", "cfg.desc.VEXI_UPDATES_REPOSITORY"],
+    // Repositorio oficial: github.com/jeandrade-code/vexi. Vacío = sin sondeo.
+    ["VEXI_UPDATES_REPOSITORY", "jeandrade-code/vexi", "string", "general", "cfg.desc.VEXI_UPDATES_REPOSITORY"],
     ["VEXI_UPDATES_INTERVALO_MS", "1800000", "int", "general", "cfg.desc.VEXI_UPDATES_INTERVALO_MS"],
     ["VEXI_UPDATES_CACHE_MS", "900000", "int", "general", "cfg.desc.VEXI_UPDATES_CACHE_MS"],
     ["VEXI_UPDATES_TIMEOUT_MS", "8000", "int", "general", "cfg.desc.VEXI_UPDATES_TIMEOUT_MS"],

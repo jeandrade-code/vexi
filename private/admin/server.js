@@ -26,9 +26,60 @@
 const express = require("express");
 const path = require("node:path");
 const fs = require("node:fs");
-const { spawnSync } = require("node:child_process");
+const { spawn, spawnSync } = require("node:child_process");
 
 const rutas = require(path.join(__dirname, "..", "..", "rutas"));
+
+// Autogestión: el launcher abre el panel con el Node que encuentre y crea
+// la ventana WebView después. Si falta Node 24 (node:sqlite) o WebView2,
+// pedimos al instalador que los ponga ANTES de cargar la BD; si no, Vexi
+// moriría sin explicación. El cooldown evita el bucle instalador → Vexi.
+function webView2Presente() {
+    const bases = [
+        process.env["ProgramFiles(x86)"],
+        process.env.ProgramFiles,
+        process.env.LOCALAPPDATA,
+    ].filter(Boolean);
+    for (const base of bases) {
+        const raiz = path.join(base, "Microsoft", "EdgeWebView", "Application");
+        try {
+            const entradas = fs.readdirSync(raiz, { withFileTypes: true });
+            if (entradas.some((e) => e.isDirectory()
+                && fs.existsSync(path.join(raiz, e.name, "msedgewebview2.exe")))) return true;
+        } catch { /* esa base no tiene WebView2 */ }
+    }
+    return false;
+}
+
+function asegurarEntorno() {
+    if (process.platform !== "win32") return false;
+    const mayor = Number(String(process.version || "").replace(/^v/, "").split(".")[0]);
+    const nodeFalta = !Number.isFinite(mayor) || mayor < 24;
+    const webviewFalta = !webView2Presente();
+    if (!nodeFalta && !webviewFalta) return false;
+    const raiz = path.join(__dirname, "..", "..");
+    const marca = path.join(raiz, "data", ".node-upgrade-attempt");
+    const ahora = Date.now();
+    try {
+        const anterior = Number(fs.readFileSync(marca, "utf8").trim() || 0);
+        if (ahora - anterior < 30 * 60 * 1000) {
+            console.error("Vexi necesita Node 24 y WebView2. El instalador ya fue solicitado hace menos de 30 minutos.");
+            return false;
+        }
+        fs.mkdirSync(path.dirname(marca), { recursive: true });
+        fs.writeFileSync(marca, String(ahora));
+    } catch { /* sin marca no bloqueamos el intento */ }
+    const bat = path.join(raiz, "installer", "install.bat");
+    if (fs.existsSync(bat)) {
+        spawn("cmd.exe", ["/C", `"${bat}"`, "-Auto"], {
+            cwd: raiz, detached: true, windowsHide: true, stdio: "ignore",
+        }).unref();
+        console.error("Vexi necesita Node 24 y/o WebView2. Abriendo el instalador automático...");
+    }
+    return true;
+}
+if (asegurarEntorno()) process.exit(2);
+
 const db = require(path.join(rutas.DB_DIR, "db"));
 const { asegurarEsquema, asegurarAccionesEmbebidas } = require(path.join(rutas.DB_DIR, "asegurar-esquema"));
 const registrarRutasPlugins = require(path.join(__dirname, "plugins-routes"));
@@ -38,6 +89,14 @@ const registrarRutasPlugins = require(path.join(__dirname, "plugins-routes"));
 // de que cualquier ruta o programador prepare consultas contra ellas.
 asegurarEsquema(db);
 asegurarAccionesEmbebidas(db);
+const { asegurarEsquemaTareas } = require(path.join(__dirname, "..", "tareas", "esquema"));
+asegurarEsquemaTareas(db);
+
+// Instalaciones anteriores pueden no tener estas preferencias. La misma
+// migración se repite en las rutas de configuración porque el wizard puede
+// crear la BD después de este arranque.
+const { asegurarPreferenciasRequeridas } = require("./lib/preferencias-requeridas");
+asegurarPreferenciasRequeridas(db);
 
 // ─── CAMBIO v4: prompts multiidioma ───
 const promptsMotor = require(path.join(rutas.DB_DIR, "prompts", "motor"));
@@ -58,6 +117,7 @@ const registrarSkills = require("./routes/skills");
 const registrarChatAjustes = require("./routes/chat-ajustes");
 const registrarProveedores = require("./routes/proveedores");
 const registrarConfiguracion = require("./routes/configuracion");
+const registrarMicrofonos = require("./routes/microfonos");
 const registrarVoces = require("./routes/voces");
 const registrarActividad = require("./routes/actividad");
 const registrarVoz = require("./routes/voz");
@@ -66,14 +126,22 @@ const registrarChatVentana = require("./routes/windows-chat");
 const registrarWakewords = require("./routes/wakewords");
 const registrarAgentes = require("./routes/agentes");
 const registrarOrganizacion = require("./routes/organizacion");
+const registrarFinanzas = require("./routes/finanzas");
+const { MONEDAS: MONEDAS_FINANZAS, asegurarEsquemaFinanzas } = require(path.join(__dirname, "..", "finanzas", "esquema"));
+const ctxFinanzas = require(path.join(__dirname, "..", "finanzas", "servicios", "contexto"));
+const tasasExternasFinanzas = require(path.join(__dirname, "..", "finanzas", "servicios", "tasas-externas"));
 const registrarInteligencia = require("./routes/inteligencia");
 const registrarRutinas = require("./routes/rutinas");
 const registrarGeografia = require("./routes/geografia");
 const registrarCalendario = require("./routes/calendario");
 const registrarNotificaciones = require("./routes/notificaciones");
+const registrarTareas = require("./routes/tareas");
+const { crearServicios: crearServiciosTareas } = require(path.join(__dirname, "..", "tareas", "servicios"));
 const registrarActualizaciones = require("./routes/actualizaciones");
 const { crearServicioActualizaciones } = require("./lib/actualizaciones");
 const crearBandeja = require(path.join(__dirname, "..", "organizacion", "bandeja-notificaciones")).crearBandeja;
+const enlacesNotificaciones = require(path.join(__dirname, "..", "organizacion", "enlaces-notificaciones"));
+const { crearServicios: crearServiciosFinanzas } = require(path.join(__dirname, "..", "finanzas", "servicios"));
 const geografia = require(path.join(__dirname, "..", "organizacion", "geografia"));
 const fechas = require(path.join(__dirname, "..", "organizacion", "fechas"));
 const recordatorios = require(path.join(__dirname, "..", "organizacion", "recordatorios"));
@@ -85,6 +153,44 @@ const app = express();
 const config = crearConfig(db);
 const actividad = crearActividad({ rutas });
 const bandeja = crearBandeja(db);
+const crearTraductor = require(path.join(__dirname, "..", "..", "database", "i18n-db"));
+const traducirNotificaciones = crearTraductor(db);
+const notificacionesWindows = require(path.join(__dirname, "..", "organizacion", "notificaciones"));
+
+function urlNotificacion(notificacion) {
+    // Un único lugar decide el enlace profundo y su destino: así el
+    // botón del toast y la sección a la que navega el panel nunca se
+    // separan.
+    return enlacesNotificaciones.urlNotificacion(
+        `http://127.0.0.1:${config.PORT}`, notificacion
+    );
+}
+
+function etiquetaDeAccion(notificacion) {
+    // La etiqueta dice a dónde lleva el botón («Abrir tarea», «Ver
+    // recordatorio»…), no un «Abrir en Vexi» para todo.
+    return enlacesNotificaciones.etiquetaAccion(notificacion, traducirNotificaciones);
+}
+
+function notificarConOrigen(opciones) {
+    const datos = opciones || {};
+    return notificacionesWindows.notificar({
+        ...datos,
+        url: urlNotificacion(datos),
+        accion: etiquetaDeAccion(datos),
+    });
+}
+
+// TODOS los avisos nuevos de la bandeja (agenda, plugins, sistema, Tareas
+// y pre-avisos de recordatorio) saltan a Windows y, si está activa la voz,
+// se leen en alto. Sólo los recordatorios vencidos y Mis Finanzas conservan
+// su transporte propio para respetar sus canales y su marca de enviado.
+const { crearEntregadorNotificaciones } = require(path.join(__dirname, "..", "organizacion", "entrega-notificaciones"));
+crearEntregadorNotificaciones(db, bandeja, {
+  alError: (estado) => console.warn("[bandeja] no se pudo entregar el aviso:", estado.motivo),
+  urlPara: urlNotificacion,
+  etiquetaAbrir: etiquetaDeAccion,
+});
 // El buscador de updates reutiliza la bandeja: avisa una vez por versión
 // con clave_dedup estable y nunca toca el esquema de notificaciones.
 const actualizaciones = crearServicioActualizaciones({ db, config, bandeja });
@@ -95,7 +201,7 @@ const gestorCsrf = crearGestorCsrf();
 
 // Las rutinas se ejecutan en proceso: necesitan el mismo servicio de
 // plugins que vexIA para resolver acciones `plugin:<id>:<accion>`.
-const pluginsServicioRutinas = createPluginService({ db, rutas, fs, path });
+const pluginsServicioRutinas = createPluginService({ db, rutas, fs, path, bandeja });
 
 // DNS rebinding + CSRF: el panel solo es local y todas las mutaciones
 // deben venir del origen real del panel.
@@ -163,6 +269,19 @@ const CATALOGO_FALLBACK = {
             { id: "abrir_epicgames", nombre: "Epic Games", descripcion: "Abrir y cerrar Epic Games",    default: false },
             { id: "abrir_riotgames", nombre: "Riot Games", descripcion: "Abrir y cerrar Riot / League", default: false },
         ]},
+        { grupo: "Tareas", items: [
+            { id: "tar_resumen", nombre: "Resumen de tareas", descripcion: "Consultar el estado de tus tareas", default: true },
+            { id: "tar_crear_espacio", nombre: "Crear espacios", descripcion: "Crear espacios de tareas por voz", default: true },
+            { id: "tar_consultar_espacios", nombre: "Consultar espacios", descripcion: "Preguntar qué espacios tienes", default: true },
+            { id: "tar_actualizar_espacio", nombre: "Editar espacios", descripcion: "Cambiar nombre, color o fecha de un espacio", default: true },
+            { id: "tar_archivar_espacio", nombre: "Archivar espacios", descripcion: "Archivar sin borrar tareas ni documentos", default: true },
+            { id: "tar_eliminar_espacio", nombre: "Eliminar espacios", descripcion: "Eliminar espacios con traslado previo", default: false },
+            { id: "tar_crear_tarea", nombre: "Crear tareas", descripcion: "Crear tareas con fecha y espacio", default: true },
+            { id: "tar_consultar_tareas", nombre: "Consultar tareas", descripcion: "Buscar tareas por estado, prioridad o fecha", default: true },
+            { id: "tar_actualizar_tarea", nombre: "Editar tareas", descripcion: "Cambiar título, estado o fecha de una tarea", default: true },
+            { id: "tar_completar_tarea", nombre: "Completar tareas", descripcion: "Marcar tareas como completadas", default: true },
+            { id: "tar_eliminar_tarea", nombre: "Eliminar tareas", descripcion: "Eliminar tareas y sus documentos", default: false },
+        ]},
     ],
     plugins: [
         { id: "media-player",   nombre: "Reproductor multimedia",  descripcion: "Reproduce música y videos en YouTube, Spotify, Netflix y más.", default: true  },
@@ -189,6 +308,10 @@ const CATALOGO_FALLBACK = {
         { id: "nada",     nombre: "No arrancar nada", hint: "Vos prendés los servicios a mano desde el panel.",        default: false },
         { id: "core",     nombre: "Solo core",        hint: "Arranca cerebro, vexIA y chat. La voz la prendés vos.", default: true  },
         { id: "core_voz", nombre: "Core + voz",       hint: "Arranca todo listo para usar, incluida la voz.",           default: false },
+    ],
+    onboarding: [
+        { id: "normal",   nombre: "Recorrido básico",   hint: "Los pasos esenciales de cada página.", default: true },
+        { id: "avanzado", nombre: "Recorrido avanzado", hint: "Explica cada control y preselecciona opciones avanzadas.", default: false },
     ],
 };
 
@@ -232,13 +355,53 @@ function _enriquecerPrompt(p) {
     };
 }
 
+// El catálogo de monedas del primer arranque es el mismo que siembra Mis
+// Finanzas: la elegida aquí queda como principal y de informes.
+const CATALOGO_MONEDAS = MONEDAS_FINANZAS.map(([codigo, nombre, simbolo, decimales]) => ({
+    codigo, nombre, simbolo, decimales,
+}));
+const CODIGOS_MONEDA = new Set(MONEDAS_FINANZAS.map(([codigo]) => codigo));
+function monedaInicial(valor) {
+    const codigo = String(valor || "").trim().toUpperCase();
+    // El catálogo del wizard viene de la API real y puede tener más monedas
+    // que las 12 sembradas localmente. Sólo se exige un ISO de tres letras.
+    return /^[A-Z]{3}$/.test(codigo) ? codigo : "COP";
+}
+function conMonedas(catalogo) {
+    return { ...catalogo, monedas: CATALOGO_MONEDAS };
+}
+/** Catálogo vivo: todas las divisas que publica el proveedor, sin clave. */
+async function conMonedasReales(catalogo) {
+    try {
+        const datos = await tasasExternasFinanzas.obtenerTasas("USD");
+        const monedas = Object.keys(datos.tasas).sort().map((codigo) => ({
+            codigo,
+            nombre: ctxFinanzas.nombreMoneda(codigo),
+            simbolo: `${codigo} `,
+            decimales: ["COP", "CLP", "JPY", "KRW", "VND", "ISK"].includes(codigo) ? 0 : 2,
+            tasa: datos.tasas[codigo],
+        }));
+        return {
+            ...catalogo,
+            monedas,
+            tasas: datos.tasas,
+            proveedorTasas: datos.proveedor,
+            fechaTasas: datos.fecha,
+            tasasEnVivo: datos.enVivo,
+        };
+    } catch (error) {
+        console.warn("[setup] No se pudo cargar el catálogo real de monedas:", error.message);
+        return { ...conMonedas(catalogo), tasasEnVivo: false, proveedorTasas: null };
+    }
+}
+
 // ============================================================
 // GET /api/setup/catalogo-completo
 // ============================================================
 // Devuelve el catálogo + el contenido multiidioma de cada prompt.
 // El wizard lo usa para precargar los textareas del paso 4.
 // ============================================================
-app.get("/api/setup/catalogo-completo", (req, res) => {
+app.get("/api/setup/catalogo-completo", async (req, res) => {
     const catalogoPath = path.join(__dirname, "..", "..", "database", "setup-catalogo.json");
     let catalogo = CATALOGO_FALLBACK;
 
@@ -256,16 +419,16 @@ app.get("/api/setup/catalogo-completo", (req, res) => {
     // CAMBIO v4: cada prompt recibe contenidoI18n: { es, en }
     const promptsConContenido = catalogo.prompts.map(_enriquecerPrompt);
 
-    res.json({
+    res.json(await conMonedasReales({
         ...catalogo,
         prompts: promptsConContenido,
-    });
+    }));
 });
 
 // ============================================================
 // GET /api/setup/catalogo (sin contenido, solo IDs)
 // ============================================================
-app.get("/api/setup/catalogo", (req, res) => {
+app.get("/api/setup/catalogo", async (req, res) => {
     const catalogoPath = path.join(__dirname, "..", "..", "database", "setup-catalogo.json");
 
     if (fs.existsSync(catalogoPath)) {
@@ -274,19 +437,19 @@ app.get("/api/setup/catalogo", (req, res) => {
             const parsed = JSON.parse(contenido);
             if (!parsed.acciones || !parsed.plugins || !parsed.prompts) {
                 console.warn("[setup] setup-catalogo.json incompleto. Usando fallback.");
-                return res.json(CATALOGO_FALLBACK);
+                return res.json(await conMonedasReales(CATALOGO_FALLBACK));
             }
             console.log("[setup] Catálogo leído desde setup-catalogo.json");
-            return res.json(parsed);
+            return res.json(await conMonedasReales(parsed));
         } catch (e) {
             console.error("[setup] Error leyendo setup-catalogo.json:", e.message);
             console.error("[setup] Usando catálogo fallback hardcoded.");
-            return res.json(CATALOGO_FALLBACK);
+            return res.json(await conMonedasReales(CATALOGO_FALLBACK));
         }
     }
 
     console.log("[setup] setup-catalogo.json no existe. Usando fallback hardcoded.");
-    res.json(CATALOGO_FALLBACK);
+    res.json(await conMonedasReales(CATALOGO_FALLBACK));
 });
 
 // ============================================================
@@ -315,6 +478,10 @@ app.post("/api/setup/inicializar", async (req, res) => {
             : null,
         idioma:   typeof req.body?.idioma === "string"     ? req.body.idioma    : "es",
         autostart: typeof req.body?.autostart === "string" ? req.body.autostart : "core",
+        onboardingMode: ["normal", "avanzado"].includes(req.body?.onboardingMode)
+            ? req.body.onboardingMode
+            : "normal",
+        monedaPrincipal: monedaInicial(req.body?.monedaPrincipal),
     };
 
     console.log("[setup] ==============================");
@@ -327,6 +494,8 @@ app.post("/api/setup/inicializar", async (req, res) => {
     console.log("[setup]   Prompts:", seleccion.prompts?.length ?? "(todos por defecto)");
     console.log("[setup]   Idioma:", seleccion.idioma);
     console.log("[setup]   Autostart:", seleccion.autostart);
+    console.log("[setup]   Onboarding:", seleccion.onboardingMode);
+    console.log("[setup]   Moneda principal:", seleccion.monedaPrincipal);
     if (seleccion.promptsContenido) {
         const nombres = Object.keys(seleccion.promptsContenido);
         console.log("[setup]   Prompts con contenido customizado:", nombres.length);
@@ -389,6 +558,30 @@ app.post("/api/setup/inicializar", async (req, res) => {
 
         db.reconectar();
 
+        // Mis Finanzas nace con el catálogo local y la moneda elegida en el
+        // wizard como principal y de informes. No sobrescribe nada existente:
+        // el wizard de primera instalación sólo corre con BD virgen.
+        asegurarEsquemaFinanzas(db);
+        db.prepare(`
+            INSERT INTO fin_config (clave, valor)
+            VALUES ('FIN_MONEDA_PRINCIPAL', ?), ('FIN_MONEDA_INFORMES', ?)
+            ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor
+        `).run(seleccion.monedaPrincipal, seleccion.monedaPrincipal);
+        // La moneda elegida puede no estar en las 12 sembradas; se registra
+        // sin borrar nada y se pide la primera instantánea real de tasas.
+        ctxFinanzas.asegurarMonedaCatalogo(db, seleccion.monedaPrincipal);
+        // No bloqueamos el wizard esperando la red: si tarda o falla, el
+        // refresco automático al arrancar reintenta con la caché disponible.
+        setImmediate(async () => {
+            try {
+                const tasasIniciales = await ctxFinanzas.asegurarTasasExternas(db);
+                console.log("[setup] Tasas reales iniciales:",
+                    tasasIniciales.proveedor || "sin proveedor", "enVivo=" + tasasIniciales.enVivo);
+            } catch (error) {
+                console.warn("[setup] No se pudieron cargar tasas iniciales:", error.message);
+            }
+        });
+
         console.log("[setup] ✅ Base de datos lista.");
         res.json({ ok: true, mensaje: "Base de datos creada correctamente." });
     } catch (e) {
@@ -419,6 +612,7 @@ const deps = {
     ping,
     actividad,
     bandeja,
+    notificarWindows: notificarConOrigen,
     actualizaciones,
     processManager,
     gestorCsrf,
@@ -435,6 +629,7 @@ registrarSkills(app, deps);
 registrarChatAjustes(app, deps);
 registrarProveedores(app, deps);
 registrarConfiguracion(app, deps);
+registrarMicrofonos(app, deps);
 registrarVoces(app, deps);
 registrarActividad(app, deps);
 registrarVoz(app, deps);
@@ -443,12 +638,30 @@ registrarChatVentana(app, deps);
 registrarWakewords(app, deps);
 registrarAgentes(app, deps);
 registrarOrganizacion(app, deps);
+registrarFinanzas(app, deps);
 registrarNotificaciones(app, deps);
 registrarActualizaciones(app, deps);
 registrarInteligencia(app, deps);
 registrarRutinas(app, deps);
 registrarGeografia(app, deps);
 registrarCalendario(app, deps);
+registrarTareas(app, deps);
+
+// Las tasas reales se refrescan al arrancar y cada 12 h. Si no hay red,
+// se conserva la última instantánea y luego las referencias locales.
+async function refrescarTasasReales() {
+    if (!db.dbExiste()) return;
+    asegurarEsquemaFinanzas(db);
+    const resultado = await ctxFinanzas.asegurarTasasExternas(db);
+    if (resultado.actualizado) {
+        console.log(`[finanzas] tasas reales actualizadas: ${resultado.proveedor || "desconocido"} (${resultado.guardadas || 0})`);
+    } else if (resultado.aviso) {
+        console.warn("[finanzas] tasas reales no disponibles:", resultado.aviso);
+    }
+}
+setImmediate(refrescarTasasReales);
+const temporizadorTasas = setInterval(refrescarTasasReales, tasasExternasFinanzas.TTL_MS);
+temporizadorTasas.unref?.();
 
 // La zona configurada pasa a ser la zona del motor de fechas compartido.
 // Si no hay preferencia guardada, se mantiene la hora local del equipo.
@@ -464,9 +677,24 @@ try {
 // la UNIQUE de recordatorios_entregas evita duplicados tras un reinicio.
 async function procesarRecordatorios() {
     try {
-        await recordatorios.procesar(db, { bandeja });
+        await recordatorios.procesar(db, { bandeja, notificar: notificarConOrigen });
     } catch (error) {
         console.error("[organizacion] no se pudieron procesar recordatorios:", error.message);
+    }
+}
+
+async function procesarAvisosFinanzas() {
+    try {
+        await crearServiciosFinanzas(db).notificaciones.procesar(db, {
+            bandeja,
+            notificarWindows: (opciones) => notificacionesWindows.notificar({
+                ...(opciones || {}),
+                url: urlNotificacion({ destino: "finanzas", origen_id: "finanzas:aviso", tipo: "sistema" }),
+                accion: etiquetaDeAccion({ destino: "finanzas", origen_id: "finanzas:aviso", tipo: "sistema" }),
+            }),
+        });
+    } catch (error) {
+        console.error("[finanzas] no se pudieron procesar los avisos:", error.message);
     }
 }
 
@@ -501,18 +729,35 @@ async function procesarActualizaciones() {
     }
 }
 
+async function procesarVencimientosTareas() {
+    try {
+        const serviciosTareas = crearServiciosTareas(db);
+        serviciosTareas.procesarVencimientos({ bandeja });
+    } catch (error) {
+        console.error("[tareas] no se pudieron revisar los vencimientos:", error.message);
+    }
+}
+
 async function iniciar() {
     await processManager.recuperarProcesos();
 
     if (db.dbExiste()) {
         setInterval(procesarRecordatorios, 30000).unref();
         setTimeout(procesarRecordatorios, 1500).unref();
+        setInterval(procesarAvisosFinanzas, 60000).unref();
+        setTimeout(procesarAvisosFinanzas, 2500).unref();
 
         const intervaloAgenda = Math.max(
             Number(config.getConfig("BANDEJA_AGENDA_INTERVALO_MS", 60000)) || 60000, 5000
         );
         setInterval(procesarAgendaBandeja, intervaloAgenda).unref();
         setTimeout(procesarAgendaBandeja, 2000).unref();
+
+        const intervaloTareas = Math.max(
+            Number(config.getConfig("TAREAS_VENCIMIENTO_INTERVALO_MS", 60000)) || 60000, 5000
+        );
+        setInterval(procesarVencimientosTareas, intervaloTareas).unref();
+        setTimeout(procesarVencimientosTareas, 3000).unref();
 
         const intervaloRutinas = Math.max(
             Number(config.getConfig("RUTINAS_INTERVALO_MS", 60000)) || 60000, 5000
@@ -528,12 +773,12 @@ async function iniciar() {
         setTimeout(procesarActualizaciones, 12000).unref();
     }
 
-    app.listen(config.PORT, "127.0.0.1", () => {
+    app.listen(config.PORT, config.HOST, () => {
         console.log("");
         console.log("================================");
         console.log("     PANEL DE VEXI ONLINE");
         console.log("================================");
-        console.log(`http://127.0.0.1:${config.PORT}`);
+        console.log(`http://${config.HOST}:${config.PORT}`);
         if (!db.dbExiste()) {
             console.log("");
             console.log("⚠ La base de datos no existe todavía.");

@@ -639,6 +639,36 @@
   border-top: 1px solid var(--fill-strong);
 }
 
+/* Modal de cierre: una sola fila. Cancelar queda a la izquierda y el par
+   "seguir en segundo plano" / "cerrar completamente" a la derecha, sin
+   partirse nunca. No lleva icono: el título basta y no deja un hueco arriba. */
+#jvp-cerrar-dialog {
+  width: min(560px, calc(100% - 2 * var(--sp-4)));
+  overflow: hidden; /* recorta el botón que llega a la esquina redondeada */
+}
+#jvp-cerrar-dialog .jvp-dialog-form {
+  gap: var(--sp-2);
+  padding-bottom: var(--sp-3); /* separación pequeña del borde inferior */
+}
+#jvp-cerrar-dialog .jvp-dialog-acciones {
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: nowrap;
+  column-gap: var(--sp-4);
+  margin-inline-start: calc(-1 * var(--sp-5)); /* Cancelar en la esquina izq. */
+}
+#jvp-cerrar-dialog .jvp-dialog-acciones-grupo {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--sp-2);
+}
+#jvp-cerrar-dialog .jvp-dialog-acciones-grupo .btn {
+  white-space: nowrap;
+}
+#jvp-cerrar-dialog .jvp-dialog-acciones > .btn-ghost {
+  margin-inline-end: var(--sp-4);
+}
+
 /* --------------------------------------------------------------------------
    Subpaginas de plugin: breadcrumb visual, navegacion y acciones
    -------------------------------------------------------------------------- */

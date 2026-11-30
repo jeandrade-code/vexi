@@ -11,11 +11,10 @@
 
 .cal-toolbar {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3);
-  padding: var(--sp-3); background: var(--card); border: var(--border-w) solid var(--border);
-  border-radius: var(--card-radius);
+  padding-block-end: var(--sp-3); border-block-end: var(--border-w) solid var(--border);
 }
 .cal-toolbar-grupo { display: flex; align-items: center; gap: var(--sp-2); }
-.cal-toolbar-grupo strong { min-inline-size: 13rem; text-align: center; font-size: var(--fs-md); }
+.cal-toolbar-grupo strong { min-inline-size: 14rem; text-align: center; font-size: var(--fs-md); }
 .cal-toolbar-grupo .btn.is-active { color: var(--brand-text); background: var(--brand-softer); border-color: var(--brand-border); }
 .cal-zona { margin-inline-start: auto; color: var(--text-muted); font-size: var(--fs-sm); }
 
@@ -31,16 +30,16 @@
 .cal-filtros {
   display: flex; flex-wrap: wrap; gap: var(--sp-4); align-items: center;
   margin: 0; padding: var(--sp-2) var(--sp-3); border: var(--border-w) solid var(--border);
-  border-radius: var(--r); background: var(--card);
+  border-radius: var(--r-sm); background: var(--card);
 }
 .cal-filtros legend { padding: 0 var(--sp-1); font-size: var(--fs-sm); color: var(--text-muted); }
 .cal-filtros label { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-md); cursor: pointer; }
 
 .cal-layout {
-  display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: var(--sp-4); align-items: start;
+  display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: var(--sp-4); align-items: start;
 }
 .cal-grid {
-  min-inline-size: 0; padding: var(--sp-3); background: var(--card);
+  min-inline-size: 0; padding: var(--sp-2); background: var(--card);
   border: var(--border-w) solid var(--border); border-radius: var(--card-radius);
 }
 .cal-semana-cab, .cal-grid-dias {
@@ -52,7 +51,7 @@
 }
 .cal-grid-dias { background: var(--border); border: var(--border-w) solid var(--border); border-radius: var(--r); overflow: hidden; }
 .cal-cell {
-  appearance: none; inline-size: 100%; min-block-size: 6.5rem; padding: var(--sp-2);
+  appearance: none; inline-size: 100%; min-block-size: 7rem; padding: var(--sp-2);
   border: 0; border-radius: 0; background: var(--card); color: inherit; font: inherit;
   text-align: start; cursor: pointer; touch-action: manipulation;
   display: flex; flex-direction: column; gap: var(--sp-1); overflow: hidden;
@@ -147,6 +146,7 @@
 
 .cal-panel {
   display: flex; flex-direction: column; gap: var(--sp-4);
+  min-inline-size: 0;
   padding: var(--sp-3); background: var(--card); border: var(--border-w) solid var(--border);
   border-radius: var(--card-radius); position: sticky; inset-block-start: calc(var(--topbar-h) + var(--sp-3));
 }
@@ -161,10 +161,11 @@
 .cal-form .btn { margin-block-start: var(--sp-2); }
 
 .cal-controles {
-  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3);
+  padding-block-end: var(--sp-3); border-block-end: var(--border-w) solid var(--border);
 }
-.cal-buscar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
-.cal-buscar .input { flex: 1 1 16rem; min-inline-size: 12rem; }
+.cal-buscar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); flex: 1 1 22rem; }
+.cal-buscar .input { flex: 1 1 16rem; min-inline-size: 12rem; max-inline-size: 28rem; }
 .cal-cell, .cal-mini-dia, .cal-col-dia, .cal-dia {
   scroll-margin: calc(var(--topbar-h) + var(--sp-2)) var(--sp-2);
 }
@@ -183,14 +184,31 @@
 .cal-lista-meta { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); font-size: var(--fs-2xs); color: var(--text-muted); }
 .cal-lista-acciones { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
 
+/* Ancla de cero tamaño usada por el mini-calendario de Inicio para pasar
+   el elemento invocador al Popover API. */
 .cal-ctx-ancla { position: fixed; inset: auto; inline-size: 0; block-size: 0; pointer-events: none; }
+#cal-ctx-ancla { anchor-name: --cal-ctx-anchor; }
 .cal-ctx-menu[hidden] { display: none; }
 .cal-ctx-menu {
+  /* El popover se ancla con coordenadas calculadas en JS: se anula el
+     centrado por defecto del UA para que el menú nunca salga del viewport. */
+  position: fixed; inset: auto; margin: 0;
   inline-size: 13rem; max-inline-size: min(13rem, calc(100dvw - 2rem));
+  min-inline-size: min(13rem, calc(100dvw - 2rem));
   max-block-size: calc(100dvh - 2rem); overflow: auto; overscroll-behavior: contain;
   padding: var(--sp-1); color: var(--text);
   background: var(--card); border: var(--border-w) solid var(--border);
   border-radius: var(--r); box-shadow: var(--shadow-2);
+}
+/* Anchor positioning: el menú se cuelga del ancla y voltea el bloque si no
+   cabe. El motor que no lo soporta conserva el cálculo manual de JS. */
+#cal-ctx-menu {
+  position-anchor: --cal-ctx-anchor;
+  position-area: block-end span-inline-end;
+  position-try-fallbacks: flip-block, flip-inline;
+}
+@supports not (position-area: block-end) {
+  #cal-ctx-menu { position: fixed; inset: auto; }
 }
 .cal-ctx-grupo { display: flex; flex-direction: column; gap: var(--sp-1); }
 .cal-ctx-grupo button {
@@ -200,23 +218,15 @@
 }
 .cal-ctx-grupo button:hover, .cal-ctx-grupo button:focus-visible { background: var(--brand-softer); }
 .cal-ctx-grupo button:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
-@supports (position-area: block-end) {
-  .cal-ctx-menu:has(> [focusgroup~="menu"]) {
-    position-area: block-end span-inline-end;
-    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
-    inset: auto;
-    margin: 0;
-    min-inline-size: min(13rem, calc(100dvw - 2rem));
-  }
-}
-@supports not (position-area: block-end) {
-  .cal-ctx-menu { position: fixed; inset: auto; margin: 0; }
-}
 
 .cal-dialog {
   inline-size: min(42rem, calc(100% - 2 * var(--sp-4))); max-block-size: min(80dvh, 46rem); overflow: auto;
   padding: var(--sp-4); color: var(--text); background: var(--card);
   border: var(--border-w) solid var(--border); border-radius: var(--card-radius);
+}
+.cal-detail-dialog {
+  inline-size: min(42rem, calc(100dvw - 2rem));
+  max-block-size: min(86dvh, 48rem);
 }
 .cal-dialog::backdrop { background: rgb(0 0 0 / .45); }
 .cal-dialog-cab { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
@@ -235,9 +245,13 @@
 .cfg-geo-estado { margin-block-start: var(--sp-1); margin-inline: 0; color: var(--danger); font-size: var(--fs-sm); }
 
 @container calendar (inline-size < 1100px) {
-  .cal-layout { grid-template-columns: 1fr; }
-  .cal-panel { position: static; }
   .cal-anio-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* El detalle lateral necesita 21rem + 1rem + una cuadrícula útil de 36rem.
+   Por debajo de 58rem se apila sin sacrificar la protagonistía del calendario. */
+@container calendar (inline-size < 58rem) {
+  .cal-layout { grid-template-columns: minmax(0, 1fr); }
+  .cal-panel { position: static; }
 }
 @container calendar (inline-size < 880px) {
   .cfg-geo-grid { grid-template-columns: 1fr; }

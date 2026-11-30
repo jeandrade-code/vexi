@@ -733,6 +733,26 @@ var TEXTOS_INSTANTE = {
   en: { hoy: "today", manana: "tomorrow", ayer: "yesterday", aLas: " at", locale: "en-US" },
 };
 
+// Textos de la cuenta atrás. Se redactan para poder encajar detrás de
+// «comienza», «vence» o «está previsto para»: por eso usan «dentro de
+// X» y no un suelto «en X».
+var TEXTOS_CUENTA_ATRAS = {
+  es: {
+    ahora: "ahora",
+    unMinuto: "dentro de un minuto",
+    variosMinutos: "dentro de {n} minutos",
+    unaHora: "dentro de una hora",
+    variasHoras: "dentro de {n} horas",
+  },
+  en: {
+    ahora: "now",
+    unMinuto: "in a minute",
+    variosMinutos: "in {n} minutes",
+    unaHora: "in an hour",
+    variasHoras: "in {n} hours",
+  },
+};
+
 function describirInstante(epochMs, ahoraMs, idioma) {
   var textos = TEXTOS_INSTANTE[idioma === "en" ? "en" : "es"];
   var referenciaMs = ahoraMs == null ? Date.now() : Number(ahoraMs);
@@ -748,6 +768,27 @@ function describirInstante(epochMs, ahoraMs, idioma) {
   else if (dias === -1) prefijo = textos.ayer;
   else prefijo = formatearConZona(epochMs, textos.locale, { weekday: "long", day: "numeric", month: "long" });
   return prefijo + textos.aLas + " " + dosDigitos(pObj.hora) + ":" + dosDigitos(pObj.minuto);
+}
+
+/**
+ * Cuenta atrás legible para un aviso: «dentro de 15 minutos»,
+ * «dentro de 2 horas» o «mañana a las 10:00». Pensada para encajar
+ * detrás de «comienza», «vence» o «está previsto para».
+ */
+function describirCuentaAtras(epochMs, ahoraMs, idioma) {
+  var textos = TEXTOS_CUENTA_ATRAS[idioma === "en" ? "en" : "es"];
+  if (epochMs == null || !Number.isFinite(Number(epochMs))) return "";
+  var referenciaMs = ahoraMs == null ? Date.now() : Number(ahoraMs);
+  var minutos = Math.round((Number(epochMs) - referenciaMs) / 60000);
+  if (minutos <= 0) return textos.ahora;
+  if (minutos < 60) {
+    return minutos === 1 ? textos.unMinuto : textos.variosMinutos.replace("{n}", minutos);
+  }
+  var horas = Math.round(minutos / 60);
+  if (horas < 24) {
+    return horas === 1 ? textos.unaHora : textos.variasHoras.replace("{n}", horas);
+  }
+  return describirInstante(epochMs, referenciaMs, idioma);
 }
 
 /** Devuelve la siguiente ocurrencia de una recurrencia después de `desdeEpochMs`. */
@@ -796,6 +837,7 @@ module.exports = {
   parsearExpresionFecha: parsearExpresionFecha,
   siguienteOcurrencia: siguienteOcurrencia,
   describirInstante: describirInstante,
+  describirCuentaAtras: describirCuentaAtras,
   formatearInstante: formatearInstante,
   formatearFecha: formatearFecha,
   textoFechaLocal: textoFechaLocal,

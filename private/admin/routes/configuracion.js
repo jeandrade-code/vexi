@@ -6,6 +6,8 @@ const fechas = require(require("node:path").join(__dirname, "..", "..", "organiz
 const crearTraductor = require(require("node:path").join(__dirname, "..", "..", "..", "database", "i18n-db"));
 const i18nAcciones = require(require("node:path").join(__dirname, "..", "..", "..", "database", "i18n-acciones"));
 const limpieza = require("../lib/limpieza");
+const { asegurarPreferenciasRequeridas } = require("../lib/preferencias-requeridas");
+const autostartWindows = require("../lib/autostart-windows");
 
 // Cambiar cualquier ajuste de actualizaciones debe descartar la caché:
 // si no, el puntito amarillo seguiría reflejando el repositorio anterior
@@ -58,7 +60,23 @@ function registrar(app, { db, rutas, gestorCsrf, actualizaciones }) {
     }
 
     app.get("/api/configuracion", (req, res) => {
+        // El wizard puede crear la BD después de arrancar el panel: migrar aquí
+        // también evita que el selector de micrófono falte hasta reiniciar.
+        asegurarPreferenciasRequeridas(db);
         res.json(db.prepare("SELECT * FROM configuracion ORDER BY categoria, clave").all());
+    });
+
+    // Estado real del arranque de Windows. La BD dice qué eligió el usuario;
+    // el registro dice qué hay realmente en este equipo (puede cambiar fuera
+    // del panel). El panel usa ambos datos para no mostrar un valor mentiroso.
+    app.get("/api/configuracion/inicio-windows", (req, res) => {
+        asegurarPreferenciasRequeridas(db);
+        const fila = db.prepare("SELECT valor FROM configuracion WHERE clave = 'DESKTOP_START_MODE'").get();
+        res.setHeader("Cache-Control", "no-store");
+        res.json({
+            ...autostartWindows.estado(),
+            guardado: fila?.valor || "no",
+        });
     });
 
     app.get("/api/configuracion/limpieza", (req, res) => {
@@ -128,6 +146,7 @@ function registrar(app, { db, rutas, gestorCsrf, actualizaciones }) {
         const texto = valor == null ? "" : String(valor);
 
         try {
+            asegurarPreferenciasRequeridas(db);
             const fila = db.prepare("SELECT clave FROM configuracion WHERE clave = ?").get(clave);
             if (!fila) {
                 return res.status(404).json({ error: t("err.clave_no_existe", { clave }) });
@@ -135,6 +154,12 @@ function registrar(app, { db, rutas, gestorCsrf, actualizaciones }) {
             // IDIOMA es la clave que consume todo el backend: solo es|en.
             if (clave === "IDIOMA" && !["es", "en"].includes(texto)) {
                 return res.status(400).json({ error: t("err.idioma_invalido") });
+            }
+            if (clave === "ONBOARDING_MODE" && !["normal", "avanzado"].includes(texto)) {
+                return res.status(400).json({ error: t("err.onboarding_modo_invalido") });
+            }
+            if (clave === "DESKTOP_START_MODE" && !autostartWindows.MODOS.includes(texto)) {
+                return res.status(400).json({ error: t("err.inicio_modo_invalido") });
             }
             if (clave === "ZONA_HORARIA" && !geografia.zonaValida(texto)) {
                 return res.status(400).json({ error: t("backend.err.zona_iana") });
@@ -152,6 +177,20 @@ function registrar(app, { db, rutas, gestorCsrf, actualizaciones }) {
             db.exec("BEGIN");
 
             db.prepare("UPDATE configuracion SET valor = ? WHERE clave = ?").run(texto, clave);
+
+            // El inicio con Windows no es sólo una preferencia: se aplica al
+            // registro HKCU\Run en la misma transacción. Si falla, se revierte
+            // la BD para que el panel no diga que está activo cuando no lo está.
+            let inicioWindows = null;
+            let advertenciaInicio = null;
+            if (clave === "DESKTOP_START_MODE") {
+                const aplicado = autostartWindows.aplicar(texto);
+                if (!aplicado.ok && aplicado.soportado) {
+                    throw new Error(t("err.inicio_registro", { detalle: aplicado.motivo || "" }));
+                }
+                if (!aplicado.soportado) advertenciaInicio = t("cfg.inicio.no_windows");
+                inicioWindows = { ...autostartWindows.estado(), guardado: texto };
+            }
 
             // Sincronización por convención de nombres (sin listas fijas):
             // al cambiar X_PORT, si existe X_URL, se le cambia solo el puerto
@@ -197,7 +236,13 @@ function registrar(app, { db, rutas, gestorCsrf, actualizaciones }) {
             db.exec("COMMIT");
             if (CLAVES_ACTUALIZACIONES.has(clave)) actualizaciones?.invalidar?.();
             if (clave === "ZONA_HORARIA") fechas.configurarZona(texto);
-            res.json({ ok: true, sincronizadas, accionesActualizadas });
+            res.json({
+                ok: true,
+                sincronizadas,
+                accionesActualizadas,
+                ...(advertenciaInicio ? { advertencia: advertenciaInicio } : {}),
+                ...(inicioWindows ? { inicioWindows } : {}),
+            });
         } catch (error) {
             try { db.exec("ROLLBACK"); } catch {}
             res.status(500).json({ error: t("err.guardar_detalle", { detalle: error.message }) });

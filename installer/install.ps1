@@ -1,5 +1,5 @@
-﻿﻿# ============================================================
-#  VEXI - Instalador grafico (WPF) — v2 multiidioma con selector
+﻿# ============================================================
+#  VEXI - Instalador grafico (WPF) - v2 multiidioma con selector
 # ============================================================
 param([switch]$Auto)
 
@@ -8,24 +8,11 @@ $esAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIden
 if (-not $esAdmin -and $PSCommandPath) {
     try {
         $exePS = (Get-Process -Id $PID).Path
-        $a = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$PSCommandPath`""
+        $a = "-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$PSCommandPath`""
         if ($Auto) { $a += " -Auto" }
         Start-Process -FilePath $exePS -ArgumentList $a -Verb RunAs -WindowStyle Hidden
         exit
-    } catch {
-        # Cancelar el UAC no puede dejar el instalador corriendo sin permisos:
-        # msiexec fallaría después sin explicación y parecería que "no abre".
-        try {
-            Add-Type -AssemblyName PresentationFramework
-            [System.Windows.MessageBox]::Show("Se cancelo el permiso de administrador. El instalador se detiene.", "Vexi - Instalador", "OK", "Warning") | Out-Null
-        } catch { }
-        try {
-            $dirLog = Join-Path (Split-Path -Parent $PSScriptRoot) "installer\logs"
-            if (-not (Test-Path $dirLog)) { New-Item -ItemType Directory -Path $dirLog -Force | Out-Null }
-            Add-Content -Path (Join-Path $dirLog "installer.log") -Value ("[{0}] [WARN] UAC cancelado: se detiene el instalador." -f (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")) -Encoding UTF8
-        } catch { }
-        exit 2
-    }
+    } catch { }   # si cancelan el UAC seguimos sin admin
 }
 
 # --- Si algo falla con la consola oculta, mostrarlo en una ventana ---
@@ -62,20 +49,21 @@ $ErrorActionPreference = 'Stop'
 function Get-T-ES {
     return @{
         WindowTitle          = "Vexi - Instalador"
-        HeaderTitle          = "Vexi - Instalador"
+        HeaderTitle          = "Instalador"
         HeaderSub            = "Preparamos todo lo necesario para que Vexi funcione en tu PC."
-        StatusTitle          = "ESTADO DEL SISTEMA"
+        StatusTitle          = "Estado del sistema"
+        StatusSub            = "{0} de 3 componentes instalados"
         Verifying            = "Verificando..."
         NotInstalled         = "No instalado"
-        ModeTitle            = "COMO QUERES INSTALAR?"
+        ModeTitle            = "Como queres instalar?"
         ModeSub              = "Elegi un modo. Podes cancelar antes de empezar."
         AutoTitle            = "Automatico"
         AutoSub              = "instala todo lo que falte"
         CustomTitle          = "Personalizado"
         CustomSub            = "te pregunto componente por componente"
         Preparing            = "Preparando..."
-        ToggleHide           = "[ - ]  Ocultar detalles"
-        ToggleShow           = "[ + ]  Mostrar detalles"
+        ToggleHide           = "Ocultar detalles"
+        ToggleShow           = "Mostrar detalles"
         FooterReady          = "Listo para empezar."
         FooterInstalling     = "Instalacion en curso..."
         FooterCustom         = "Instalacion personalizada..."
@@ -85,7 +73,7 @@ function Get-T-ES {
         BtnExitNoOpen        = "Salir sin abrir"
         BtnOpen              = "Abrir Vexi"
         AllSet               = "Todo listo!"
-        AllSetSub            = "Vexi quedo preparado. Ahora abrimos el panel para crear la base de datos."
+        AllSetSub            = "Vexi quedo preparado. Vexi.exe crea la base de datos si falta y abre el panel."
         WithWarnings         = "Terminamos con avisos"
         WithWarningsSub      = "{0} componente(s) no se completaron. Podes seguir igual, o revisar el log."
         SummaryHeader        = "-------- Resumen --------"
@@ -110,6 +98,18 @@ function Get-T-ES {
         ReadyLog             = "Listo. Elegi un modo arriba."
         UnexpectedError      = "Error inesperado: {0}"
         NodeAlreadyOk        = "Node.js ya estaba instalado"
+        NodeOldVersion       = "Node.js {0} es anterior a 24; se instalara v24.10.0"
+        WebViewInstalling    = "Instalando WebView2 Runtime..."
+        WebViewDownloading   = "Descargando WebView2 Runtime..."
+        WebViewAlreadyOk     = "WebView2 Runtime ya estaba instalado"
+        WebViewInstalled     = "WebView2 Runtime instalado"
+        WebViewNotDetected   = "WebView2 Runtime: no se detecto tras la instalacion"
+        VoiceModelInstalling = "Descargando voz Piper es_MX-claude-high (63 MB)..."
+        VoiceModelDownloading = "Descargando modelos de voz..."
+        VoiceModelAlreadyOk  = "La voz Piper ya estaba instalada"
+        VoiceModelInstalled  = "Voz Piper instalada"
+        VoiceModelSkip       = "Voz Piper no descargada. La voz no funcionara hasta instalarla."
+        HashMismatch         = "Descarga de {0} rechazada: el SHA-256 no coincide."
         PythonAlreadyOk      = "Python ya estaba instalado"
         OllamaAlreadyOk      = "Ollama ya estaba instalado"
         NodeInstalled        = "Node.js {0} instalado"
@@ -174,20 +174,21 @@ function Get-T-ES {
 function Get-T-EN {
     return @{
         WindowTitle          = "Vexi - Installer"
-        HeaderTitle          = "Vexi - Installer"
+        HeaderTitle          = "Installer"
         HeaderSub            = "We set up everything Vexi needs on your PC."
-        StatusTitle          = "SYSTEM STATUS"
+        StatusTitle          = "System status"
+        StatusSub            = "{0} of 3 components installed"
         Verifying            = "Checking..."
         NotInstalled         = "Not installed"
-        ModeTitle            = "HOW DO YOU WANT TO INSTALL?"
+        ModeTitle            = "How do you want to install?"
         ModeSub              = "Pick a mode. You can cancel before starting."
         AutoTitle            = "Automatic"
         AutoSub              = "installs whatever is missing"
         CustomTitle          = "Custom"
         CustomSub            = "asks you component by component"
         Preparing            = "Preparing..."
-        ToggleHide           = "[ - ]  Hide details"
-        ToggleShow           = "[ + ]  Show details"
+        ToggleHide           = "Hide details"
+        ToggleShow           = "Show details"
         FooterReady          = "Ready to start."
         FooterInstalling     = "Installation in progress..."
         FooterCustom         = "Custom installation..."
@@ -197,7 +198,7 @@ function Get-T-EN {
         BtnExitNoOpen        = "Exit without opening"
         BtnOpen              = "Open Vexi"
         AllSet               = "All set!"
-        AllSetSub            = "Vexi is ready. Opening the panel now so you can create the database."
+        AllSetSub            = "Vexi is ready. Vexi.exe creates the database if missing and opens the panel."
         WithWarnings         = "Done with warnings"
         WithWarningsSub      = "{0} component(s) were not completed. You can still continue, or check the log."
         SummaryHeader        = "-------- Summary --------"
@@ -222,6 +223,18 @@ function Get-T-EN {
         ReadyLog             = "Ready. Pick a mode above."
         UnexpectedError      = "Unexpected error: {0}"
         NodeAlreadyOk        = "Node.js already installed"
+        NodeOldVersion       = "Node.js {0} is older than 24; installing v24.10.0"
+        WebViewInstalling    = "Installing WebView2 Runtime..."
+        WebViewDownloading   = "Downloading WebView2 Runtime..."
+        WebViewAlreadyOk     = "WebView2 Runtime already installed"
+        WebViewInstalled     = "WebView2 Runtime installed"
+        WebViewNotDetected   = "WebView2 Runtime: not detected after installation"
+        VoiceModelInstalling = "Downloading Piper voice es_MX-claude-high (63 MB)..."
+        VoiceModelDownloading = "Downloading voice models..."
+        VoiceModelAlreadyOk  = "Piper voice already installed"
+        VoiceModelInstalled  = "Piper voice installed"
+        VoiceModelSkip       = "Piper voice not downloaded. Voice will not work until it is installed."
+        HashMismatch         = "Download of {0} rejected: SHA-256 mismatch."
         PythonAlreadyOk      = "Python already installed"
         OllamaAlreadyOk      = "Ollama already installed"
         NodeInstalled        = "Node.js {0} installed"
@@ -291,9 +304,9 @@ if ($env:VEXI_HOME -and (Test-Path (Join-Path $env:VEXI_HOME "rutas.js"))) {
 } elseif ($env:JARVIS_HOME -and (Test-Path (Join-Path $env:JARVIS_HOME "rutas.js"))) {
     $VEXI_ROOT = $env:JARVIS_HOME
 } else {
-    # $PSScriptRoot es <raiz>\installer. Un nivel arriba está rutas.js.
+    # $PSScriptRoot es <raiz>\installer. Un nivel arriba esta rutas.js.
     # Usar dos Split-Path sobre $PSCommandPath daba "C:\" al ejecutar el
-    # duplicado de la raíz, rompiendo logs, npm install y "Abrir Vexi".
+    # duplicado de la raiz, rompiendo logs, npm install y "Abrir Vexi".
     $desdeScript = Split-Path -Parent $PSScriptRoot
     if ($desdeScript -and (Test-Path (Join-Path $desdeScript "rutas.js"))) {
         $VEXI_ROOT = $desdeScript
@@ -330,39 +343,53 @@ function Write-Log {
 }
 
 # ============================================================
-# XAML — con botones de idioma en el header
+# XAML - con botones de idioma en el header
 # ============================================================
 $XAML = @"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Vexi - Instalador"
-        Width="800" Height="690"
+        Width="900" Height="800"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="CanMinimize" FontFamily="Segoe UI"
         UseLayoutRounding="True" SnapsToDevicePixels="True">
   <Window.Resources>
-    <SolidColorBrush x:Key="BgCanvas" Color="#0d0d12"/>
-    <SolidColorBrush x:Key="BgCard" Color="#15151c"/>
-    <SolidColorBrush x:Key="BgFill" Color="#1c1c26"/>
-    <SolidColorBrush x:Key="Border" Color="#24242f"/>
-    <SolidColorBrush x:Key="BorderStrong" Color="#383848"/>
-    <SolidColorBrush x:Key="Text" Color="#f4f4f8"/>
-    <SolidColorBrush x:Key="TextMuted" Color="#b0b0c0"/>
-    <SolidColorBrush x:Key="TextFaint" Color="#7e7e92"/>
-    <SolidColorBrush x:Key="Accent" Color="#9fa0fc"/>
-    <SolidColorBrush x:Key="AccentStrong" Color="#7d7ef0"/>
-    <SolidColorBrush x:Key="OnAccent" Color="#0d0d12"/>
+    <SolidColorBrush x:Key="BgCanvas" Color="#0b0b10"/>
+    <SolidColorBrush x:Key="BgCard" Color="#111118"/>
+    <SolidColorBrush x:Key="BgFill" Color="#181821"/>
+    <SolidColorBrush x:Key="Border" Color="#22222c"/>
+    <SolidColorBrush x:Key="BorderStrong" Color="#33333f"/>
+    <SolidColorBrush x:Key="Text" Color="#f3f3f7"/>
+    <SolidColorBrush x:Key="TextMuted" Color="#a6a6b8"/>
+    <SolidColorBrush x:Key="TextFaint" Color="#70708a"/>
+    <SolidColorBrush x:Key="Accent" Color="#a5a6f7"/>
+    <SolidColorBrush x:Key="AccentStrong" Color="#8e90ee"/>
+    <SolidColorBrush x:Key="OnAccent" Color="#12121c"/>
     <SolidColorBrush x:Key="Ok" Color="#4ade80"/>
+    <SolidColorBrush x:Key="OkBg" Color="#0f2a1c"/>
+    <SolidColorBrush x:Key="OkBorder" Color="#1f6b45"/>
     <SolidColorBrush x:Key="Warn" Color="#fbbf24"/>
+    <SolidColorBrush x:Key="WarnBg" Color="#2a210c"/>
+    <SolidColorBrush x:Key="WarnBorder" Color="#6b4f12"/>
     <SolidColorBrush x:Key="Err" Color="#f87171"/>
-    <SolidColorBrush x:Key="LogBg" Color="#09090c"/>
-    <LinearGradientBrush x:Key="AccentGrad" StartPoint="0,0" EndPoint="1,1">
-      <GradientStop Color="#8f90ff" Offset="0"/>
-      <GradientStop Color="#b58cff" Offset="1"/>
-    </LinearGradientBrush>
+    <SolidColorBrush x:Key="LogBg" Color="#08080c"/>
 
-    <!-- Selector de idioma -->
+    <Style x:Key="Card" TargetType="Border">
+      <Setter Property="Background" Value="{StaticResource BgCard}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource Border}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="14"/>
+    </Style>
+    <Style x:Key="IconTile" TargetType="Border">
+      <Setter Property="Width" Value="36"/>
+      <Setter Property="Height" Value="36"/>
+      <Setter Property="CornerRadius" Value="9"/>
+      <Setter Property="Background" Value="{StaticResource BgFill}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource BorderStrong}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+
     <Style x:Key="LangBtn" TargetType="Button">
       <Setter Property="Width" Value="34"/>
       <Setter Property="Height" Value="22"/>
@@ -376,16 +403,14 @@ $XAML = @"
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border Background="{TemplateBinding Background}" CornerRadius="6">
+            <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="0">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
       <Style.Triggers>
-        <Trigger Property="IsMouseOver" Value="True">
-          <Setter Property="Foreground" Value="{StaticResource Text}"/>
-        </Trigger>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{StaticResource Text}"/></Trigger>
       </Style.Triggers>
     </Style>
     <Style x:Key="LangBtnActive" TargetType="Button" BasedOn="{StaticResource LangBtn}">
@@ -393,12 +418,11 @@ $XAML = @"
       <Setter Property="Foreground" Value="{StaticResource OnAccent}"/>
     </Style>
 
-    <!-- Tarjetas de modo -->
     <Style x:Key="ModePrimary" TargetType="Button">
-      <Setter Property="Background" Value="{StaticResource AccentGrad}"/>
+      <Setter Property="Background" Value="{StaticResource Accent}"/>
       <Setter Property="Foreground" Value="{StaticResource OnAccent}"/>
       <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="Padding" Value="20,16"/>
+      <Setter Property="Padding" Value="20,15"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Template">
         <Setter.Value>
@@ -410,16 +434,16 @@ $XAML = @"
         </Setter.Value>
       </Setter>
       <Style.Triggers>
-        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Opacity" Value="0.92"/></Trigger>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{StaticResource AccentStrong}"/></Trigger>
         <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/><Setter Property="Cursor" Value="Arrow"/></Trigger>
       </Style.Triggers>
     </Style>
     <Style x:Key="ModeSecondary" TargetType="Button">
-      <Setter Property="Background" Value="{StaticResource BgFill}"/>
+      <Setter Property="Background" Value="Transparent"/>
       <Setter Property="Foreground" Value="{StaticResource Text}"/>
-      <Setter Property="BorderBrush" Value="{StaticResource Border}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource BorderStrong}"/>
       <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="Padding" Value="20,16"/>
+      <Setter Property="Padding" Value="20,15"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Template">
         <Setter.Value>
@@ -431,17 +455,16 @@ $XAML = @"
         </Setter.Value>
       </Setter>
       <Style.Triggers>
-        <Trigger Property="IsMouseOver" Value="True"><Setter Property="BorderBrush" Value="{StaticResource Accent}"/></Trigger>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{StaticResource BgFill}"/><Setter Property="BorderBrush" Value="{StaticResource Accent}"/></Trigger>
         <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/><Setter Property="Cursor" Value="Arrow"/></Trigger>
       </Style.Triggers>
     </Style>
 
-    <!-- Botones del pie -->
     <Style x:Key="BtnPrimary" TargetType="Button">
-      <Setter Property="Background" Value="{StaticResource AccentGrad}"/>
+      <Setter Property="Background" Value="{StaticResource Accent}"/>
       <Setter Property="Foreground" Value="{StaticResource OnAccent}"/>
       <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="Padding" Value="22,9"/>
+      <Setter Property="Padding" Value="22,10"/>
       <Setter Property="FontSize" Value="13"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Cursor" Value="Hand"/>
@@ -455,7 +478,7 @@ $XAML = @"
         </Setter.Value>
       </Setter>
       <Style.Triggers>
-        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Opacity" Value="0.92"/></Trigger>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{StaticResource AccentStrong}"/></Trigger>
         <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/><Setter Property="Cursor" Value="Arrow"/></Trigger>
       </Style.Triggers>
     </Style>
@@ -464,7 +487,7 @@ $XAML = @"
       <Setter Property="Foreground" Value="{StaticResource TextMuted}"/>
       <Setter Property="BorderBrush" Value="{StaticResource BorderStrong}"/>
       <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="Padding" Value="20,9"/>
+      <Setter Property="Padding" Value="20,10"/>
       <Setter Property="FontSize" Value="13"/>
       <Setter Property="FontWeight" Value="Medium"/>
       <Setter Property="Cursor" Value="Hand"/>
@@ -483,9 +506,8 @@ $XAML = @"
       </Style.Triggers>
     </Style>
 
-    <!-- Botones de ventana -->
     <Style x:Key="WinBtn" TargetType="Button">
-      <Setter Property="Width" Value="38"/>
+      <Setter Property="Width" Value="36"/>
       <Setter Property="Height" Value="28"/>
       <Setter Property="Margin" Value="2,0,0,0"/>
       <Setter Property="Background" Value="Transparent"/>
@@ -495,7 +517,9 @@ $XAML = @"
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border Background="{TemplateBinding Background}" CornerRadius="6"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+            <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="0">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
@@ -510,24 +534,31 @@ $XAML = @"
     <Border.Effect><DropShadowEffect BlurRadius="26" ShadowDepth="0" Opacity="0.55" Color="#000000"/></Border.Effect>
     <Grid>
       <Grid.RowDefinitions>
-        <RowDefinition Height="46"/>
+        <RowDefinition Height="54"/>
         <RowDefinition Height="Auto"/>
         <RowDefinition Height="Auto"/>
         <RowDefinition Height="Auto"/>
-        <RowDefinition Height="*"/>
+        <RowDefinition x:Name="rowLog" Height="*" MinHeight="60"/>
         <RowDefinition Height="Auto"/>
       </Grid.RowDefinitions>
 
-      <!-- Barra de titulo -->
+      <!-- Barra superior -->
       <Grid Grid.Row="0">
         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
         <Border x:Name="titlebarDrag" Grid.Column="0" Background="Transparent">
-          <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="22,0,0,0">
-            <Border Width="10" Height="10" CornerRadius="5" Background="{StaticResource AccentGrad}" Margin="0,0,10,0"/>
-            <TextBlock x:Name="lblWindowTitle" Text="Vexi - Instalador" FontSize="12" FontWeight="Medium" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="30,0,0,0">
+            <TextBlock Text="vexi" FontSize="22" FontWeight="Light" Foreground="{StaticResource Accent}" Margin="0,-3,12,0"/>
+            <TextBlock Text="/" FontSize="13" Foreground="{StaticResource TextFaint}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+            <TextBlock x:Name="lblWindowTitle" Text="Instalador" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Text}" VerticalAlignment="Center"/>
           </StackPanel>
         </Border>
-        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
+          <Border x:Name="pillStatus" Background="{StaticResource OkBg}" BorderBrush="{StaticResource OkBorder}" BorderThickness="1" CornerRadius="14" Padding="12,5" Margin="0,0,14,0" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal">
+              <Ellipse x:Name="dotStatus" Width="7" Height="7" Fill="{StaticResource Ok}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+              <TextBlock x:Name="lblFooterStatus" Text="Listo para empezar." FontSize="12" Foreground="{StaticResource Ok}"/>
+            </StackPanel>
+          </Border>
           <Border Background="{StaticResource BgCard}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="8" Padding="2" Margin="0,0,10,0">
             <StackPanel Orientation="Horizontal">
               <Button x:Name="btnLangES" Style="{StaticResource LangBtnActive}" Content="ES" ToolTip="Espa&#241;ol"/>
@@ -537,63 +568,94 @@ $XAML = @"
           <Button x:Name="btnWinMin" Style="{StaticResource WinBtn}"><TextBlock Text="&#xE921;" FontFamily="Segoe MDL2 Assets" FontSize="10"/></Button>
           <Button x:Name="btnWinClose" Style="{StaticResource WinBtnClose}"><TextBlock Text="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="10"/></Button>
         </StackPanel>
+        <Border Grid.ColumnSpan="2" VerticalAlignment="Bottom" Height="1" Background="{StaticResource Border}"/>
       </Grid>
 
-      <!-- Encabezado -->
-      <StackPanel Grid.Row="1" Margin="34,8,34,22">
-        <TextBlock x:Name="lblHeaderTitle" Text="Vexi - Instalador" FontSize="28" FontWeight="Bold" Foreground="{StaticResource Text}"/>
-        <TextBlock x:Name="lblHeaderSub" Text="Preparamos todo lo necesario para que Vexi funcione en tu PC." FontSize="13.5" Foreground="{StaticResource TextMuted}" Margin="0,6,0,0" TextWrapping="Wrap"/>
+      <!-- Titulo de pagina -->
+      <StackPanel Grid.Row="1" Margin="34,26,34,22">
+        <TextBlock x:Name="lblHeaderTitle" Text="Instalador" FontSize="32" FontWeight="Bold" Foreground="{StaticResource Text}"/>
+        <TextBlock x:Name="lblHeaderSub" Text="Preparamos todo lo necesario para que Vexi funcione en tu PC." FontSize="14" Foreground="{StaticResource TextMuted}" Margin="0,6,0,0" TextWrapping="Wrap"/>
       </StackPanel>
 
       <!-- Estado del sistema -->
-      <StackPanel Grid.Row="2" Margin="34,0,34,20">
-        <TextBlock x:Name="lblEstadoTitle" Text="ESTADO DEL SISTEMA" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource TextFaint}" Margin="0,0,0,10"/>
-        <Grid>
-          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-          <Border Grid.Column="0" Background="{StaticResource BgCard}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="10" Padding="16,13" Margin="0,0,8,0">
-            <StackPanel Orientation="Horizontal">
-              <Ellipse x:Name="dotNode" Width="9" Height="9" Fill="{StaticResource TextFaint}" VerticalAlignment="Center" Margin="0,0,12,0"/>
-              <StackPanel><TextBlock Text="Node.js" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Text}"/><TextBlock x:Name="lblNode" Text="Verificando..." FontSize="11.5" Foreground="{StaticResource TextMuted}" Margin="0,3,0,0"/></StackPanel>
-            </StackPanel>
-          </Border>
-          <Border Grid.Column="1" Background="{StaticResource BgCard}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="10" Padding="16,13" Margin="4,0,4,0">
-            <StackPanel Orientation="Horizontal">
-              <Ellipse x:Name="dotPython" Width="9" Height="9" Fill="{StaticResource TextFaint}" VerticalAlignment="Center" Margin="0,0,12,0"/>
-              <StackPanel><TextBlock Text="Python" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Text}"/><TextBlock x:Name="lblPython" Text="Verificando..." FontSize="11.5" Foreground="{StaticResource TextMuted}" Margin="0,3,0,0"/></StackPanel>
-            </StackPanel>
-          </Border>
-          <Border Grid.Column="2" Background="{StaticResource BgCard}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="10" Padding="16,13" Margin="8,0,0,0">
-            <StackPanel Orientation="Horizontal">
-              <Ellipse x:Name="dotOllama" Width="9" Height="9" Fill="{StaticResource TextFaint}" VerticalAlignment="Center" Margin="0,0,12,0"/>
-              <StackPanel><TextBlock Text="Ollama" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Text}"/><TextBlock x:Name="lblOllama" Text="Verificando..." FontSize="11.5" Foreground="{StaticResource TextMuted}" Margin="0,3,0,0"/></StackPanel>
-            </StackPanel>
-          </Border>
-        </Grid>
-      </StackPanel>
-
-      <!-- Acciones / progreso / resumen -->
-      <Border Grid.Row="3" Margin="34,0,34,18" Background="{StaticResource BgCard}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="12" Padding="22,20">
+      <Border Grid.Row="2" Style="{StaticResource Card}" Margin="34,0,34,16">
         <StackPanel>
+          <Grid Margin="20,16">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Border Style="{StaticResource IconTile}"><Canvas Width="16" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center"><Path Data="M1.5,8 L4.5,8 L6,4 L9,12 L10.5,8 L14.5,8" Stroke="{StaticResource Accent}" StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" /></Canvas></Border>
+            <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
+              <TextBlock x:Name="lblEstadoTitle" Text="Estado del sistema" FontSize="15" FontWeight="Bold" Foreground="{StaticResource Text}"/>
+              <TextBlock x:Name="lblEstadoSub" Text="" FontSize="12.5" Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
+            </StackPanel>
+          </Grid>
+          <Border Height="1" Background="{StaticResource Border}"/>
+          <Grid Margin="20,0" Height="54">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <Border Style="{StaticResource IconTile}" Width="32" Height="32" CornerRadius="8"><Canvas Width="16" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center"><Path Data="M8,1.5 L13.5,4.75 L13.5,11.25 L8,14.5 L2.5,11.25 L2.5,4.75 Z" Stroke="{StaticResource Accent}" StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" /></Canvas></Border>
+            <TextBlock Grid.Column="1" Text="Node.js" FontSize="14" Foreground="{StaticResource Text}" VerticalAlignment="Center" Margin="14,0,0,0"/>
+            <Border x:Name="badgeNode" Grid.Column="2" Background="{StaticResource BgFill}" BorderBrush="{StaticResource BorderStrong}" BorderThickness="1" CornerRadius="12" Padding="11,4" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal">
+                <Ellipse x:Name="dotNode" Width="7" Height="7" Fill="{StaticResource TextFaint}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBlock x:Name="lblNode" Text="Verificando..." FontSize="12" Foreground="{StaticResource TextMuted}"/>
+              </StackPanel>
+            </Border>
+          </Grid>
+          <Border Height="1" Background="{StaticResource Border}"/>
+          <Grid Margin="20,0" Height="54">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <Border Style="{StaticResource IconTile}" Width="32" Height="32" CornerRadius="8"><Canvas Width="16" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center"><Path Data="M3,5 L7,8.5 L3,12 M9,12 L13,12" Stroke="{StaticResource Accent}" StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" /></Canvas></Border>
+            <TextBlock Grid.Column="1" Text="Python" FontSize="14" Foreground="{StaticResource Text}" VerticalAlignment="Center" Margin="14,0,0,0"/>
+            <Border x:Name="badgePython" Grid.Column="2" Background="{StaticResource BgFill}" BorderBrush="{StaticResource BorderStrong}" BorderThickness="1" CornerRadius="12" Padding="11,4" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal">
+                <Ellipse x:Name="dotPython" Width="7" Height="7" Fill="{StaticResource TextFaint}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBlock x:Name="lblPython" Text="Verificando..." FontSize="12" Foreground="{StaticResource TextMuted}"/>
+              </StackPanel>
+            </Border>
+          </Grid>
+          <Border Height="1" Background="{StaticResource Border}"/>
+          <Grid Margin="20,0" Height="54">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <Border Style="{StaticResource IconTile}" Width="32" Height="32" CornerRadius="8"><Canvas Width="16" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center"><Path Data="M5,5 L11,5 Q12.5,5 12.5,6.5 L12.5,11 Q12.5,12.5 11,12.5 L5,12.5 Q3.5,12.5 3.5,11 L3.5,6.5 Q3.5,5 5,5 Z M8,5 L8,2.5 M6.3,8.5 L6.3,9.2 M9.7,8.5 L9.7,9.2" Stroke="{StaticResource Accent}" StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" /></Canvas></Border>
+            <TextBlock Grid.Column="1" Text="Ollama" FontSize="14" Foreground="{StaticResource Text}" VerticalAlignment="Center" Margin="14,0,0,0"/>
+            <Border x:Name="badgeOllama" Grid.Column="2" Background="{StaticResource BgFill}" BorderBrush="{StaticResource BorderStrong}" BorderThickness="1" CornerRadius="12" Padding="11,4" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal">
+                <Ellipse x:Name="dotOllama" Width="7" Height="7" Fill="{StaticResource TextFaint}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBlock x:Name="lblOllama" Text="Verificando..." FontSize="12" Foreground="{StaticResource TextMuted}"/>
+              </StackPanel>
+            </Border>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- Modo / progreso / resumen -->
+      <Border Grid.Row="3" Style="{StaticResource Card}" Margin="34,0,34,16">
+        <StackPanel Margin="20,18">
           <StackPanel x:Name="panelEleccion">
-            <TextBlock x:Name="lblModoTitle" Text="COMO QUERES INSTALAR?" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource TextFaint}" Margin="0,0,0,6"/>
-            <TextBlock x:Name="lblModoSub" Text="Elegi un modo. Podes cancelar antes de empezar." FontSize="13" Foreground="{StaticResource TextMuted}" Margin="0,0,0,16"/>
+            <Grid Margin="0,0,0,16">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+              <Border Style="{StaticResource IconTile}"><Canvas Width="16" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center"><Path Data="M5,3.5 L12,8 L5,12.5 Z" Stroke="{StaticResource Accent}" StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" /></Canvas></Border>
+              <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
+                <TextBlock x:Name="lblModoTitle" Text="Como queres instalar?" FontSize="15" FontWeight="Bold" Foreground="{StaticResource Text}"/>
+                <TextBlock x:Name="lblModoSub" Text="Elegi un modo. Podes cancelar antes de empezar." FontSize="12.5" Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
+              </StackPanel>
+            </Grid>
             <Grid>
               <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-              <Button x:Name="btnAuto" Grid.Column="0" Style="{StaticResource ModePrimary}" Margin="0,0,8,0">
+              <Button x:Name="btnAuto" Grid.Column="0" Style="{StaticResource ModePrimary}" Margin="0,0,7,0">
                 <StackPanel Orientation="Horizontal">
-                  <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="18" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                  <Canvas Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,14,0"><Path Data="M5,3.5 L12,8 L5,12.5 Z" Stroke="#12121c" StrokeThickness="1.6" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas>
                   <StackPanel>
                     <TextBlock x:Name="txtAutoTitle" Text="Automatico" FontWeight="Bold" FontSize="14"/>
-                    <TextBlock x:Name="txtAutoSub" Text="instala todo lo que falte" FontSize="11.5" Opacity="0.7" Margin="0,3,0,0"/>
+                    <TextBlock x:Name="txtAutoSub" Text="instala todo lo que falte" FontSize="11.5" Opacity="0.65" Margin="0,3,0,0"/>
                   </StackPanel>
                 </StackPanel>
               </Button>
-              <Button x:Name="btnPersonalizado" Grid.Column="1" Style="{StaticResource ModeSecondary}" Margin="8,0,0,0">
+              <Button x:Name="btnPersonalizado" Grid.Column="1" Style="{StaticResource ModeSecondary}" Margin="7,0,0,0">
                 <StackPanel Orientation="Horizontal">
-                  <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="18" VerticalAlignment="Center" Margin="0,0,14,0" Foreground="{StaticResource Accent}"/>
+                  <Canvas Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,14,0"><Path Data="M3,5 L13,5 M3,11 L13,11 M6,3 L6,7 M10,9 L10,13" Stroke="#a5a6f7" StrokeThickness="1.6" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas>
                   <StackPanel>
                     <TextBlock x:Name="txtCustomTitle" Text="Personalizado" FontWeight="Bold" FontSize="14"/>
-                    <TextBlock x:Name="txtCustomSub" Text="te pregunto componente por componente" FontSize="11.5" Opacity="0.6" Margin="0,3,0,0"/>
+                    <TextBlock x:Name="txtCustomSub" Text="te pregunto componente por componente" FontSize="11.5" Opacity="0.65" Margin="0,3,0,0"/>
                   </StackPanel>
                 </StackPanel>
               </Button>
@@ -603,46 +665,47 @@ $XAML = @"
           <StackPanel x:Name="panelProgreso" Visibility="Collapsed">
             <Grid>
               <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-              <TextBlock x:Name="lblPasoActual" Grid.Column="0" Text="Preparando..." FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Text}"/>
+              <TextBlock x:Name="lblPasoActual" Grid.Column="0" Text="Preparando..." FontSize="15" FontWeight="Bold" Foreground="{StaticResource Text}"/>
               <TextBlock x:Name="lblPorcentaje" Grid.Column="1" Text="0%" FontSize="13" Foreground="{StaticResource Accent}" FontFamily="Consolas"/>
             </Grid>
-            <Border Height="8" Background="{StaticResource BgFill}" CornerRadius="4" Margin="0,12,0,0">
-              <Border x:Name="barraProgreso" Background="{StaticResource AccentGrad}" CornerRadius="4" HorizontalAlignment="Left" Width="0"/>
+            <Border Height="6" Background="{StaticResource BgFill}" CornerRadius="3" Margin="0,14,0,0">
+              <Border x:Name="barraProgreso" Background="{StaticResource Accent}" CornerRadius="3" HorizontalAlignment="Left" Width="0"/>
             </Border>
-            <TextBlock x:Name="lblSubtarea" Text="" FontSize="12" Foreground="{StaticResource TextFaint}" Margin="0,10,0,0"/>
+            <TextBlock x:Name="lblSubtarea" Text="" FontSize="12" Foreground="{StaticResource TextFaint}" Margin="0,12,0,0"/>
           </StackPanel>
 
           <StackPanel x:Name="panelResumen" Visibility="Collapsed">
-            <TextBlock x:Name="lblResumenTitulo" Text="Todo listo!" FontSize="20" FontWeight="Bold" Foreground="{StaticResource Text}" Margin="0,0,0,8"/>
+            <TextBlock x:Name="lblResumenTitulo" Text="Todo listo!" FontSize="20" FontWeight="Bold" Foreground="{StaticResource Text}" Margin="0,0,0,6"/>
             <TextBlock x:Name="lblResumenSub" Text="Vexi quedo preparado." FontSize="13" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"/>
           </StackPanel>
         </StackPanel>
       </Border>
 
-      <!-- Registro -->
-      <Grid Grid.Row="4" Margin="34,0,34,16">
-        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-        <Button x:Name="btnToggleLog" Grid.Row="0" HorizontalAlignment="Left" Background="Transparent" BorderThickness="0" Foreground="{StaticResource TextFaint}" FontSize="11.5" Cursor="Hand" Padding="0" Margin="0,0,0,8">
-          <TextBlock x:Name="lblToggleLog" Text="[ - ]  Ocultar detalles"/>
-        </Button>
-        <Border x:Name="panelLog" Grid.Row="1" Background="{StaticResource LogBg}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="10">
-          <ScrollViewer x:Name="scrollLog" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="14,12">
-            <TextBlock x:Name="txtLog" FontFamily="Consolas" FontSize="11.5" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"/>
-          </ScrollViewer>
-        </Border>
-      </Grid>
-
-      <!-- Pie -->
-      <Border Grid.Row="5" Background="{StaticResource BgCard}" BorderBrush="{StaticResource Border}" BorderThickness="0,1,0,0" CornerRadius="0,0,13,13" Padding="34,15">
+      <!-- Detalles -->
+      <Border Grid.Row="4" Style="{StaticResource Card}" Margin="34,0,34,16">
         <Grid>
-          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-          <TextBlock x:Name="lblFooterStatus" Grid.Column="0" Text="Listo para empezar." FontSize="12.5" Foreground="{StaticResource TextFaint}" VerticalAlignment="Center"/>
-          <StackPanel Grid.Column="1" Orientation="Horizontal">
-            <Button x:Name="btnSalir" Style="{StaticResource BtnSecondary}" Margin="0,0,10,0">Salir</Button>
-            <Button x:Name="btnContinuar" Style="{StaticResource BtnPrimary}" IsEnabled="False" Visibility="Collapsed">Abrir Vexi</Button>
-          </StackPanel>
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+          <Grid Grid.Row="0" Margin="20,12">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <Border Style="{StaticResource IconTile}" Width="28" Height="28" CornerRadius="7"><Canvas Width="16" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center"><Path Data="M3,5 L7,8.5 L3,12 M9,12 L13,12" Stroke="{StaticResource Accent}" StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" /></Canvas></Border>
+              <Button x:Name="btnToggleLog" Background="Transparent" BorderThickness="0" Foreground="{StaticResource TextMuted}" FontSize="13" FontWeight="SemiBold" Cursor="Hand" Padding="0" Margin="12,0,0,0" VerticalAlignment="Center">
+                <TextBlock x:Name="lblToggleLog" Text="Ocultar detalles"/>
+              </Button>
+            </StackPanel>
+          </Grid>
+          <Border x:Name="panelLog" Grid.Row="1" Background="{StaticResource LogBg}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="10" Margin="20,0,20,18">
+            <ScrollViewer x:Name="scrollLog" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="14,12">
+              <TextBlock x:Name="txtLog" FontFamily="Consolas" FontSize="11.5" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"/>
+            </ScrollViewer>
+          </Border>
         </Grid>
       </Border>
+
+      <!-- Botones -->
+      <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="34,0,34,24">
+        <Button x:Name="btnSalir" Style="{StaticResource BtnSecondary}" Margin="0,0,10,0">Salir</Button>
+        <Button x:Name="btnContinuar" Style="{StaticResource BtnPrimary}" IsEnabled="False" Visibility="Collapsed">Abrir Vexi</Button>
+      </StackPanel>
     </Grid>
   </Border>
 </Window>
@@ -650,6 +713,8 @@ $XAML = @"
 
 $reader = New-Object System.Xml.XmlNodeReader ([xml]$XAML)
 $window = [Windows.Markup.XamlReader]::Load($reader)
+$areaTrabajo = [System.Windows.SystemParameters]::WorkArea
+if ($window.Height -gt $areaTrabajo.Height) { $window.Height = $areaTrabajo.Height }
 
 # ============================================================
 # FindName
@@ -691,9 +756,16 @@ $txtCustomTitle  = $window.FindName("txtCustomTitle")
 $txtCustomSub    = $window.FindName("txtCustomSub")
 $btnLangES       = $window.FindName("btnLangES")
 $btnLangEN       = $window.FindName("btnLangEN")
+$lblEstadoSub    = $window.FindName("lblEstadoSub")
+$badgeNode       = $window.FindName("badgeNode")
+$badgePython     = $window.FindName("badgePython")
+$badgeOllama     = $window.FindName("badgeOllama")
+$pillStatus      = $window.FindName("pillStatus")
+$dotStatus       = $window.FindName("dotStatus")
+$rowLog          = $window.FindName("rowLog")
 
 # ============================================================
-# Set-Installer-Lang — cambia el idioma en caliente
+# Set-Installer-Lang - cambia el idioma en caliente
 # ============================================================
 function Set-Installer-Lang {
     param([string]$lang)
@@ -723,7 +795,7 @@ function Set-Installer-Lang {
     return $cambio
 }
 # ============================================================
-# Detección inicial
+# Deteccion inicial
 # ============================================================
 $langInicial = "es"
 if ($env:VEXI_LANG) {
@@ -737,11 +809,77 @@ if ($env:VEXI_LANG) {
 Set-Installer-Lang $langInicial | Out-Null
 
 # ============================================================
-# Apply-Language — aplica textos a los controles XAML
+# Textos dinámicos: se guarda la CLAVE del diccionario, no el literal.
+# Así Apply-Language puede repintarlos al cambiar de idioma aunque la
+# instalación ya esté en marcha (antes el pie y "Salir" se congelaban).
+# ============================================================
+$script:pasoClave    = "Preparing"
+$script:pasoSub      = ""
+$script:pasoSubClave = ""
+$script:footerClave  = "ready"
+$script:footerDato   = $null
+$script:salirClave   = "exit"
+$script:resumenClave = ""
+$script:resumenDato  = 0
+
+function Repintar-Paso {
+    $lblPasoActual.Text = $script:T.$script:pasoClave
+    if ($script:pasoSubClave) { $lblSubtarea.Text = $script:T.$script:pasoSubClave }
+    else { $lblSubtarea.Text = $script:pasoSub }
+}
+function Repintar-Footer {
+    switch ($script:footerClave) {
+        "installing" { $lblFooterStatus.Text = $script:T.FooterInstalling }
+        "custom"     { $lblFooterStatus.Text = $script:T.FooterCustom }
+        "done"       { $lblFooterStatus.Text = $script:T.FooterDone }
+        "warnings"   { $lblFooterStatus.Text = ($script:T.FooterWarnings -f $script:footerDato) }
+        default      { $lblFooterStatus.Text = $script:T.FooterReady }
+    }
+}
+function Repintar-Salir {
+    if ($script:salirClave -eq "exit_no_open") { $btnSalir.Content = $script:T.BtnExitNoOpen }
+    else { $btnSalir.Content = $script:T.BtnExit }
+}
+function Repintar-Resumen {
+    if (-not $script:resumenClave) { return }
+    if ($script:resumenClave -eq "warnings") {
+        $lblResumenTitulo.Text = $script:T.WithWarnings
+        $lblResumenSub.Text    = ($script:T.WithWarningsSub -f $script:resumenDato)
+    } else {
+        $lblResumenTitulo.Text = $script:T.AllSet
+        $lblResumenSub.Text    = $script:T.AllSetSub
+    }
+}
+function Set-Paso-Clave { param([string]$Clave, [string]$Subtarea = "")
+    $script:pasoClave = $Clave
+    # Si el subtítulo llega como clave del diccionario, se guarda la clave;
+    # si es texto dinámico ("carpeta (1/3)"), se guarda tal cual.
+    if ($Subtarea -and $script:T.ContainsKey($Subtarea)) {
+        $script:pasoSubClave = $Subtarea; $script:pasoSub = ""
+    } else {
+        $script:pasoSubClave = ""; $script:pasoSub = $Subtarea
+    }
+    Repintar-Paso; Update-UI
+}
+function Set-Footer-Clave { param([string]$Clave, $Dato = $null)
+    $script:footerClave = $Clave; $script:footerDato = $Dato
+    Repintar-Footer; Update-UI
+}
+function Set-Salir-Clave { param([string]$Clave)
+    $script:salirClave = $Clave
+    Repintar-Salir
+}
+function Set-Resumen-Clave { param([string]$Clave, $Dato = 0)
+    $script:resumenClave = $Clave; $script:resumenDato = $Dato
+    Repintar-Resumen
+}
+
+# ============================================================
+# Apply-Language - aplica textos a los controles XAML
 # ============================================================
 function Apply-Language {
     $window.Title = $script:T.WindowTitle
-    $lblWindowTitle.Text  = $script:T.WindowTitle
+    $lblWindowTitle.Text  = $script:T.HeaderTitle
     $lblHeaderTitle.Text  = $script:T.HeaderTitle
     $lblHeaderSub.Text    = $script:T.HeaderSub
     $lblEstadoTitle.Text  = $script:T.StatusTitle
@@ -753,17 +891,18 @@ function Apply-Language {
     $txtCustomSub.Text    = $script:T.CustomSub
     $lblToggleLog.Text    = if ($script:logVisible) { $script:T.ToggleHide } else { $script:T.ToggleShow }
     $btnContinuar.Content = $script:T.BtnOpen
-    if (-not $script:enEjecucion) {
-        $lblFooterStatus.Text = $script:T.FooterReady
-        $btnSalir.Content     = $script:T.BtnExit
-    }
+    Repintar-Paso
+    Repintar-Footer
+    Repintar-Salir
+    Repintar-Resumen
+    if (Get-Command PintarDeteccion -ErrorAction SilentlyContinue) { PintarDeteccion }
 }
 
 $script:logVisible = $true
 Apply-Language
 
 # ============================================================
-# Resto del código
+# Resto del codigo
 # ============================================================
 function Update-UI {
     try {
@@ -785,7 +924,6 @@ function Add-LogLine {
     Update-UI
 }
 
-function Set-Paso { param([string]$Texto, [string]$Subtarea = "") $lblPasoActual.Text = $Texto; $lblSubtarea.Text = $Subtarea; Update-UI }
 function Set-Progreso { param([int]$Porcentaje)
     $pct = [Math]::Max(0, [Math]::Min(100, $Porcentaje))
     $lblPorcentaje.Text = "$pct%"
@@ -793,12 +931,16 @@ function Set-Progreso { param([int]$Porcentaje)
     if ($anchoTotal -gt 0) { $barraProgreso.Width = $anchoTotal * ($pct / 100) } else { $barraProgreso.Width = 0 }
     Update-UI
 }
-function Set-Footer { param([string]$Texto) $lblFooterStatus.Text = $Texto; Update-UI }
 
 $btnToggleLog.Add_Click({
     $script:logVisible = -not $script:logVisible
-    if ($script:logVisible) { $panelLog.Visibility = "Visible"; $lblToggleLog.Text = $script:T.ToggleHide }
-    else { $panelLog.Visibility = "Collapsed"; $lblToggleLog.Text = $script:T.ToggleShow }
+    if ($script:logVisible) {
+        $panelLog.Visibility = "Visible"; $lblToggleLog.Text = $script:T.ToggleHide
+        $rowLog.Height = [System.Windows.GridLength]::new(1, [System.Windows.GridUnitType]::Star)
+    } else {
+        $panelLog.Visibility = "Collapsed"; $lblToggleLog.Text = $script:T.ToggleShow
+        $rowLog.Height = [System.Windows.GridLength]::Auto
+    }
 })
 
 function Actualizar-Path {
@@ -819,7 +961,17 @@ function Buscar-Ejecutable {
 function Detectar-Node {
     $rutas = @("$env:ProgramFiles\nodejs\node.exe", "${env:ProgramFiles(x86)}\nodejs\node.exe", "$env:LOCALAPPDATA\Programs\nodejs\node.exe")
     $node = Buscar-Ejecutable "node" $rutas
-    if ($node) { $Estado.NodePath = $node; $Estado.NodeVersion = & $node --version 2>$null; return $true }
+    if ($node) {
+        $version = (& $node --version 2>$null | Select-Object -First 1)
+        # database/db.js usa node:sqlite: Node 20/22 responde --version pero
+        # no puede abrir el panel. Sólo cuenta como instalado si es >= 24.
+        $mayor = 0
+        if ("$version" -match '^v?(\d+)') { $mayor = [int]$Matches[1] }
+        if ($mayor -ge 24) {
+            $Estado.NodePath = $node; $Estado.NodeVersion = $version; return $true
+        }
+        if ($version) { Add-LogLine ($script:T.NodeOldVersion -f $version) "warn" }
+    }
     return $false
 }
 
@@ -833,7 +985,6 @@ function Detectar-Python {
         }
     }
     $rutas += @("$env:ProgramFiles\Python313\python.exe", "$env:ProgramFiles\Python312\python.exe", "$env:ProgramFiles\Python311\python.exe")
-    foreach ($n in 310..320) { $rutas += "$env:ProgramFiles\Python$n\python.exe" }
     $py = Buscar-Ejecutable "python" $rutas
     if (-not $py) { $py = Buscar-Ejecutable "python3" $rutas }
     if ($py) {
@@ -851,60 +1002,78 @@ function Detectar-Ollama {
     return $false
 }
 
+function Detectar-WebView2 {
+    $guid = "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+    $claves = @(
+        "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\$guid",
+        "HKLM:\SOFTWARE\Microsoft\EdgeUpdate\Clients\$guid",
+        "HKCU:\SOFTWARE\Microsoft\EdgeUpdate\Clients\$guid"
+    )
+    foreach ($clave in $claves) {
+        try {
+            $prop = Get-ItemProperty -Path $clave -Name pv -ErrorAction Stop
+            if ($prop.pv) { return $true }
+        } catch { }
+    }
+    return $false
+}
+
+function Set-Badge {
+    param($Badge, $Dot, $Label, [bool]$Ok, [string]$Texto)
+    if ($Ok) {
+        $Badge.Background = $window.FindResource("OkBg");   $Badge.BorderBrush = $window.FindResource("OkBorder")
+        $Dot.Fill = $window.FindResource("Ok");             $Label.Foreground = $window.FindResource("Ok")
+    } else {
+        $Badge.Background = $window.FindResource("WarnBg"); $Badge.BorderBrush = $window.FindResource("WarnBorder")
+        $Dot.Fill = $window.FindResource("Warn");           $Label.Foreground = $window.FindResource("Warn")
+    }
+    $Label.Text = $Texto
+}
+
 function PintarDeteccion {
-    if ($Estado.NodePath) { $dotNode.Fill = $window.FindResource("Ok"); $lblNode.Text = "v$($Estado.NodeVersion -replace '^v','')" } else { $dotNode.Fill = $window.FindResource("TextFaint"); $lblNode.Text = $script:T.NotInstalled }
-    if ($Estado.PythonPath) { $dotPython.Fill = $window.FindResource("Ok"); $lblPython.Text = "$($Estado.PythonVersion)" } else { $dotPython.Fill = $window.FindResource("TextFaint"); $lblPython.Text = $script:T.NotInstalled }
-    if ($Estado.OllamaPath) { $dotOllama.Fill = $window.FindResource("Ok"); $lblOllama.Text = "$($Estado.OllamaVersion)" } else { $dotOllama.Fill = $window.FindResource("TextFaint"); $lblOllama.Text = $script:T.NotInstalled }
+    $n = 0
+    if ($Estado.NodePath)   { $n++; Set-Badge $badgeNode $dotNode $lblNode $true ("v" + ("$($Estado.NodeVersion)" -replace '^v','')) }
+    else                    { Set-Badge $badgeNode $dotNode $lblNode $false $script:T.NotInstalled }
+    if ($Estado.PythonPath) { $n++; Set-Badge $badgePython $dotPython $lblPython $true "$($Estado.PythonVersion)" }
+    else                    { Set-Badge $badgePython $dotPython $lblPython $false $script:T.NotInstalled }
+    if ($Estado.OllamaPath) { $n++; Set-Badge $badgeOllama $dotOllama $lblOllama $true "$($Estado.OllamaVersion)" }
+    else                    { Set-Badge $badgeOllama $dotOllama $lblOllama $false $script:T.NotInstalled }
+    $lblEstadoSub.Text = ($script:T.StatusSub -f $n)
     Update-UI
 }
 
 function Fijar-VariablesEntorno {
-    # El launcher Tauri y los servicios leen VEXI_*_PATH desde el entorno.
-    # Persistirlas a nivel User las deja disponibles en futuros inicios;
-    # fijarlas en $env: las hace heredables por el Vexi.exe que abrimos
-    # justo después (SetEnvironmentVariable User no alcanza al hijo actual).
-    $pares = @{
-        VEXI_HOME        = $VEXI_ROOT
+    # Sólo VEXI_HOME y OLLAMA_MODELS se persisten a nivel User: son rutas
+    # dentro de la carpeta que se mueve. Las rutas a node/python/ollama NO
+    # se guardan en el perfil, porque al copiar la carpeta a otro equipo
+    # quedarían apuntando a binarios de la máquina anterior. Se fijan sólo
+    # en $env: para el Vexi.exe que abrimos a continuación; en el próximo
+    # inicio el launcher y rutas.js las descubren por PATH/Program Files.
+    $pares = @{ VEXI_HOME = $VEXI_ROOT }
+    $binarios = @{
         VEXI_NODE_PATH   = $Estado.NodePath
         VEXI_PYTHON_PATH = $Estado.PythonPath
         VEXI_OLLAMA_PATH = $Estado.OllamaPath
     }
 
-    # Modelos dentro de la carpeta portable. Una ruta heredada de OTRA
-    # instalación (p. ej. OTRA_RAIZ\data\ollama\models) no se respeta: dejaría
-    # los modelos fuera de la carpeta que se va a compartir. No se mueve ni
-    # borra nada del usuario; sólo se deja de persistir esa variable.
+    # Modelos dentro de la carpeta portable. Si el usuario ya tiene modelos
+    # en %USERPROFILE%\.ollama\models, NO los movemos ni los escondemos.
     $modelosPortables = Join-Path $VEXI_ROOT "data\ollama\models"
     $modelosPerfil = Join-Path $env:USERPROFILE ".ollama\models"
     $modelosActuales = [Environment]::GetEnvironmentVariable("OLLAMA_MODELS", "User")
     if (-not $modelosActuales) { $modelosActuales = $env:OLLAMA_MODELS }
-
-    $esPortable = $false
-    if ($modelosActuales) {
-        try {
-            $raizPortable = [IO.Path]::GetFullPath((Join-Path $VEXI_ROOT "data")).TrimEnd('\') + '\'
-            $fullModelos = [IO.Path]::GetFullPath($modelosActuales)
-            $esPortable = $fullModelos.StartsWith($raizPortable, [StringComparison]::OrdinalIgnoreCase)
-        } catch { $esPortable = $false }
-    }
     if ($modelosActuales -and -not (Test-Path $modelosActuales)) {
-        # Ruta inexistente: dejar de persistirla.
+        # Ruta de una ubicacion anterior: dejar de persistirla.
         try { [Environment]::SetEnvironmentVariable("OLLAMA_MODELS", $null, "User") } catch { }
         Remove-Item -Path "env:OLLAMA_MODELS" -ErrorAction SilentlyContinue
         $modelosActuales = $null
     }
-    if ($modelosActuales -and $esPortable) {
+    if ($modelosActuales -and (Test-Path $modelosActuales)) {
         $pares.OLLAMA_MODELS = $modelosActuales
-    } elseif ($modelosActuales) {
-        Write-Log "OLLAMA_MODELS apuntaba fuera de esta instalacion ($modelosActuales): se ignora sin mover archivos."
-        try { [Environment]::SetEnvironmentVariable("OLLAMA_MODELS", $null, "User") } catch { }
-        Remove-Item -Path "env:OLLAMA_MODELS" -ErrorAction SilentlyContinue
-        $modelosActuales = $null
-    }
-    if (-not $modelosActuales -and (Test-Path (Join-Path $modelosPerfil "manifests")) -and
-        -not (Test-Path (Join-Path $modelosPortables "manifests"))) {
+    } elseif ((Test-Path (Join-Path $modelosPerfil "manifests")) -and
+              -not (Test-Path (Join-Path $modelosPortables "manifests"))) {
         Write-Log "Modelos Ollama existentes en el perfil: se respetan."
-    } elseif (-not $modelosActuales) {
+    } else {
         New-Item -ItemType Directory -Force -Path $modelosPortables | Out-Null
         $pares.OLLAMA_MODELS = $modelosPortables
     }
@@ -914,6 +1083,16 @@ function Fijar-VariablesEntorno {
         if (-not $valor) { continue }
         try { [Environment]::SetEnvironmentVariable($clave, $valor, "User") } catch { }
         Set-Item -Path "env:$clave" -Value $valor
+    }
+    foreach ($clave in $binarios.Keys) {
+        $valor = $binarios[$clave]
+        if ($valor -and (Test-Path $valor)) {
+            Set-Item -Path "env:$clave" -Value $valor
+        } else {
+            # Valor heredado de otro equipo: dejar de usarlo ya.
+            try { [Environment]::SetEnvironmentVariable($clave, $null, "User") } catch { }
+            Remove-Item -Path "env:$clave" -ErrorAction SilentlyContinue
+        }
     }
 }
 
@@ -972,28 +1151,55 @@ function Ejecutar-Proceso {
     return $code
 }
 
+function Obtener-Hash-Archivo {
+    param([string]$Ruta)
+    try { return (Get-FileHash -Algorithm SHA256 -LiteralPath $Ruta).Hash.ToLowerInvariant() }
+    catch { return $null }
+}
+
 function Descargar-Archivo {
-    param([string]$Url, [string]$Destino, [string]$Nombre)
+    param([string]$Url, [string]$Destino, [string]$Nombre, [string]$Sha256 = $null)
     Add-LogLine "Downloading $Nombre..." "step"
-    $prev = $ProgressPreference
+    $prev = $ProgressPreference; $ProgressPreference = 'SilentlyContinue'
     try {
-        $ProgressPreference = 'SilentlyContinue'
-        Invoke-WebRequest -Uri $Url -OutFile $Destino -UseBasicParsing
-        return $true
-    } catch {
-        Add-LogLine ($script:T.DownloadFailGeneric -f $Nombre, $_.Exception.Message) "err"; return $false
-    } finally {
-        $ProgressPreference = $prev
-    }
+        for ($intento = 1; $intento -le 3; $intento++) {
+            try {
+                Invoke-WebRequest -Uri $Url -OutFile $Destino -UseBasicParsing -TimeoutSec 300
+                if ((Test-Path $Destino) -and ((Get-Item $Destino).Length -gt 0)) {
+                    if ($Sha256 -and ((Obtener-Hash-Archivo $Destino) -ne $Sha256.ToLowerInvariant())) {
+                        Remove-Item $Destino -Force -ErrorAction SilentlyContinue
+                        Add-LogLine ($script:T.HashMismatch -f $Nombre) "err"
+                        return $false
+                    }
+                    return $true
+                }
+            } catch {
+                if ($intento -eq 3) { throw }
+                Start-Sleep -Seconds (2 * $intento)
+            }
+        }
+        return $false
+    } catch { Add-LogLine ($script:T.DownloadFailGeneric -f $Nombre, $_.Exception.Message) "err"; return $false }
+    finally { $ProgressPreference = $prev }
 }
 
 function Instalar-Node {
-    Set-Paso $script:T.NodeInstalling $script:T.NodeDownloading
+    Set-Paso-Clave "NodeInstalling" "NodeDownloading"
     Add-LogLine "Installing Node.js..." "step"
     $v = "v24.10.0"; $arch = if ([Environment]::Is64BitOperatingSystem) { "x64" } else { "x86" }
-    $msi = Join-Path $TEMP_DIR "node-$v-$arch.msi"; $url = "https://nodejs.org/dist/$v/node-$v-$arch.msi"
-    if (-not (Descargar-Archivo $url $msi "Node.js")) { Add-LogLine $script:T.NodeDownloadFail "err"; $Estado.Errores += "Node.js"; return $false }
-    Set-Paso $script:T.NodeInstalling $script:T.NodeRunning
+    $base = "https://nodejs.org/dist/$v"
+    $nombre = "node-$v-$arch.msi"
+    $msi = Join-Path $TEMP_DIR $nombre; $url = "$base/$nombre"
+    $hash = $null
+    try {
+        $sumas = Join-Path $TEMP_DIR "SHASUMS256.txt"
+        if (Descargar-Archivo "$base/SHASUMS256.txt" $sumas "Node.js SHASUMS256") {
+            $linea = Get-Content $sumas | Where-Object { $_ -match "\s$([regex]::Escape($nombre))$" } | Select-Object -First 1
+            if ($linea -and $linea -match '^([0-9a-fA-F]{64})\s') { $hash = $Matches[1] }
+        }
+    } catch { }
+    if (-not (Descargar-Archivo $url $msi "Node.js" $hash)) { Add-LogLine $script:T.NodeDownloadFail "err"; $Estado.Errores += "Node.js"; return $false }
+    Set-Paso-Clave "NodeInstalling" "NodeRunning"
     $code = Ejecutar-Proceso "msiexec.exe" @("/i", $msi, "/qn", "/norestart")
     if ($code -ne 0 -and $code -ne 3010) { Add-LogLine ($script:T.InstallerCode -f "Node.js", $code) "err"; $Estado.Errores += "Node.js"; return $false }
     Start-Sleep -Seconds 2; Refrescar-Deteccion
@@ -1002,14 +1208,12 @@ function Instalar-Node {
 }
 
 function Instalar-Python {
-    Set-Paso $script:T.PythonInstalling $script:T.NodeDownloading
+    Set-Paso-Clave "PythonInstalling" "NodeDownloading"
     Add-LogLine "Installing Python 3.13..." "step"
-    $v = "3.13.15"; $arch = if ([Environment]::Is64BitOperatingSystem) { "amd64" } else { "" }
-    $nombreExe = if ($arch) { "python-$v-$arch.exe" } else { "python-$v.exe" }
-    $exe = Join-Path $TEMP_DIR $nombreExe
-    $url = "https://www.python.org/ftp/python/$v/$nombreExe"
+    $v = "3.13.15"; $arch = if ([Environment]::Is64BitOperatingSystem) { "amd64" } else { "exe" }
+    $exe = Join-Path $TEMP_DIR "python-$v-$arch.exe"; $url = "https://www.python.org/ftp/python/$v/python-$v-$arch.exe"
     if (-not (Descargar-Archivo $url $exe "Python")) { Add-LogLine $script:T.PythonDownloadFail "err"; $Estado.Errores += "Python"; return $false }
-    Set-Paso $script:T.PythonInstalling $script:T.PythonRunning
+    Set-Paso-Clave "PythonInstalling" "PythonRunning"
     $argumentos = @("/quiet", "InstallAllUsers=0", "PrependPath=1", "Include_pip=1", "Include_test=0", "Include_doc=0", "Include_launcher=1")
     $code = Ejecutar-Proceso $exe $argumentos
     if ($code -ne 0) { Add-LogLine ($script:T.InstallerCode -f "Python", $code) "err"; $Estado.Errores += "Python"; return $false }
@@ -1019,11 +1223,11 @@ function Instalar-Python {
 }
 
 function Instalar-Ollama {
-    Set-Paso $script:T.OllamaInstalling $script:T.NodeDownloading
+    Set-Paso-Clave "OllamaInstalling" "NodeDownloading"
     Add-LogLine "Installing Ollama..." "step"
     $exe = Join-Path $TEMP_DIR "OllamaSetup.exe"; $url = "https://ollama.com/download/OllamaSetup.exe"
     if (-not (Descargar-Archivo $url $exe "Ollama")) { Add-LogLine $script:T.OllamaDownloadFail "err"; $Estado.Errores += "Ollama"; return $false }
-    Set-Paso $script:T.OllamaInstalling $script:T.OllamaRunning
+    Set-Paso-Clave "OllamaInstalling" "OllamaRunning"
     $code = Ejecutar-Proceso $exe @("/VERYSILENT", "/NORESTART", "/SP-")
     if ($code -ne 0) { Add-LogLine ($script:T.InstallerCode -f "Ollama", $code) "warn" }
     Start-Sleep -Seconds 3; Refrescar-Deteccion
@@ -1035,8 +1239,35 @@ function Instalar-Ollama {
     Add-LogLine $script:T.OllamaNotDetected "warn"; $Estado.Errores += "Ollama"; return $false
 }
 
+function Instalar-WebView2 {
+    Set-Paso-Clave "WebViewInstalling" "WebViewDownloading"
+    $exe = Join-Path $TEMP_DIR "WebView2Bootstrap.exe"
+    $url = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
+    if (-not (Descargar-Archivo $url $exe "WebView2")) { Add-LogLine $script:T.WebViewNotDetected "err"; return $false }
+    $code = Ejecutar-Proceso $exe @("/silent", "/install")
+    if ($code -ne 0 -and $code -ne 3010) { Add-LogLine ($script:T.InstallerCode -f "WebView2", $code) "err" }
+    Start-Sleep -Seconds 2
+    if (Detectar-WebView2) { Add-LogLine $script:T.WebViewInstalled "ok"; return $true }
+    Add-LogLine $script:T.WebViewNotDetected "warn"; return $false
+}
+
+function Instalar-VozPiper {
+    Set-Paso-Clave "VoiceModelInstalling" "VoiceModelDownloading"
+    $destino = Join-Path $VEXI_ROOT "resources\voice"
+    New-Item -ItemType Directory -Force -Path $destino | Out-Null
+    $base = "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_MX/claude/high"
+    $fallos = 0
+    foreach ($nombre in @("es_MX-claude-high.onnx", "es_MX-claude-high.onnx.json")) {
+        $archivo = Join-Path $destino $nombre
+        if ((Test-Path $archivo) -and ((Get-Item $archivo).Length -gt 0)) { continue }
+        if (-not (Descargar-Archivo "$base/$nombre" $archivo "Voz Piper ($nombre)")) { $fallos++ }
+    }
+    if ($fallos -eq 0) { Add-LogLine $script:T.VoiceModelInstalled "ok"; return $true }
+    Add-LogLine $script:T.VoiceModelSkip "warn"; return $false
+}
+
 function Instalar-NpmDeps {
-    Set-Paso $script:T.NodeDepsInstalling $script:T.NodeDepsPreparing
+    Set-Paso-Clave "NodeDepsInstalling" "NodeDepsPreparing"
     Add-LogLine $script:T.NpmStart "step"
     if (-not $Estado.NodePath) { Add-LogLine $script:T.NodeNotAvailable "err"; return $false }
     $carpetas = @("private\brain", "apps\engine", "apps\chat", "private\admin")
@@ -1055,7 +1286,7 @@ function Instalar-NpmDeps {
     $total = $carpetas.Count; $actual = 0; $fallos = 0
     foreach ($carpeta in $carpetas) {
         $actual++; $rutaCompleta = Join-Path $VEXI_ROOT $carpeta; $pct = [int](($actual - 1) * 100 / $total)
-        Set-Progreso $pct; Set-Paso $script:T.NodeDepsInstalling "$carpeta ($actual/$total)"
+        Set-Progreso $pct; Set-Paso-Clave "NodeDepsInstalling" "$carpeta ($actual/$total)"
         if (-not (Test-Path $rutaCompleta)) { Add-LogLine ($script:T.NpmFolderMissing -f $carpeta) "warn"; continue }
         if (-not (Test-Path (Join-Path $rutaCompleta "package.json"))) { Add-LogLine ($script:T.NpmFolderNoPackage -f $carpeta) "warn"; continue }
         try {
@@ -1071,18 +1302,15 @@ function Instalar-NpmDeps {
 }
 
 function Instalar-PipDeps {
-    Set-Paso $script:T.PipDepsInstalling $script:T.PipUpdating
+    Set-Paso-Clave "PipDepsInstalling" "PipUpdating"
     Add-LogLine $script:T.PipStart "step"
     if (-not $Estado.PythonPath) { Add-LogLine $script:T.PythonNotAvailable "err"; return $false }
-    try {
-        $codigoPip = Ejecutar-Proceso $Estado.PythonPath @("-m", "pip", "install", "--upgrade", "pip", "--quiet")
-        if ($codigoPip -ne 0) { Add-LogLine ("pip upgrade exited with code $codigoPip") "warn" }
-    } catch { Add-LogLine ("pip upgrade failed: $($_.Exception.Message)") "warn" }
+    try { $code = Ejecutar-Proceso $Estado.PythonPath @("-m", "pip", "install", "--upgrade", "pip", "--quiet") } catch { }
     $paquetes = @("sounddevice", "requests", "openwakeword", "silero-vad", "faster-whisper", "piper-tts", "pywebview", "Pillow")
     $total = $paquetes.Count; $actual = 0; $fallos = 0
     foreach ($paquete in $paquetes) {
         $actual++; $pct = [int](($actual - 1) * 100 / $total)
-        Set-Progreso $pct; Set-Paso $script:T.PipDepsInstalling "$paquete ($actual/$total)"
+        Set-Progreso $pct; Set-Paso-Clave "PipDepsInstalling" "$paquete ($actual/$total)"
         try {
             $code = Ejecutar-Proceso $Estado.PythonPath @("-m", "pip", "install", "--quiet", "--no-cache-dir", "--disable-pip-version-check", $paquete)
             if ($code -ne 0) { Add-LogLine ($script:T.PipPkgErr -f $paquete, $code) "warn"; $fallos++ }
@@ -1090,7 +1318,7 @@ function Instalar-PipDeps {
         } catch { Add-LogLine ($script:T.PipPkgError -f $paquete, $_.Exception.Message) "warn"; $fallos++ }
         Update-UI
     }
-    Set-Paso $script:T.WakeModelsStep "openwakeword..."
+    Set-Paso-Clave "WakeModelsStep" "openwakeword..."
     try {
         $code = Ejecutar-Proceso $Estado.PythonPath @("-c", "import openwakeword; openwakeword.utils.download_models()")
         if ($code -eq 0) { Add-LogLine $script:T.WakeModelsOk "ok" }
@@ -1102,7 +1330,7 @@ function Instalar-PipDeps {
 }
 
 function Instalar-ModeloOllama {
-    Set-Paso $script:T.OllamaModelStep "qwen2.5:0.5b-instruct..."
+    Set-Paso-Clave "OllamaModelStep" "qwen2.5:0.5b-instruct..."
     Add-LogLine $script:T.OllamaModelDownloadingMsg "step"
     if (-not $Estado.OllamaPath) { Add-LogLine $script:T.OllamaNotAvailable "err"; return $false }
     try { if (-not (Get-Process ollama -ErrorAction SilentlyContinue)) { Start-Process $Estado.OllamaPath -ArgumentList "serve" -WindowStyle Hidden; Start-Sleep -Seconds 3 } } catch { }
@@ -1115,27 +1343,22 @@ function Instalar-ModeloOllama {
     Add-LogLine ($script:T.OllamaModelWarn -f $modelo) "warn"; return $false
 }
 
-function Limpiar-Temporales {
-    # Los MSI/EXE descargados ya se instalaron: no dejar cientos de MB en %TEMP%.
-    Get-ChildItem -Path $TEMP_DIR -File -ErrorAction SilentlyContinue |
-        Where-Object { $_.Extension -match '^\.(msi|exe)$' } |
-        Remove-Item -Force -ErrorAction SilentlyContinue
-}
-
 function Correr-Automatico {
     $script:enEjecucion = $true
     $btnAuto.IsEnabled = $false; $btnPersonalizado.IsEnabled = $false
     $panelEleccion.Visibility = "Collapsed"; $panelProgreso.Visibility = "Visible"; $panelResumen.Visibility = "Collapsed"
-    Set-Footer $script:T.FooterInstalling
+    Set-Footer-Clave "installing"
     try {
         if (-not $Estado.NodePath)   { Instalar-Node | Out-Null } else { Add-LogLine $script:T.NodeAlreadyOk "ok" }
         if (-not $Estado.PythonPath) { Instalar-Python | Out-Null } else { Add-LogLine $script:T.PythonAlreadyOk "ok" }
         if (-not $Estado.OllamaPath) { Instalar-Ollama | Out-Null } else { Add-LogLine $script:T.OllamaAlreadyOk "ok" }
+        if (Detectar-WebView2) { Add-LogLine $script:T.WebViewAlreadyOk "ok" } else { Instalar-WebView2 | Out-Null }
+        $voz = Join-Path $VEXI_ROOT "resources\voice\es_MX-claude-high.onnx"
+        if ((Test-Path $voz) -and ((Get-Item $voz).Length -gt 0)) { Add-LogLine $script:T.VoiceModelAlreadyOk "ok" } else { Instalar-VozPiper | Out-Null }
         Instalar-NpmDeps | Out-Null
         Instalar-PipDeps | Out-Null
         if ($Estado.OllamaPath) { Instalar-ModeloOllama | Out-Null }
     } catch { Add-LogLine ($script:T.UnexpectedError -f $_.Exception.Message) "err" }
-    finally { Limpiar-Temporales }
     Mostrar-Resumen
 }
 
@@ -1149,7 +1372,7 @@ function Correr-Personalizado {
     $script:enEjecucion = $true
     $btnAuto.IsEnabled = $false; $btnPersonalizado.IsEnabled = $false
     $panelEleccion.Visibility = "Collapsed"; $panelProgreso.Visibility = "Visible"; $panelResumen.Visibility = "Collapsed"
-    Set-Footer $script:T.FooterCustom
+    Set-Footer-Clave "custom"
     try {
         if (-not $Estado.NodePath) {
             $r = Preguntar-SN $script:T.ConfirmNodeTitle $script:T.ConfirmNodeMsg
@@ -1163,6 +1386,9 @@ function Correr-Personalizado {
             $r = Preguntar-SN "Ollama" $script:T.ConfirmOllamaMsg
             if ($r) { Instalar-Ollama | Out-Null } else { Add-LogLine $script:T.OllamaSkipped "warn" }
         } else { Add-LogLine $script:T.OllamaAlreadyOk "ok" }
+        if (Detectar-WebView2) { Add-LogLine $script:T.WebViewAlreadyOk "ok" } else { Instalar-WebView2 | Out-Null }
+        $voz = Join-Path $VEXI_ROOT "resources\voice\es_MX-claude-high.onnx"
+        if ((Test-Path $voz) -and ((Get-Item $voz).Length -gt 0)) { Add-LogLine $script:T.VoiceModelAlreadyOk "ok" } else { Instalar-VozPiper | Out-Null }
         $r = Preguntar-SN "npm" $script:T.ConfirmNpmMsg
         if ($r) { Instalar-NpmDeps | Out-Null } else { Add-LogLine $script:T.NpmSkipped "warn" }
         $r = Preguntar-SN "pip" $script:T.ConfirmPipMsg
@@ -1179,13 +1405,13 @@ function Mostrar-Resumen {
     $panelProgreso.Visibility = "Collapsed"; $panelResumen.Visibility = "Visible"
     $errores = $Estado.Errores.Count
     if ($errores -eq 0) {
-        $lblResumenTitulo.Text = $script:T.AllSet
-        $lblResumenSub.Text = $script:T.AllSetSub
-        Set-Footer $script:T.FooterDone
+        Set-Resumen-Clave "allset"
+        Set-Footer-Clave "done"
     } else {
-        $lblResumenTitulo.Text = $script:T.WithWarnings
-        $lblResumenSub.Text = ($script:T.WithWarningsSub -f $errores)
-        Set-Footer ($script:T.FooterWarnings -f $errores)
+        Set-Resumen-Clave "warnings" $errores
+        Set-Footer-Clave "warnings" $errores
+        $pillStatus.Background = $window.FindResource("WarnBg"); $pillStatus.BorderBrush = $window.FindResource("WarnBorder")
+        $dotStatus.Fill = $window.FindResource("Warn"); $lblFooterStatus.Foreground = $window.FindResource("Warn")
     }
     Add-LogLine "" "info"
     Add-LogLine $script:T.SummaryHeader "info"
@@ -1193,6 +1419,9 @@ function Mostrar-Resumen {
         @{ Ok = ($Estado.NodePath -ne $null);       Texto = "Node.js $($Estado.NodeVersion)" }
         @{ Ok = ($Estado.PythonPath -ne $null);     Texto = "$($Estado.PythonVersion)" }
         @{ Ok = ($Estado.OllamaPath -ne $null);     Texto = "Ollama $($Estado.OllamaVersion)" }
+        @{ Ok = (Detectar-WebView2);                Texto = "WebView2 Runtime" }
+        @{ Ok = ((Test-Path (Join-Path $VEXI_ROOT "resources\voice\es_MX-claude-high.onnx")) -and
+                 ((Get-Item (Join-Path $VEXI_ROOT "resources\voice\es_MX-claude-high.onnx")).Length -gt 0)); Texto = "Voz Piper" }
         @{ Ok = $Estado.NpmDepsInstaladas;          Texto = $script:T.DepsNode }
         @{ Ok = $Estado.PipDepsInstaladas;          Texto = $script:T.DepsPython }
         @{ Ok = $Estado.ModeloOllamaDescargado;     Texto = $script:T.OllamaModel }
@@ -1203,7 +1432,7 @@ function Mostrar-Resumen {
         Add-LogLine "  $icono $($c.Texto)" $nivel
     }
     $btnContinuar.Visibility = "Visible"; $btnContinuar.IsEnabled = $true
-    $btnSalir.Content = $script:T.BtnExitNoOpen
+    Set-Salir-Clave "exit_no_open"
     Update-UI
 }
 
@@ -1242,7 +1471,7 @@ $btnLangES.Add_Click({
     $cambio = Set-Installer-Lang "es"
     if ($cambio) {
         Apply-Language
-        Add-LogLine ($script:T.LangSwitched -f "Español") "step"
+        Add-LogLine ($script:T.LangSwitched -f ("Espa" + [char]0xF1 + "ol")) "step"
     }
 })
 
@@ -1254,12 +1483,11 @@ $btnLangEN.Add_Click({
     }
 })
 
-# ---- Modos de instalación ----
+# ---- Modos de instalacion ----
 $btnAuto.Add_Click({ if ($script:enEjecucion) { return }; Correr-Automatico })
 $btnPersonalizado.Add_Click({ if ($script:enEjecucion) { return }; Correr-Personalizado })
 
 $btnContinuar.Add_Click({
-    Limpiar-Temporales
     if (Abrir-Vexi) { $window.Close() }
 })
 
@@ -1282,9 +1510,9 @@ Refrescar-Deteccion
 
 if ($Auto) {
     # Vexi.exe lanza el instalador con -Auto: instalar y reabrir Vexi sin
-    # que el usuario tenga que hacer click en ningún botón.
+    # que el usuario tenga que hacer click en ningun boton.
     $window.Show()
-    Add-LogLine "Modo automático solicitado por Vexi.exe" "step"
+    Add-LogLine "Modo automatico solicitado por Vexi.exe" "step"
     Correr-Automatico
     Abrir-Vexi | Out-Null
     Write-Log $script:T.InstallerClosed

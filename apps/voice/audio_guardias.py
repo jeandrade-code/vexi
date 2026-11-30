@@ -16,6 +16,7 @@ Dos problemas concretos que resuelve:
 
 from __future__ import annotations
 
+import difflib
 import re
 import unicodedata
 
@@ -107,10 +108,12 @@ def es_respuesta_propia(texto, respuestas, min_caracteres=MIN_CARACTERES) -> boo
             continue
         if norm == resp:
             return True
-        if len(norm) >= min_caracteres and norm in resp:
-            return True
-        if len(resp) >= min_caracteres and resp in norm:
-            return True
+        # Antes cualquier substring largo bastaba: una frase legítima que
+        # citaba parte de una respuesta quedaba descartada como eco. Exigimos
+        # similitud de frase completa, no de fragmento.
+        if len(norm) >= min_caracteres and len(resp) >= min_caracteres:
+            if difflib.SequenceMatcher(None, norm, resp).ratio() >= 0.88:
+                return True
     return False
 
 

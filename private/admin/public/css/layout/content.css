@@ -33,8 +33,12 @@
 }
 
 /* ---------- Entrada de cada vista ----------
-   Un desplazamiento corto: la vista aparece, no "se monta". */
-.view-fade { animation: viewEnter var(--dur-3) var(--ease-out) both; }
+   Un desplazamiento corto: la vista aparece, no "se monta".
+   `backwards` en lugar de `both`: al terminar, la vista no conserva el
+   `transform` de la animación. Un transform residual convertiría a `#view`
+   en bloque contenedor de los `position: fixed` de la página (menú
+   contextual, popovers), que quedarían desplazados. */
+.view-fade { animation: viewEnter var(--dur-3) var(--ease-out) backwards; }
 
 @keyframes viewEnter {
   from { opacity: 0; transform: translateY(6px); }

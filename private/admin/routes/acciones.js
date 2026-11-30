@@ -10,10 +10,19 @@ function registrar(app, { db }) {
             SELECT * FROM acciones
             ORDER BY (categoria IS NULL OR categoria = ''), categoria, nombre_accion
         `).all();
-        res.json(filas.map((f) => ({
-            ...f,
-            frases_ejemplo: f.frases_ejemplo ? JSON.parse(f.frases_ejemplo) : [],
-        })));
+        res.json(filas.map((f) => {
+            let frases = [];
+            if (f.frases_ejemplo) {
+                try {
+                    const parsed = JSON.parse(f.frases_ejemplo);
+                    frases = Array.isArray(parsed) ? parsed : [];
+                } catch {
+                    // Bases antiguas guardaron las frases separadas por " | ".
+                    frases = String(f.frases_ejemplo).split(" | ").filter(Boolean);
+                }
+            }
+            return { ...f, frases_ejemplo: frases };
+        }));
     });
 
     app.post("/api/acciones", (req, res) => {

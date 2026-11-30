@@ -67,6 +67,22 @@
       ]
     },
     {
+      "grupo": "Tareas",
+      "items": [
+        { "id": "tar_resumen", "nombre": "Resumen de tareas", "descripcion": "Consultar el estado de tus tareas", "default": true },
+        { "id": "tar_crear_espacio", "nombre": "Crear espacios", "descripcion": "Crear espacios de tareas por voz", "default": true },
+        { "id": "tar_consultar_espacios", "nombre": "Consultar espacios", "descripcion": "Preguntar qué espacios tienes", "default": true },
+        { "id": "tar_actualizar_espacio", "nombre": "Editar espacios", "descripcion": "Cambiar nombre, color o fecha de un espacio", "default": true },
+        { "id": "tar_archivar_espacio", "nombre": "Archivar espacios", "descripcion": "Archivar sin borrar tareas ni documentos", "default": true },
+        { "id": "tar_eliminar_espacio", "nombre": "Eliminar espacios", "descripcion": "Eliminar espacios con traslado previo", "default": false },
+        { "id": "tar_crear_tarea", "nombre": "Crear tareas", "descripcion": "Crear tareas con fecha y espacio", "default": true },
+        { "id": "tar_consultar_tareas", "nombre": "Consultar tareas", "descripcion": "Buscar tareas por estado, prioridad o fecha", "default": true },
+        { "id": "tar_actualizar_tarea", "nombre": "Editar tareas", "descripcion": "Cambiar título, estado o fecha de una tarea", "default": true },
+        { "id": "tar_completar_tarea", "nombre": "Completar tareas", "descripcion": "Marcar tareas como completadas", "default": true },
+        { "id": "tar_eliminar_tarea", "nombre": "Eliminar tareas", "descripcion": "Eliminar tareas y sus documentos", "default": false }
+      ]
+    },
+    {
       "grupo": "Inteligencia",
       "items": [
         { "id": "recordar_dato",      "nombre": "Memoria",       "descripcion": "Recordar y olvidar datos por voz o texto", "default": true },
@@ -124,6 +140,10 @@
     { "id": "nada",     "nombre": "No arrancar nada", "hint": "Vos prendés los servicios a mano desde el panel.", "default": false },
     { "id": "core",     "nombre": "Solo core",        "hint": "Arranca cerebro, vexIA y chat. La voz la prendés vos.", "default": true },
     { "id": "core_voz", "nombre": "Core + voz",       "hint": "Arranca todo listo para usar, incluida la voz.", "default": false }
+  ],
+  "onboarding": [
+    { "id": "normal",   "nombre": "Recorrido básico",   "hint": "Los pasos esenciales de cada página.", "default": true },
+    { "id": "avanzado", "nombre": "Recorrido avanzado", "hint": "Explica cada control y preselecciona opciones avanzadas.", "default": false }
   ],
   "prompts": [
     {

@@ -20,8 +20,9 @@
 
   --text: #121218;
   --text-muted: #555564;
-  --text-faint: #7a7a8c;
-  --placeholder: #9a9aab;
+  /* >= 4.5:1 sobre card, canvas, fill y brand-softer (WCAG AA, texto pequeño). */
+  --text-faint: #69697b;
+  --placeholder: #6e6e80;
 
   --sidebar-bg: #0e0e14;
   --sidebar-text: #edeef4;
@@ -37,7 +38,8 @@
   --brand-softer: var(--brand-50);
   --brand-border: var(--brand-200);
   --brand-text: var(--brand-800);
-  --on-brand: #ffffff;
+  /* Tinta oscura sobre el lavanda oficial: 5.18:1 (el blanco sólo daba 2.35:1). */
+  --on-brand: var(--brand-900);
 
   --primary: var(--brand-700);
   --primary-hover: var(--brand-800);

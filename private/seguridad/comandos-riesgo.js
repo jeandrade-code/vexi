@@ -48,6 +48,12 @@ function limpiarConfirmaciones(ahora = Date.now()) {
     }
 }
 
+/** Invalida un token cuando la UI cancela, expira o reemplaza la petición. */
+function invalidarConfirmacion(token) {
+    if (!token) return false;
+    return CONFIRMACIONES.delete(String(token));
+}
+
 function registrarConfirmacion({ accion, comando, ahora = Date.now(), ttlMs = CONFIRMACION_TTL_MS }) {
     limpiarConfirmaciones(ahora);
     const token = typeof crypto.randomUUID === "function"
@@ -102,6 +108,7 @@ module.exports = {
     esCancelacion,
     registrarConfirmacion,
     validarConfirmacion,
+    invalidarConfirmacion,
     limpiarConfirmaciones,
     sanitizarProveedoresParaPlugin,
 };

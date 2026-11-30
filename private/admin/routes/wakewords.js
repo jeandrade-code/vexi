@@ -37,22 +37,22 @@ module.exports = (app, deps) => {
         {
             nombre: "alexa",
             frase_config: "alexa",
-            descripcion: "Modelo preentrenado de openWakeWord (creador: David Scripka)"
+            descripcion: "ww.model_desc.preset"
         },
         {
             nombre: "hey jarvis",
             frase_config: "hey_jarvis",
-            descripcion: "Modelo preentrenado de openWakeWord (creador: David Scripka)"
+            descripcion: "ww.model_desc.preset"
         },
         {
             nombre: "hey mycroft",
             frase_config: "hey_mycroft",
-            descripcion: "Modelo preentrenado de openWakeWord (creador: David Scripka)"
+            descripcion: "ww.model_desc.preset"
         },
         {
             nombre: "hey rhasspy",
             frase_config: "hey_rhasspy",
-            descripcion: "Modelo preentrenado de openWakeWord (creador: David Scripka)"
+            descripcion: "ww.model_desc.preset"
         },
     ];
 
@@ -332,7 +332,7 @@ module.exports = (app, deps) => {
                         creado_en: null,
                         actualizado_en: null,
                         origen: 'local',
-                        descripcion: 'Modelo .onnx presente en resources/wakewords',
+                        descripcion: 'ww.model_desc.local',
                         _clave: frase_config
                     };
                 })

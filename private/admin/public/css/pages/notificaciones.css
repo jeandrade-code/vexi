@@ -148,7 +148,24 @@
 }
 
 .notif-item-body {
+  display: block;
+  inline-size: 100%;
   min-inline-size: 0;
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.notif-item-body:focus-visible,
+.notif-titulo-ir:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
 }
 
 .notif-item-body strong,
@@ -234,6 +251,26 @@
   align-items: center;
   gap: var(--sp-2);
   min-inline-size: 0;
+}
+
+.notif-titulo-ir {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+/* Al llegar desde una notificación, el registro de origen se resalta unos
+   segundos para que se vea de dónde venía el aviso. */
+.notif-origen {
+  outline: var(--focus-ring);
+  outline-offset: 3px;
+  border-radius: var(--r-md);
+  background: var(--brand-softer);
 }
 
 .notif-mensaje {

@@ -59,8 +59,9 @@
   pointer-events: auto;
 }
 
-/* Cuando el cajón está abierto en móvil, el velo sube de z-index para
-   tapar el contenido y recibir los toques fuera del cajón. */
+/* Con el cajón abierto, el velo debe quedar POR DEBAJO de la navegación:
+   oscurece el contenido y recibe los toques de fuera, pero nunca cubre el
+   menú ni roba los clics de sus botones. */
 @media (max-width: 880px) {
-  .sidebar-overlay.show { z-index: calc(var(--z-sidebar) + 10); }
+  .sidebar-overlay.show { z-index: calc(var(--z-sidebar) - 1); }
 }

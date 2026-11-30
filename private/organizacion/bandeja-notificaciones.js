@@ -11,6 +11,7 @@ const { EventEmitter } = require("node:events");
 const crearTraductor = require("../../database/i18n-db");
 const fechas = require("./fechas");
 const consultas = require("./consultas");
+const { leerFlag } = require("./config-notificaciones");
 
 const TIPOS = ["recordatorio", "agenda", "plugin", "sistema"];
 const NIVELES = ["info", "aviso", "error"];
@@ -42,8 +43,19 @@ function crearBandeja(db) {
   }
 
   function activo(clave) {
-    const valor = configuracion(clave, "1");
-    return valor === true || valor === 1 || ["1", "true", "si", "sí", "on"].includes(String(valor).toLowerCase());
+    // Una sola regla para todos los interruptores: 1, true, si, sí, on
+    // (y variantes de mayúsculas, espacios y booleanos).
+    return leerFlag(db, clave, true);
+  }
+
+  /** El historial del panel es un canal propio: apagarlo no apaga Windows. */
+  function historialActivo() {
+    return leerFlag(db, "NOTIFICACIONES_PANEL", true);
+  }
+
+  /** Idioma configurado para los textos que genera la bandeja. */
+  function idioma() {
+    return String(configuracion("IDIOMA", "es")) === "en" ? "en" : "es";
   }
 
   function tieneTabla() {
@@ -104,10 +116,21 @@ function crearBandeja(db) {
       ON CONFLICT(clave_dedup) DO NOTHING
     `).run(tipo, origenId, clave, titulo.slice(0, 300), mensaje.slice(0, 2000), nivel, destino, Date.now());
 
-    if (!resultado.changes) return { emitida: false, motivo: "duplicada" };
+    if (!resultado.changes) {
+      // Ya existía: se devuelve la fila previa para que el llamador
+      // pueda mostrar el aviso, pero NO se publica `nueva` (un reintento
+      // no debe volver a lanzar el toast).
+      const previa = db.prepare("SELECT * FROM notificaciones WHERE clave_dedup = ?").get(clave);
+      const publicaPrevia = filaPublica(previa);
+      if (publicaPrevia) publicaPrevia.clave_dedup = clave;
+      return { emitida: false, motivo: "duplicada", notificacion: publicaPrevia };
+    }
     purgar();
     const fila = db.prepare("SELECT * FROM notificaciones WHERE clave_dedup = ?").get(clave);
     const publica = filaPublica(fila);
+    // La clave no se expone en la fila pública, pero el entregador la
+    // necesita para distinguir el pre-aviso del aviso vencido.
+    publica.clave_dedup = clave;
     eventos.emit("nueva", publica);
     return { emitida: true, notificacion: publica };
   }
@@ -220,6 +243,9 @@ function crearBandeja(db) {
       recordatorio_horas: entero("BANDEJA_RECORDATORIO_HORAS", 24, 1, 720),
       reintentos_max: entero("RECORDATORIO_REINTENTOS_MAX", 3, 0, 10),
       reintento_ms: entero("RECORDATORIO_REINTENTO_MS", 60000, 1000, 3600000),
+      // El historial es un canal independiente de Windows: apagarlo
+      // vacía la bandeja del panel, pero no impide el toast.
+      historial_activo: historialActivo(),
       fuentes: {
         recordatorio: activo("BANDEJA_RECORDATORIOS_ACTIVOS"),
         agenda: activo("BANDEJA_AGENDA_ACTIVOS"),
@@ -242,6 +268,7 @@ function crearBandeja(db) {
     const horizonte = ahora + entero("BANDEJA_AGENDA_HORAS", 24, 1, 720) * 3600000;
     const desdeClave = fechas.textoFechaLocal(ahora);
     const hastaClave = fechas.textoFechaLocal(horizonte);
+    const idiomaActual = idioma();
     // Sin corte inferior por fecha: una serie empezada hace meses sigue
     // avisando hoy. El avance compartido calcula las ocurrencias del rango.
     const eventosFilas = db.prepare(`
@@ -258,16 +285,20 @@ function crearBandeja(db) {
       for (const fecha of fechasCandidatas) {
         const instante = fechaLocalDe(fecha, fila.hora_local);
         if (!Number.isFinite(instante) || instante < ahora || instante > horizonte) continue;
-        const cuando = fechas.formatearInstante(instante);
+        // El título dice qué ocurrió; el mensaje dice qué evento y cuándo.
+        const cuando = fechas.describirCuentaAtras(instante, ahora, idiomaActual);
+        const mensaje = fila.descripcion
+          ? t("bandeja.agenda.mensaje.detalle", {
+            titulo: fila.titulo, cuando, descripcion: fila.descripcion,
+          })
+          : t("bandeja.agenda.mensaje", { titulo: fila.titulo, cuando });
         const resultado = emitir({
           tipo: "agenda",
           origen_id: fila.id,
           clave_dedup: `agenda:${fila.id}:${instante}`,
           titulo_clave: "bandeja.agenda.titulo",
           params: { titulo: fila.titulo },
-          mensaje: fila.descripcion
-            ? `${fila.descripcion} — ${cuando}`
-            : cuando,
+          mensaje,
           nivel: "aviso",
           destino: "calendario",
         });
@@ -282,6 +313,7 @@ function crearBandeja(db) {
     if (!activo("BANDEJA_RECORDATORIOS_ACTIVOS") || !tieneTabla()) return { emitidas: 0 };
     const ahora = opciones && opciones.ahora != null ? Number(opciones.ahora) : Date.now();
     const horizonte = ahora + entero("BANDEJA_RECORDATORIO_HORAS", 24, 1, 720) * 3600000;
+    const idiomaActual = idioma();
     const filas = db.prepare(`
       SELECT id, titulo, descripcion, fecha_epoch_ms, recurrencia, estado
       FROM recordatorios WHERE estado IN ('pendiente','notificado')
@@ -307,14 +339,19 @@ function crearBandeja(db) {
       }
       for (const instante of instantes) {
         if (!Number.isFinite(instante) || instante <= ahora || instante > horizonte) continue;
-        const cuando = fechas.formatearInstante(instante);
+        const cuando = fechas.describirCuentaAtras(instante, ahora, idiomaActual);
+        const mensaje = fila.descripcion
+          ? t("bandeja.recordatorio.proximo.mensaje.detalle", {
+            descripcion: fila.descripcion, cuando,
+          })
+          : t("bandeja.recordatorio.proximo.mensaje", { titulo: fila.titulo, cuando });
         const resultado = emitir({
           tipo: "recordatorio",
           origen_id: fila.id,
           clave_dedup: `recordatorio:proximo:${fila.id}:${instante}`,
           titulo_clave: "bandeja.recordatorio.proximo.titulo",
           params: { titulo: fila.titulo },
-          mensaje: fila.descripcion ? `${fila.descripcion} — ${cuando}` : cuando,
+          mensaje,
           nivel: "aviso",
           destino: "recordatorios",
         });
@@ -337,7 +374,11 @@ function crearBandeja(db) {
     configuracion: configuracionPublica,
     procesarAgenda,
     procesarRecordatorios,
+    historialActivo,
     on: (nombre, fn) => { eventos.on(nombre, fn); return () => eventos.off(nombre, fn); },
+    // `off` permite al entregador desengancharse aunque quien llama
+    // ignore el cancelador que devuelve `on`.
+    off: (nombre, fn) => { eventos.off(nombre, fn); },
     eventos,
     tieneTabla,
   };

@@ -125,6 +125,65 @@ async function ejecutarAccion(db, nombre, parametros = {}, opciones = {}) {
   const comando = fila.comando;
   const texto = String(parametros.texto || "").trim();
 
+  // Mis Finanzas: una rutina puede CONSULTAR, pero nunca autoaprobar una
+  // escritura. No hay "sí" del usuario en un disparo automático, así que
+  // los movimientos, pagos y metas se hacen sólo por voz o desde el panel.
+  if (comando.startsWith("finanzas:")) {
+    const accionesFinanzas = require(path.join(ROOT, "private", "finanzas", "acciones-voz"));
+    if (accionesFinanzas.ESCRITURA.has(canonico)) {
+      return {
+        ok: false,
+        error: `La rutina no puede modificar Mis Finanzas sin confirmación del usuario. Usa la voz o el panel.`,
+      };
+    }
+    const resultado = await accionesFinanzas.manejar(db, {
+      accion: canonico,
+      comando,
+      parametros,
+      texto,
+      origen: "rutina",
+      confirmado: false,
+      ahora,
+      lang: idioma,
+    });
+    return {
+      ok: resultado.ok !== false,
+      respuesta: resultado.respuesta || resultado.error || resultado.pregunta || "",
+      finanzas: resultado.datos || null,
+    };
+  }
+
+  // Tareas: los comandos son simbólicos y NUNCA deben llegar al shell. Una
+  // rutina puede consultar, pero no crear, editar ni borrar sin confirmación.
+  if (/^(?:tareas|espacio|tarea):/.test(comando)) {
+    const accionesTareas = require(path.join(ROOT, "private", "tareas", "acciones-voz"));
+    const nombreTarea = accionesTareas.POR_COMANDO.get(comando) || canonico;
+    if (!accionesTareas.ACCIONES_TAREAS.has(nombreTarea)) {
+      return { ok: false, error: `Acción de tareas no soportada: ${comando}` };
+    }
+    if (accionesTareas.ESCRITURA.has(nombreTarea)) {
+      return {
+        ok: false,
+        error: `La rutina no puede modificar Tareas sin confirmación del usuario. Usa la voz o el panel.`,
+      };
+    }
+    const resultado = await accionesTareas.manejar(db, {
+      accion: nombreTarea,
+      comando,
+      parametros,
+      texto,
+      origen: "rutina",
+      confirmado: false,
+      ahora,
+      lang: idioma,
+    });
+    return {
+      ok: resultado.ok !== false,
+      respuesta: resultado.respuesta || resultado.error || resultado.pregunta || "",
+      tareas: resultado.datos || null,
+    };
+  }
+
   if (comando === "nota:crear") {
     if (!texto) return { ok: false, error: "Falta el contenido de la nota" };
     const creada = organizacion.crearNota(db, { contenido: texto, titulo: parametros.titulo });
@@ -354,7 +413,7 @@ async function ejecutarAccion(db, nombre, parametros = {}, opciones = {}) {
     if (info.idPlugin !== coincide[1] || info.nombreAccionPlugin !== coincide[2]) {
       return { ok: false, error: "Comando de plugin inválido" };
     }
-    const { modulo, error } = servicio.cargarPlugin(info.idPlugin);
+    const { modulo, error, finanzas, notificaciones } = servicio.cargarPlugin(info.idPlugin);
     if (error) return { ok: false, error };
     const accionesDeclaradas = Array.isArray(modulo?.acciones) ? modulo.acciones : null;
     if (accionesDeclaradas && accionesDeclaradas.length) {
@@ -392,6 +451,15 @@ async function ejecutarAccion(db, nombre, parametros = {}, opciones = {}) {
       paramsPlugin.proveedor_intencion = seguridad.sanitizarProveedoresParaPlugin(
         servicio.obtenerProveedorIntencion()
       );
+    }
+    // Misma regla que la voz: la fachada financiera viaja sólo si el plugin
+    // declaró uno de los dos permisos. Se agrega después del filtrado de
+    // credenciales para que nadie pueda quitarla por nombre de clave.
+    if (finanzas?.puedeLeer === true || finanzas?.puedeEscribir === true) {
+      paramsPlugin.finanzas = finanzas;
+    }
+    if (notificaciones?.puedeNotificar === true) {
+      paramsPlugin.notificaciones = notificaciones;
     }
     const resultado = await conTimeout(
       modulo.ejecutar(info.nombreAccionPlugin, paramsPlugin),

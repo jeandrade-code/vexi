@@ -21,16 +21,39 @@ They are used only to render Markdown safely inside the local panel/chat.
 ## 2. Dependencies installed by the installer
 
 - Node packages are declared in the `package.json` / `package-lock.json` files of
-  `private/admin`, `private/brain`, `apps/engine`, `apps/chat`, `apps/desktop`
-  and each plugin. Each package keeps its own license (MIT, ISC, Apache-2.0, etc.).
+  `private/admin`, `private/brain`, `apps/engine`, `apps/chat` and each plugin.
+  The local launcher source under `apps/desktop/` is gitignored and is shipped
+  only as a compiled executable via GitHub Releases; its Node declarations are
+  not part of this source tree. Each package keeps its own license
+  (MIT, ISC, Apache-2.0, etc.).
 - Python packages are listed in `installer/install.ps1` and in the on-demand
   trainer flow at `private/admin/routes/wakewords.js` (`requirements.txt` is
   generated locally and ignored by Git). Notable ones: sounddevice, requests,
   openwakeword, silero-vad, faster-whisper, piper-tts, pywebview, Pillow, torch.
-- Rust/Tauri dependencies are declared in `apps/desktop/src-tauri/Cargo.toml`
-  and `Cargo.lock` (Tauri is Apache-2.0/MIT).
+- Rust/Tauri dependencies are declared in the gitignored launcher source at
+  `apps/desktop/src-tauri/Cargo.toml` and `Cargo.lock`, which are **not**
+  published here; only the compiled launcher from GitHub Releases is delivered
+  (Tauri is Apache-2.0/MIT).
 - The legacy catalog `plugins/package.json` references `jarvis-test-plugin`
   (ISC) and `jarvis-weather` (ISC) from npm; it is not required by Vexi at runtime.
+
+### Runtime and models downloaded by the installer
+
+The installer (`installer/install.ps1`) fetches these components on first
+install; they are **not** redistributed in the repository and keep their own
+terms:
+
+| Component | Source | Terms |
+| --- | --- | --- |
+| Node.js 24.10.0 MSI | https://nodejs.org/dist/v24.10.0/ (SHA-256 verified against `SHASUMS256.txt`) | MIT |
+| Python 3.13.15 | https://www.python.org/ftp/python/3.13.15/ | PSF License |
+| Ollama | https://ollama.com/download | MIT (engine); model terms apply separately |
+| WebView2 Runtime | https://go.microsoft.com/fwlink/p/?LinkId=2124703 | Microsoft WebView2 Runtime terms |
+| Piper voice `es_MX-claude-high` | https://huggingface.co/rhasspy/piper-voices | Piper engine MIT; check the voice dataset license |
+| openWakeWord models | `openwakeword.utils.download_models()` | Apache-2.0 |
+| `qwen2.5:0.5b-instruct` | `ollama pull` | Terms published by the model author on Ollama |
+
+PyTorch is only installed on demand from the Wakewords tab in the panel.
 
 No `node_modules/`, virtualenv, wheel, MSI or compiled binary is redistributed
 in this repository.
@@ -52,11 +75,13 @@ Vexi's trainer (`apps/wakeword-trainer/train.py`).
   terms before redistributing or commercialising derived weights. Vexi does not
   grant rights over third-party training data.
 
-### Not included: Piper voice model
+### Not versioned: Piper voice model (downloaded by the installer)
 
-`resources/voice/es_MX-claude-high.onnx` and other `.onnx` voices are **not**
-included: their license depends on the original dataset and this one is ~60 MB.
-Only the text configuration (`resources/voice/*.onnx.json`) is versioned.
+`resources/voice/es_MX-claude-high.onnx` and other `.onnx` voices are **not
+versioned in Git**: their license depends on the original dataset and this one
+is ~63 MB. The installer downloads it from the official Piper voices repository
+into `resources/voice/`; only the text configuration
+(`resources/voice/*.onnx.json`) is versioned.
 
 - Piper is MIT-licensed: https://github.com/rhasspy/piper
 - Piper voices are distributed separately from the engine; check the license of
@@ -66,10 +91,10 @@ Only the text configuration (`resources/voice/*.onnx.json`) is versioned.
   weights.** If you publish a binary release that bundles one, verify the
   upstream license and add the exact attribution to your release notes.
 
-To use neural voice synthesis, obtain a voice yourself and place it in
-`resources/voice/` (ignored by Git), or choose a user-provided replacement in
+The installer already places `es_MX-claude-high.onnx` in `resources/voice/`.
+You may replace it with your own voice or choose a user-provided replacement in
 **Settings → Voices**. Wake-word detection works out of the box with the
-included model. Panel, chat, routines and text answers do not need either
+versioned model. Panel, chat, routines and text answers do not need either
 binary.
 
 ## 4. External services
@@ -92,8 +117,9 @@ Names are used only to describe optional integrations.
 ## 6. Plugins
 
 Plugins are optional third-party code and may have their own licenses. Read
-[DISCLAIMER_PLUGINS.md](./DISCLAIMER_PLUGINS.md) (also available in English in
-the README summary) before enabling community plugins. The unfinished
+[DISCLAIMER_PLUGINS.md](./DISCLAIMER_PLUGINS.md) (full English translation in
+[DISCLAIMER_PLUGINS.en.md](./DISCLAIMER_PLUGINS.en.md)) before enabling community
+plugins. The unfinished
 `plugins/control-pc` directory and its ZIP are excluded from this repository.
 
 ---

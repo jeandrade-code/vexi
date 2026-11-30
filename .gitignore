@@ -9,12 +9,12 @@ data/*
 !data/.gitkeep
 
 # Modelos binarios (.onnx). La voz Piper NO se versiona: su licencia depende
-# del dataset original y pesa 60 MB; se entrega por separado. Sí se versiona
-# su configuración (.onnx.json), que es texto.
-/resources/voice/*.onnx
+# del dataset original y pesa ~63 MB; el instalador la descarga a resources\voice\.
+# Sí se versiona su configuración (.onnx.json), que es texto. La regla global
+# cubre también modelos que el usuario importe en cualquier carpeta.
+*.onnx
 # El wakeword de Vexi SÍ se publica (303 KB, generado con openWakeWord).
-# Cualquier otro .onnx que el usuario importe sigue ignorado.
-/resources/wakewords/*.onnx
+# Debe ir DESPUÉS de *.onnx para que la excepción gane.
 !/resources/wakewords/hey_vexi.onnx
 
 # Volcados de la BD y secretos
@@ -28,6 +28,12 @@ data/*
 *.sqlite-wal
 *.sqlite-shm
 base_de_datos_completa.xml
+# La suite crea BDs temporales con sufijo de PID. `data/*` ya las cubre
+# cuando viven en data/, pero esta regla las ignora también si un test
+# cambia el directorio de trabajo. Nunca coincide con data/vexi.db.
+*.db.test-*
+*.db.test-*-shm
+*.db.test-*-wal
 .env
 .env.*
 *.key
@@ -45,8 +51,8 @@ service-account*.json
 # Plugin en desarrollo: no subir hasta que esté listo (ni su ZIP, que
 # arrastra capturas y configuraciones de prueba).
 plugins/control-pc/
-/plugins/control-pc*.zip
 plugins/control-pc*/
+*.zip
 
 # ============================================================
 # Build artifacts - se regeneran
@@ -92,6 +98,11 @@ env/
 .mypy_cache/
 .pytest_cache/
 .ruff_cache/
+# Cobertura y cachés de herramientas: se regeneran, no las lee el producto.
+coverage/
+.nyc_output/
+.eslintcache
+*.tsbuildinfo
 
 # ============================================================
 # WAKEWORD TRAINER (Entorno y datasets)
@@ -143,16 +154,26 @@ plugins/control-pc/helper/test-overlay.json
 
 # ============================================================
 # Documentación interna del desarrollador: no se publica.
-# Los únicos textos públicos son README.md, LICENSE,
-# THIRD_PARTY_NOTICES.md y DISCLAIMER_PLUGINS.md en la raíz.
+# Textos públicos: los cuatro de la raíz (README.md, LICENSE,
+# THIRD_PARTY_NOTICES.md, DISCLAIMER_PLUGINS.md), más installer/README.md,
+# version.json, los README de plugins y los catálogos JSON versionados.
 # ============================================================
 documentation/
+# Notas locales del panel (la regla anterior sólo cubre "documentation/").
+private/admin/public/documentacion/
+# Planes de auditoría e informes internos: contienen rutas y datos de la
+# máquina de desarrollo. No forman parte del producto ni se publican.
+/plans/
+/private/finanzas/INFORME.md
 
 # ============================================================
-# Copias duplicadas en la raíz (NO se usan en runtime)
-# Hash verificado: son idénticas a los módulos reales bajo private/
-# y installer/. Los require() apuntan siempre a las copias reales.
-# La barra inicial limita el ignore a la raíz del proyecto.
+# Copias duplicadas en la raíz (NO se usan en runtime).
+# historial.js, inteligencia.js y limpieza.js tienen el mismo hash que su
+# contraparte real bajo private/ (no necesariamente la versión de frontend).
+# install.ps1 es un shim de 636 B que redirige a installer\install.ps1.
+# configuracion.js es una copia vieja sin require().
+# Los require() apuntan siempre a las copias reales. La barra inicial limita
+# el ignore a la raíz del proyecto.
 # ============================================================
 /historial.js
 /inteligencia.js
@@ -166,15 +187,20 @@ documentation/
 /CHANGES_ANALYSIS.md
 
 # Scripts de diagnóstico manual (no son parte del producto).
+# La demo de la isla sólo ejercita la API pública desde la línea de comandos;
+# el pipeline real usa IslaVoz directamente desde vexi.py.
 /scripts/test/
 /scripts/xbox/
 /apps/voice/test_*.py
+/apps/voice/demo_isla_voz.py
+/private/admin/test-*.js
 
 # Módulo sin ningún require() ni endpoint que lo exponga.
 /private/agents/profiles.js
 
 # Launcher de escritorio: se entrega compilado en GitHub Releases, no como
-# fuente en este repositorio (incluye Cargo.lock, iconos y target/ de 1,5 GB).
+# fuente en este repositorio (incluye Cargo.lock, iconos y target/). El exe
+# local es un artefacto ignorado que resuelve la raíz buscando rutas.js junto a él.
 apps/desktop/
 
 # ============================================================
@@ -219,9 +245,13 @@ $RECYCLE.BIN/
 # ============================================================
 # Compilados / ejecutables
 # ============================================================
-# Vexi.exe se publica en GitHub Releases, no en el repo.
+# Vexi.exe se publica en GitHub Releases, no en el repo. La copia local es
+# un artefacto ignorado: no se distribuye suelto, siempre se usa dentro de
+# la carpeta portable junto a rutas.js.
 Vexi.exe
 *.exe
+*.exe.nuevo
+*.new
 *.msi
 !plugins/**/bin/*.exe
 
@@ -236,6 +266,8 @@ _setup_config.json
 # ============================================================
 *.tmp
 *.temp
+tmp/
+temp/
 .cache/
 
 # ============================================================
@@ -251,3 +283,11 @@ test-results/
 shots/
 *.trace.zip
 *.webm
+
+# Capturas y artefactos de validación local en la raíz (no se publican).
+# Las imágenes de la app siguen bajo private/admin/public/ y no se afectan.
+/.artifacts/
+/*.png
+/*.jpg
+/*.jpeg
+/*.webp

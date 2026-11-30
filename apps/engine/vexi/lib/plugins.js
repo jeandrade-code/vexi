@@ -16,8 +16,14 @@ const path = require("node:path");
 const permisosPlugins = require(path.join(
   __dirname, "..", "..", "..", "..", "private", "admin", "lib", "permisos-plugins"
 ));
+const { crearApiFinanzasParaPlugin } = require(path.join(
+  __dirname, "..", "..", "..", "..", "private", "finanzas", "api-plugins"
+));
+const { crearApiNotificacionesParaPlugin } = require(path.join(
+  __dirname, "..", "..", "..", "..", "private", "organizacion", "api-plugins"
+));
 
-function createPluginService({ db, rutas, fs, path }) {
+function createPluginService({ db, rutas, fs, path, bandeja = null }) {
   const pluginsCache = new Map();
 
   // ---- Cache de config de plugins ----
@@ -50,6 +56,21 @@ function createPluginService({ db, rutas, fs, path }) {
     // puede convertirse en una ruta `../` ni en un nombre de acción arbitrario.
     const m = /^plugin:([a-z0-9][a-z0-9_-]{0,63}):([a-zA-Z][a-zA-Z0-9_.:-]{0,79})$/.exec(comando || "");
     return m ? { idPlugin: m[1], nombreAccionPlugin: m[2] } : null;
+  }
+
+  /**
+   * Fachada financiera derivada SOLO de los permisos válidos del plugin.
+   * Los permisos inválidos ya fueron descartados por `clasificar()`.
+   */
+  function apiFinanzasPara(permisos, opciones = {}) {
+    const validas = permisosPlugins.clasificar(permisos).validas;
+    return crearApiFinanzasParaPlugin(db, validas, opciones);
+  }
+
+  /** Fachada de notificaciones: misma bandeja, sin exponerla al plugin. */
+  function apiNotificacionesPara(permisos, opciones = {}) {
+    const validas = permisosPlugins.clasificar(permisos).validas;
+    return crearApiNotificacionesParaPlugin(db, bandeja, validas, opciones);
   }
 
   function cargarPlugin(idPlugin) {
@@ -100,7 +121,22 @@ function createPluginService({ db, rutas, fs, path }) {
       });
     }
 
-    return registrar({ modulo });
+    // Sólo se entrega la fachada si el plugin declaró alguno de los dos
+    // permisos financieros. Los demás siguen recibiendo exactamente
+    // `{ modulo }`, como antes.
+    const finanzasDeclaradas = permisos.validas.filter((p) =>
+      /^finanzas:(lectura|escritura)$/i.test(p));
+    const notificacionesDeclaradas = permisos.validas.filter((p) =>
+      /^notificaciones(?::[a-z0-9._-]+)?$/i.test(p));
+    return registrar({
+      modulo,
+      ...(finanzasDeclaradas.length
+        ? { finanzas: apiFinanzasPara(finanzasDeclaradas, { idPlugin }) }
+        : {}),
+      ...(notificacionesDeclaradas.length
+        ? { notificaciones: apiNotificacionesPara(notificacionesDeclaradas, { idPlugin }) }
+        : {}),
+    });
   }
 
   function obtenerConfigPlugin(idPlugin) {
@@ -180,6 +216,7 @@ function createPluginService({ db, rutas, fs, path }) {
   return {
     pluginsCache,
     parseComandoPlugin,
+    apiFinanzasPara,
     cargarPlugin,
     obtenerConfigPlugin,
     obtenerProveedoresConRoles,

@@ -395,8 +395,7 @@
 .app-shell[data-nav-state="compact"] .brand-text,
 .app-shell[data-nav-state="compact"] .nav-group-texto,
 .app-shell[data-nav-state="compact"] .nav-item > span,
-.app-shell[data-nav-state="compact"] .sidebar-quick-action > span,
-.app-shell[data-nav-state="compact"] .sidebar-tour span {
+.app-shell[data-nav-state="compact"] .sidebar-quick-action > span {
   display: none;
 }
 
@@ -419,10 +418,11 @@
 
 .app-shell[data-nav-state="compact"] .nav-sub { display: none !important; }
 .app-shell[data-nav-state="compact"] .sidebar-foot { justify-content: center; }
-/* En compacto el pie queda sólo con Configuración; el tour y las
-   actualizaciones vuelven al maximizar, donde sí tienen contexto. */
-.app-shell[data-nav-state="compact"] .sidebar-tour,
-.app-shell[data-nav-state="compact"] .sidebar-update { display: none; }
+/* En compacto el pie queda sólo con Configuración: ni actualizaciones ni
+   tour compiten por el espacio. Ambos vuelven al maximizar, donde tienen
+   contexto y caben con su rótulo. */
+.app-shell[data-nav-state="compact"] .sidebar-update,
+.app-shell[data-nav-state="compact"] .sidebar-tour { display: none; }
 .app-shell[data-nav-state="compact"] .sidebar-quick-action { justify-content: center; padding: 7px 0; }
 .app-shell[data-nav-state="compact"] .sidebar-foot .sidebar-quick-action { flex: 0 0 34px; width: 34px; }
 

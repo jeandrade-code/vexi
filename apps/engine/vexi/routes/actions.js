@@ -9,11 +9,13 @@ const fechas = require(path.join(__dirname, "..", "..", "..", "..", "private", "
 const i18n = require(path.join(__dirname, "..", "..", "..", "..", "database", "i18n-backend"));
 const memoria = require(path.join(__dirname, "..", "..", "..", "..", "private", "inteligencia", "memoria"));
 const contactos = require(path.join(__dirname, "..", "..", "..", "..", "private", "inteligencia", "contactos"));
+const { crearBandeja } = require(path.join(__dirname, "..", "..", "..", "..", "private", "organizacion", "bandeja-notificaciones"));
 const historial = require(path.join(__dirname, "..", "..", "..", "..", "private", "inteligencia", "historial"));
 const buscador = require(path.join(__dirname, "..", "..", "..", "..", "private", "inteligencia", "buscador"));
 const seguridad = require(path.join(__dirname, "..", "..", "..", "..", "private", "seguridad", "comandos-riesgo"));
 const rutinas = require(path.join(__dirname, "..", "..", "..", "..", "private", "automatizacion", "rutinas"));
 const modoJuego = require(path.join(__dirname, "..", "..", "..", "..", "private", "automatizacion", "modo-juego"));
+const catalogo = require(path.join(__dirname, "..", "..", "..", "..", "database", "catalogo", "motor"));
 
 // ------------------------------------------------------------
 // Resolver nombre de acción (acepta canónico o alias i18n)
@@ -119,6 +121,20 @@ function resolverCanonico(db, nombreRecibido) {
   `).get(nombreRecibido);
   if (directo) return directo.nombre_accion;
 
+  // 1b. Alias simbólicos del catálogo (p. ej. tasks_summary → tar_resumen).
+  // Sólo se acepta si la acción canónica existe y está activa en la BD:
+  // ningún alias puede inventar acciones ni ejecutar comandos.
+  try {
+    const canonicoCatalogo = catalogo.getCanonicoPorAlias(nombreRecibido);
+    if (canonicoCatalogo) {
+      const porCatalogo = db.prepare(`
+        SELECT nombre_accion FROM acciones
+        WHERE nombre_accion = ? AND activa = 1 AND categoria = 'tareas'
+      `).get(canonicoCatalogo);
+      if (porCatalogo) return porCatalogo.nombre_accion;
+    }
+  } catch { /* catálogo no disponible: seguir con la BD */ }
+
   // 2. Buscar en nombre_accion_i18n
   const todas = db.prepare(`
     SELECT nombre_accion, nombre_accion_i18n FROM acciones WHERE activa = 1
@@ -179,6 +195,8 @@ function registerActionRoutes(app, {
   obtenerProveedorIntencion,
   getConfig,
   ejecutarAccion,
+  finanzas,
+  tareas,
 }) {
   app.post("/accion/:nombre", async (req, res) => {
     const nombreRecibido = req.params.nombre;
@@ -485,7 +503,7 @@ function registerActionRoutes(app, {
         valor: parametros.valor || req.body?.valor,
         categoria: parametros.categoria || req.body?.categoria,
         origen: "voz",
-      });
+      }, lang);
       if (!resultado.ok) {
         if (resultado.requiereDatos) {
           return res.json({
@@ -507,7 +525,7 @@ function registerActionRoutes(app, {
 
     if (canonico === "consultar_memoria") {
       const q = req.body?.parametros?.texto || req.body?.texto || "";
-      const resultado = memoria.responderConsulta(db, q);
+      const resultado = memoria.responderConsulta(db, q, lang);
       return res.json({ ok: true, respuesta: resultado.respuesta, recuerdos: resultado.recuerdos });
     }
 
@@ -517,54 +535,160 @@ function registerActionRoutes(app, {
       const id = parametros.id || req.body?.id ||
         (clave ? (db.prepare("SELECT id FROM memoria WHERE activo = 1 AND clave = ?").get(clave) || {}).id : null);
       if (!id) {
+        const pregunta = t("voz.memoria.pregunta.olvidar", {}, lang);
         return res.status(400).json({
-          ok: false, error: "¿Qué dato quieres que olvide?",
-          pregunta: "¿Qué dato quieres que olvide?",
+          ok: false, error: pregunta, pregunta,
         });
       }
       const resultado = memoria.olvidarRecuerdo(db, id);
       return res.json({
         ok: resultado.ok,
-        respuesta: resultado.ok ? "De acuerdo, lo olvidé." : "No encontré ese recuerdo.",
+        respuesta: resultado.ok
+          ? t("voz.memoria.olvidado", {}, lang)
+          : t("voz.memoria.noencontrado", {}, lang),
       });
     }
 
     if (canonico === "guardar_contacto") {
       const parametros = req.body?.parametros || {};
-      const resultado = contactos.crearDesdeTexto(db, {
-        texto: parametros.texto || req.body?.texto || "",
-        nombre: parametros.nombre || req.body?.nombre,
-        telefono: parametros.telefono || req.body?.telefono,
-        email: parametros.email || req.body?.email,
-        origen: "voz",
-      });
-      if (!resultado.ok) {
-        return res.status(400).json({
-          ok: false, error: resultado.pregunta || "No pude guardar el contacto",
-          pregunta: resultado.pregunta || null,
+      const texto = String(parametros.texto || req.body?.texto || "");
+      const slots = {
+        ...contactos.parsearSlotsContacto(texto),
+        ...contactos.normalizarSlots({
+          nombre: parametros.nombre ?? req.body?.nombre,
+          telefono: parametros.telefono ?? req.body?.telefono,
+          email: parametros.email ?? req.body?.email,
+          relacion: parametros.relacion ?? req.body?.relacion,
+          alias: parametros.alias ?? req.body?.alias,
+          notas: parametros.notas ?? req.body?.notas,
+        }),
+      };
+      const faltante = contactos.siguienteFaltante(slots);
+      const guiado = req.body?.origen === "voz" || parametros.guiado === true;
+      if (faltante && guiado) {
+        const pregunta = contactos.preguntaPara(slots, faltante, lang);
+        // La voz contesta en otro turno: señalamos el hueco en vez de
+        // convertir una pregunta legítima en un error HTTP.
+        return res.json({
+          ok: true, requiereDatos: true, faltante, slots,
+          pregunta, respuesta: pregunta,
         });
       }
-      return res.json({ ok: true, respuesta: resultado.mensaje, contacto: resultado.contacto });
+      // Modo directo (panel, integraciones, tests): se guarda con los datos
+      // presentes, como hacía crearDesdeTexto. El alta guiada es sólo voz.
+      const creado = contactos.crearContacto(db, slots, lang);
+      if (!creado.ok) {
+        return res.status(400).json({
+          ok: false,
+          error: creado.error || creado.pregunta || t("voz.contacto.error.guardar", {}, lang),
+          pregunta: creado.pregunta || null,
+        });
+      }
+      return res.json({ ok: true, respuesta: creado.mensaje, contacto: creado.contacto });
+    }
+
+    if (canonico === "consultar_contactos") {
+      const texto = String(req.body?.parametros?.texto || req.body?.texto || "");
+      const q = texto.replace(
+        /^\s*(?:vexi\s*,?\s*)?(?:busca|buscar|consulta|consultar|mu[eé]strame|muestrame|ver|quie[né]n es|dame|show(?:\s+me)?|list|find|get|who is)\s+(?:(?:el|la|los|las|mis|tus|my|the)\s+)?(?:contactos?|contacts?)\s*(?:de|con|sobre|for|of|named|called)?\s*/i,
+        ""
+      ).trim();
+      const items = contactos.listarContactos(db, { q, limite: 8 });
+      const respuesta = !items.length
+        ? t(q ? "voz.contacto.busqueda.vacia" : "voz.contacto.vacio", { q }, lang)
+        : t("voz.contacto.lista", {
+          cantidad: items.length,
+          lista: items.map((c) => {
+            const extra = [c.telefono, c.relacion].filter(Boolean).join(", ");
+            return `${c.nombre}${extra ? " (" + extra + ")" : ""}`;
+          }).join(". "),
+        }, lang);
+      return res.json({ ok: true, respuesta, contactos: items });
+    }
+
+    if (canonico === "eliminar_contacto") {
+      const texto = String(req.body?.parametros?.texto || req.body?.texto || "");
+      const nombre = texto.replace(
+        /^\s*(?:vexi\s*,?\s*)?(?:borra|borrar|elimina|eliminar|quita|quitar|delete|remove)\s+(?:(?:el|la|the)\s+)?contacto?\s*(?:de|a|for|of)?\s*/i,
+        ""
+      ).trim();
+      if (!nombre) {
+        const pregunta = t("voz.contacto.pregunta.borrar", {}, lang);
+        return res.status(400).json({ ok: false, error: pregunta, pregunta });
+      }
+      const encontrado = contactos.listarContactos(db, { q: nombre, limite: 1 })[0];
+      if (!encontrado) {
+        return res.json({
+          ok: true,
+          respuesta: t("voz.contacto.noencontrado", { nombre }, lang),
+          borrado: false,
+        });
+      }
+      const borrado = contactos.eliminarContacto(db, encontrado.id);
+      return res.json({
+        ok: borrado.ok,
+        respuesta: borrado.ok
+          ? t("voz.contacto.borrado", { nombre: encontrado.nombre }, lang)
+          : t("voz.contacto.error.borrar", {}, lang),
+        contacto: encontrado,
+      });
+    }
+
+    if (canonico === "consultar_notificaciones" || canonico === "marcar_notificaciones_leidas") {
+      const bandeja = crearBandeja(db);
+      if (canonico === "marcar_notificaciones_leidas") {
+        const cambiadas = bandeja.marcarTodas();
+        return res.json({
+          ok: true,
+          respuesta: t("voz.notificacion.marcadas", { cantidad: cambiadas }, lang),
+          cambiadas,
+        });
+      }
+      const texto = String(req.body?.parametros?.texto || req.body?.texto || "");
+      const estado = /\b(?:le[ií]das?|vistas?|read)\b/i.test(texto) ? "leida"
+        : /\b(?:no le[ií]das?|sin leer|pendientes?|unread|pending)\b/i.test(texto)
+          ? "no_leida" : undefined;
+      const datos = bandeja.listar({ estado, limite: 8 });
+      const respuesta = !datos.items.length
+        ? t("voz.notificacion.vacia", {}, lang)
+        : t("voz.notificacion.resumen", {
+          cantidad: datos.no_leidas,
+          lista: datos.items.slice(0, 5)
+            .map((n) => `${n.titulo}${n.mensaje ? ": " + n.mensaje.slice(0, 80) : ""}`)
+            .join(". "),
+        }, lang);
+      return res.json({
+        ok: true, respuesta, notificaciones: datos.items, conteo: {
+          total: datos.total, no_leidas: datos.no_leidas,
+        },
+      });
     }
 
     if (canonico === "buscar_en_todo") {
       const q = req.body?.parametros?.texto || req.body?.texto || "";
       const resultados = buscador.buscar(db, q);
       if (!resultados.length) {
-        return res.json({ ok: true, respuesta: "No encontré nada con esa búsqueda.", resultados: [] });
+        return res.json({
+          ok: true, respuesta: t("voz.busqueda.vacio", {}, lang), resultados: [],
+        });
       }
-      const respuesta = "Encontré " + resultados.length + " resultado(s). " +
-        resultados.slice(0, 5).map((r) => `${r.titulo}: ${r.fragmento}`).join(" ");
+      const respuesta = t("voz.busqueda.resultados", {
+        cantidad: resultados.length,
+        lista: resultados.slice(0, 5).map((r) => `${r.titulo}: ${r.fragmento}`).join(" "),
+      }, lang);
       return res.json({ ok: true, respuesta, resultados });
     }
 
     if (canonico === "ver_historial") {
       const turnos = historial.obtenerTurnos(db, { canal: "voz", limite: 5 });
       if (!turnos.length) {
-        return res.json({ ok: true, respuesta: "Aún no hay historial de voz guardado.", turnos: [] });
+        return res.json({
+          ok: true, respuesta: t("voz.historial.vacio", {}, lang), turnos: [],
+        });
       }
-      const respuesta = "Últimas frases: " +
-        turnos.map((t) => `${t.rol === "user" ? "Dijiste" : "Dije"}: ${t.contenido}`).join(" ");
+      const respuesta = t("voz.historial.ultimas", {
+        lista: turnos.map((turno) => `${t(turno.rol === "user" ? "voz.historial.dijiste" : "voz.historial.dije", {}, lang)}: ${turno.contenido}`).join(" "),
+      }, lang);
       return res.json({ ok: true, respuesta, turnos });
     }
 
@@ -663,9 +787,126 @@ function registerActionRoutes(app, {
       ? (tokenValido && (req.body?.confirmar === true || porTexto))
       : req.body?.confirmar === true) || porTexto;
 
+    // ------------------------------------------------------------
+    // Mis Finanzas: acciones tipadas sobre datos reales. Nunca se
+    // ejecuta el `comando` como orden del sistema. Los parámetros se
+    // extraen del texto con el intérprete local; una escritura sin
+    // confirmar devuelve un token de un solo uso para el "sí" por voz.
+    // ------------------------------------------------------------
+    if (finanzas?.esFinanciera?.(canonico)) {
+      if (typeof finanzas.manejar !== "function") {
+        return res.status(503).json({ ok: false, error: "Mis Finanzas no está disponible." });
+      }
+      let resultado;
+      try {
+        resultado = await finanzas.manejar(db, {
+          accion: canonico,
+          comando: fila.comando,
+          parametros: parametrosPeticion,
+          texto: req.body?.texto || req.body?.pregunta || "",
+          origen,
+          confirmado,
+          ahora: req.body?.ahora,
+          lang,
+        });
+      } catch (e) {
+        console.error(`Error en acción financiera "${canonico}":`, e.message);
+        return res.status(502).json({ ok: false, error: e.message });
+      }
+      if (resultado?.requiereConfirmacion) {
+        const confirmacionToken = seguridad.registrarConfirmacion({
+          accion: canonico, comando: fila.comando,
+        });
+        return res.status(400).json({
+          ok: false,
+          pregunta: resultado.pregunta,
+          resumen: resultado.resumen || null,
+          requiereConfirmacion: true,
+          confirmacionToken,
+          accion: canonico,
+        });
+      }
+      if (!resultado?.ok) {
+        return res.status(400).json({
+          ok: false,
+          error: resultado?.error || "No se pudo completar la operación.",
+          pregunta: resultado?.pregunta || resultado?.error,
+          faltan: resultado?.faltan,
+          candidatos: resultado?.candidatos,
+        });
+      }
+      return res.json({
+        ok: true,
+        respuesta: resultado.respuesta || confirmAccion,
+        ...(resultado.datos ? { datos: resultado.datos } : {}),
+        confirmada: confirmado,
+      });
+    }
+
+    // ------------------------------------------------------------
+    // Tareas (Productividad): acciones simbólicas sobre espacios y
+    // tareas reales. El `comando` nunca se ejecuta; las escrituras
+    // requieren el token de confirmación de un solo uso y no aceptan
+    // `parametros.confirmar` del modelo.
+    // ------------------------------------------------------------
+    if (tareas?.esTarea?.(canonico)) {
+      if (typeof tareas.manejar !== "function") {
+        return res.status(503).json({ ok: false, error: "Tareas no está disponible." });
+      }
+      let resultado;
+      try {
+        resultado = await tareas.manejar(db, {
+          accion: canonico,
+          comando: fila.comando,
+          parametros: parametrosPeticion,
+          texto: req.body?.texto || req.body?.pregunta || "",
+          origen,
+          confirmado,
+          ahora: req.body?.ahora,
+          lang,
+        });
+      } catch (e) {
+        console.error(`Error en acción de tareas "${canonico}":`, e.message);
+        return res.status(502).json({ ok: false, error: e.message });
+      }
+      if (resultado?.requiereConfirmacion) {
+        const confirmacionToken = seguridad.registrarConfirmacion({
+          accion: canonico, comando: fila.comando,
+        });
+        return res.status(400).json({
+          ok: false,
+          pregunta: resultado.pregunta,
+          resumen: resultado.resumen || null,
+          requiereConfirmacion: true,
+          confirmacionToken,
+          accion: canonico,
+        });
+      }
+      if (!resultado?.ok) {
+        return res.status(400).json({
+          ok: false,
+          error: resultado?.error || "No se pudo completar la operación.",
+          pregunta: resultado?.pregunta || resultado?.error,
+          faltan: resultado?.faltan,
+          candidatos: resultado?.candidatos,
+        });
+      }
+      return res.json({
+        ok: true,
+        respuesta: resultado.respuesta || confirmAccion,
+        ...(resultado.datos ? { datos: resultado.datos } : {}),
+        confirmada: confirmado,
+      });
+    }
+
     const infoPlugin = parseComandoPlugin(fila.comando);
     if (infoPlugin) {
-      const { modulo, error } = cargarPlugin(infoPlugin.idPlugin);
+      const {
+        modulo,
+        error,
+        finanzas: finanzasPlugin,
+        notificaciones: notificacionesPlugin,
+      } = cargarPlugin(infoPlugin.idPlugin);
       if (error) {
         console.error(`Error plugin "${infoPlugin.idPlugin}":`, error);
         return res.status(502).json({ ok: false, error });
@@ -704,6 +945,18 @@ function registerActionRoutes(app, {
       };
       delete params.confirmar;
       delete params.confirmacionToken;
+
+      // Sólo los plugins que declararon finanzas:lectura o finanzas:escritura
+      // reciben la fachada. Los tokens de confirmación los emite la fachada
+      // misma; los del body HTTP nunca llegan al modelo.
+      if (finanzasPlugin?.puedeLeer === true || finanzasPlugin?.puedeEscribir === true) {
+        params.finanzas = finanzasPlugin;
+      }
+      // Los plugins con permiso `notificaciones` pueden avisar también
+      // desde una orden de voz, con la misma fachada que usan las rutinas.
+      if (notificacionesPlugin?.puedeNotificar === true) {
+        params.notificaciones = notificacionesPlugin;
+      }
 
       const timeoutMs = Math.max(
         1000, Number(getConfig("PLUGINS_TIMEOUT_MS", 15000)) || 15000

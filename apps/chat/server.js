@@ -16,6 +16,7 @@ const rutas = require(path.join(__dirname, "..", "..", "rutas"));
 const defaults = require(path.join(__dirname, "..", "..", "config-defaults"));
 const db = require(path.join(rutas.DB_DIR, "db"));
 const i18n = require(path.join(rutas.DB_DIR, "i18n-backend"));
+const notificacionesWindows = require(path.join(__dirname, "..", "..", "private", "organizacion", "notificaciones"));
 const { extraerTextoDeAdjunto } = require("./extraerTexto");
 const { generarBufferDeArchivo, esBinarioGenerable } = require("./generarArchivo");
 const { registrarEspacios } = require("./espacios");
@@ -138,6 +139,25 @@ app.delete("/api/archivos/:id", (req, res) => {
     }
     db.prepare(`DELETE FROM chat_archivos WHERE id = ?`).run(archivo.id);
     res.json({ ok: true });
+});
+
+// Avisos del chat (respuesta lista): usan el MISMO toast nativo de Windows
+// que Tareas, Finanzas, agenda y plugins, con el interruptor global.
+app.post("/api/notificaciones/nativa", async (req, res) => {
+    const titulo = String(req.body?.titulo || "").trim().slice(0, 200);
+    const mensaje = String(req.body?.mensaje || "").trim().slice(0, 2000);
+    if (!titulo) return res.status(400).json({ ok: false, error: _t("chat.error.solicitud_invalida") });
+    const fila = db.prepare("SELECT valor FROM configuracion WHERE clave = 'NOTIFICACIONES_WINDOWS'").get();
+    const valor = String(fila?.valor ?? "1").trim().toLowerCase();
+    if (!["1", "true", "si", "sí", "on"].includes(valor)) {
+        return res.json({ ok: true, entregada: false, motivo: "desactivada" });
+    }
+    try {
+        const resultado = await notificacionesWindows.notificar({ titulo, mensaje, hablar: false });
+        res.json({ ok: resultado.ok !== false, entregada: resultado.ok === true, ...resultado });
+    } catch (error) {
+        res.status(500).json({ ok: false, error: error.message });
+    }
 });
 
 const LIMITE_TEXTO_ADJUNTO = 20000;

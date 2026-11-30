@@ -11,36 +11,47 @@
   const actual = document.currentScript;
   const base = actual ? new URL("./app/", actual.src).href : "./app/";
   const modulos = [
-    "core.js",
-    "mi-dia.js",
-    "notas.js",
-    "recordatorios.js",
-    "notificaciones.js",
-    "actualizaciones.js",
-    "calendario.js",
-    "inteligencia.js",
-    "inicio.js",
-    "servicios.js",
-    "chat.js",
-    "consola.js",
-    "acciones.js",
-    "prompts.js",
-    "proveedores.js",
-    "limpieza.js",
-    "atajos.js",
-    "configuracion-voces-frases.js",
-    "plugins.js",
-    "rutinas.js",
-    "wakewords.js",
-    "agentes.js",
-    "bootstrap.js",
+    "voz/audio-voz.js",
+    "nucleo/core.js",
+    "dia/mi-dia.js",
+    "finanzas/finanzas-ui.js",
+    "finanzas/mis-finanzas.js",
+    "productividad/productividad-ui.js",
+    "productividad/productividad.js",
+    "productividad/notas.js",
+    "productividad/recordatorios.js",
+    "productividad/tareas.js",
+    "nucleo/notificaciones.js",
+    "nucleo/actualizaciones.js",
+    "productividad/calendario.js",
+    "inteligencia/inteligencia.js",
+    "dia/inicio.js",
+    "dia/servicios.js",
+    "conversacion/chat.js",
+    "conversacion/consola.js",
+    "automatizacion/acciones.js",
+    "inteligencia/prompts.js",
+    "integraciones/proveedores.js",
+    "nucleo/atajos.js",
+    "configuracion/estado.js",
+    "configuracion/compartido.js",
+    "configuracion/preferencias.js",
+    "configuracion/avanzado.js",
+    "configuracion/atajos-teclado-ui.js",
+    "configuracion/limpieza.js",
+    "voz/voces-frases.js",
+    "integraciones/plugins.js",
+    "automatizacion/rutinas.js",
+    "voz/wakewords.js",
+    "inteligencia/agentes.js",
+    "nucleo/bootstrap.js",
   ];
 
   // Cache-buster centralizado: la versión vive en el ?v= de este script
   // (index.html). Así no hay dos números distintos que se desincronicen.
   const VERSION = (() => {
     const url = actual ? new URL(actual.src) : null;
-    return url?.searchParams.get("v") || "84";
+    return url?.searchParams.get("v") || "135";
   })();
 
   function cargarScript(nombre) {

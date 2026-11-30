@@ -20,6 +20,7 @@ function crearConfig(db) {
 
     return {
         getConfig,
+        HOST: process.env.VEXI_HOST || "127.0.0.1",
         PORT: Number(process.env.ADMIN_PORT) || getConfig("ADMIN_PORT", defaults.ports.ADMIN_PORT),
         VEXI_AI_URL: process.env.VEXI_AI_URL || getConfig("VEXI_AI_URL", defaults.urls.VEXI_AI_URL),
         VEXI_AI_PORT: Number(process.env.VEXI_AI_PORT) || getConfig("VEXI_AI_PORT", defaults.ports.VEXI_AI_PORT),

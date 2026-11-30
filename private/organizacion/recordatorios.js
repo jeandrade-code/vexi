@@ -9,6 +9,7 @@ const fechas = require("./fechas");
 const notificaciones = require("./notificaciones");
 const modoJuego = require("../automatizacion/modo-juego");
 const i18n = require("../../database/i18n-backend");
+const { leerFlag } = require("./config-notificaciones");
 
 function t(clave, params, idioma) {
   return i18n.t(clave, params || {}, idioma === "en" ? "en" : "es");
@@ -27,10 +28,6 @@ function leerConfig(db, clave, defecto) {
   }
 }
 
-function esVerdadero(valor) {
-  return valor === true || valor === 1 || ["1", "true", "si", "sí", "on"].includes(String(valor).toLowerCase());
-}
-
 /** Entero de configuración: respeta el 0 en vez de sustituirlo por el default. */
 function configEntero(db, clave, defecto) {
   const n = Number(leerConfig(db, clave, String(defecto)));
@@ -38,10 +35,12 @@ function configEntero(db, clave, defecto) {
 }
 
 function canalesActivos(db) {
+  // Una sola regla para los tres canales: 1, true, si, sí, on (y
+  // variantes de mayúsculas, espacios y booleanos).
   return {
-    windows: esVerdadero(leerConfig(db, "NOTIFICACIONES_WINDOWS", "1")),
-    voz: esVerdadero(leerConfig(db, "NOTIFICACIONES_VOZ", "0")),
-    panel: esVerdadero(leerConfig(db, "NOTIFICACIONES_PANEL", "1")),
+    windows: leerFlag(db, "NOTIFICACIONES_WINDOWS", true),
+    voz: leerFlag(db, "NOTIFICACIONES_VOZ", false),
+    panel: leerFlag(db, "NOTIFICACIONES_PANEL", true),
   };
 }
 
@@ -271,36 +270,55 @@ async function entregarPendientes(db, referencia, funcionNotificar, bandeja) {
   let entregados = 0;
   let fallidos = 0;
   const notificar = funcionNotificar || notificaciones.notificar;
-  const idioma = String(leerConfig(db, "IDIOMA", "es"));
-  const tituloAviso = t("notif.recordatorio.titulo", {}, idioma);
+  const idioma = String(leerConfig(db, "IDIOMA", "es")) === "en" ? "en" : "es";
+  // El título del toast sigue siendo el nombre real del recordatorio: en
+  // avisos cortos es lo único que identifica el evento. El texto traducido
+  // sólo se usa como reserva cuando la fila no tiene título.
+  const tituloGenerico = t("notif.recordatorio.titulo", {}, idioma);
 
   for (const grupo of grupos.values()) {
     const primera = grupo[0];
     const conVoz = grupo.some((f) => f.canal === "voz");
-    const mensaje = [
-      primera.titulo,
-      primera.descripcion || "",
-    ].filter(Boolean).join(" — ");
+    const conWindows = grupo.some((f) => f.canal === "windows");
+    const conPanel = grupo.some((f) => f.canal === "panel");
+    const descripcion = String(primera.descripcion || "").trim();
+    const tituloAviso = String(primera.titulo || "").trim() || tituloGenerico;
+    const tituloRecordatorio = String(primera.titulo || "").trim();
+    const cuando = fechas.describirInstante(primera.ocurrencia_epoch_ms, ahora, idioma);
+    const mensaje = descripcion
+      || t("notif.recordatorio.mensaje", { titulo: tituloRecordatorio, cuando }, idioma);
+    let idBandeja = null;
 
-    // El aviso queda en la bandeja aunque el canal 'panel' sólo marcaba
-    // la entrega como atendida. La clave dedup es la misma ocurrencia,
-    // así que reinicios y reintentos no duplican el aviso.
-    bandeja?.emitir?.({
-      tipo: "recordatorio",
-      origen_id: primera.recordatorio_id,
-      clave_dedup: `recordatorio:${primera.recordatorio_id}:${primera.ocurrencia_epoch_ms}`,
-      titulo_clave: "bandeja.recordatorio.titulo",
-      params: { titulo: primera.titulo },
-      mensaje: primera.descripcion || "",
-      nivel: "info",
-      destino: "recordatorios",
-    });
+    // El historial respeta NOTIFICACIONES_PANEL: si el usuario apagó los
+    // avisos del panel, no debe aparecer en «todas las notificaciones».
+    // La clave dedup es la misma ocurrencia, así que reinicios y reintentos
+    // no duplican el aviso.
+    if (conPanel) {
+      const aviso = bandeja?.emitir?.({
+        tipo: "recordatorio",
+        origen_id: primera.recordatorio_id,
+        clave_dedup: `recordatorio:${primera.recordatorio_id}:${primera.ocurrencia_epoch_ms}`,
+        titulo_clave: "bandeja.recordatorio.titulo",
+        params: { titulo: tituloRecordatorio },
+        mensaje,
+        nivel: "info",
+        destino: "recordatorios",
+      });
+      idBandeja = aviso?.notificacion?.id ?? null;
+    }
 
     let resultado;
     try {
       resultado = await notificar({
         titulo: tituloAviso,
         mensaje,
+        id: idBandeja,
+        origen_id: primera.recordatorio_id,
+        destino: "recordatorios",
+        tipo: "recordatorio",
+        // Windows se lanza sólo si el canal 'windows' está activo; antes
+        // se mostraba el toast aunque NOTIFICACIONES_WINDOWS estuviera a 0.
+        visual: conWindows,
         // El modo juego respeta el silencio: el aviso sigue yendo a la
         // bandeja y a Windows, pero no interrumpe con voz.
         hablar: conVoz && !modoJuego.activo(db),
@@ -309,7 +327,19 @@ async function entregarPendientes(db, referencia, funcionNotificar, bandeja) {
       resultado = { ok: false, visual: { ok: false, error: error.message } };
     }
 
-    const errorTexto = resultado && !resultado.ok
+    // Un fallo de voz no puede marcar como fallido el toast de Windows:
+    // son canales independientes y se reintentan por separado.
+    const visualOk = resultado
+      ? (resultado.okVisual !== undefined ? resultado.okVisual : resultado.visual?.ok === true)
+      : false;
+    // `okVoz === null` significa que no se pidió voz (modo juego o sin
+    // mensaje): no es un fallo y no debe reencolarse.
+    const vozOk = resultado
+      ? (resultado.okVoz !== undefined ? resultado.okVoz !== false : resultado.voz?.ok === true)
+      : false;
+    const canalEntregado = (canal) => canal === "panel" ? true
+      : canal === "voz" ? vozOk : visualOk;
+    const errorTexto = resultado && !visualOk && !vozOk
       ? ((resultado.visual && resultado.visual.error) || (resultado.voz && resultado.voz.error) || "Error al notificar")
       : null;
     for (const fila of grupo) {
@@ -319,7 +349,7 @@ async function entregarPendientes(db, referencia, funcionNotificar, bandeja) {
         entregados++;
         continue;
       }
-      if (resultado && resultado.ok) {
+      if (resultado && canalEntregado(fila.canal)) {
         marcar.run("entregado", ahora, null, fila.id);
         entregados++;
       } else {
@@ -333,7 +363,7 @@ async function entregarPendientes(db, referencia, funcionNotificar, bandeja) {
       }
     }
 
-    if (resultado && resultado.ok) {
+    if (resultado && grupo.some((f) => canalEntregado(f.canal))) {
       const recurrencia = parsearRecurrencia(primera.recurrencia);
       if (recurrencia.tipo !== "ninguna") {
         const siguiente = fechas.siguienteOcurrencia(recurrencia, primera.ocurrencia_epoch_ms);

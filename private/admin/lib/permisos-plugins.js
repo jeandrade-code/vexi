@@ -6,8 +6,12 @@
 // módulo es convertir esa declaración en un contrato verificable:
 //   - rechaza permisos mal formados o de namespaces desconocidos;
 //   - marca las capacidades críticas (shell, input, archivos,
-//     sistema) y exige confirmación explícita antes de activarlas;
+//     sistema, finanzas:escritura) y exige confirmación explícita
+//     antes de activarlas;
 //   - expone el catálogo para que el panel explique cada permiso.
+// Las claves pueden ser un namespace ("red") o un subpermiso
+// ("finanzas:lectura"): el nivel se resuelve por la clave completa
+// antes de caer al namespace genérico.
 // ============================================================
 "use strict";
 
@@ -17,6 +21,8 @@ const CATALOGO = Object.freeze({
   memoria: { nivel: 1, es: "Lectura de la memoria compartida", en: "Read shared memory" },
   red: { nivel: 2, es: "Conexiones de red (local o externa)", en: "Network access (local or external)" },
   screen: { nivel: 2, es: "Captura de pantalla", en: "Screen capture" },
+  "finanzas:lectura": { nivel: 2, es: "Consultar Mis Finanzas (movimientos, cuentas, metas e informes)", en: "Read Mis Finanzas (transactions, accounts, goals and reports)" },
+  "finanzas:escritura": { nivel: 3, es: "Registrar movimientos, metas y pagos en Mis Finanzas", en: "Record transactions, goals and payments in Mis Finanzas" },
   input: { nivel: 3, es: "Control de ratón y teclado", en: "Mouse and keyboard control" },
   shell: { nivel: 3, es: "Ejecución de comandos del sistema", en: "Run system commands" },
   archivos: { nivel: 3, es: "Acceso a archivos del equipo", en: "Access local files" },
@@ -33,12 +39,15 @@ function clasificar(permisos) {
   for (const permiso of lista) {
     const texto = String(permiso || "").trim();
     const namespace = texto.split(":")[0].toLowerCase();
-    if (!FORMATO.test(texto) || !CATALOGO[namespace]) {
+    // Un subpermiso declarado en el catálogo manda sobre su namespace:
+    // finanzas:lectura es nivel 2, finanzas:escritura es nivel 3.
+    const entrada = CATALOGO[texto.toLowerCase()] || CATALOGO[namespace];
+    if (!FORMATO.test(texto) || !entrada) {
       invalidas.push(texto || "(vacío)");
       continue;
     }
     validas.push(texto);
-    if (CATALOGO[namespace].nivel >= 3) criticas.push(texto);
+    if (entrada.nivel >= 3) criticas.push(texto);
   }
   return { validas, invalidas, criticas };
 }

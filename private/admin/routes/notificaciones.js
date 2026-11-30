@@ -5,7 +5,9 @@
 // ============================================================
 "use strict";
 
-const permisosPlugins = require("../lib/permisos-plugins");
+const { emitirNotificacionPlugin } = require(require("node:path").join(
+  __dirname, "..", "..", "organizacion", "api-plugins"
+));
 
 function entero(valor, defecto, minimo, maximo) {
   const n = Number(valor);
@@ -13,16 +15,7 @@ function entero(valor, defecto, minimo, maximo) {
   return Math.min(maximo, Math.max(minimo, Math.trunc(n)));
 }
 
-function hash(texto) {
-  let valor = 2166136261;
-  for (let i = 0; i < texto.length; i++) {
-    valor ^= texto.charCodeAt(i);
-    valor = Math.imul(valor, 16777619);
-  }
-  return (valor >>> 0).toString(36);
-}
-
-module.exports = function registrar(app, { db, bandeja }) {
+module.exports = function registrar(app, { db, bandeja, opciones = {} }) {
   const crearTraductor = require(require("node:path").join(__dirname, "..", "..", "..", "database", "i18n-db"));
   const t = crearTraductor(db);
 
@@ -72,18 +65,40 @@ module.exports = function registrar(app, { db, bandeja }) {
     res.setHeader("Connection", "keep-alive");
     res.flushHeaders?.();
 
+    let abierta = true;
     const enviar = (evento, datos) => {
-      res.write(`event: ${evento}\ndata: ${JSON.stringify(datos)}\n\n`);
+      if (abierta) res.write(`event: ${evento}\ndata: ${JSON.stringify(datos)}\n\n`);
     };
     enviar("conteo", bandeja.conteo());
 
+    // La bandeja también puede escribir desde vexIA (plugins de voz) en otro
+    // proceso: su evento `nueva` no llega aquí. Comparamos el último id de la
+    // BD en cada latido y avisamos al panel cuando cambia.
+    function ultimoId() {
+      try {
+        return bandeja.listar({ limite: 1 }).items[0]?.id ?? 0;
+      } catch {
+        return 0;
+      }
+    }
+    let visto = ultimoId();
     const cancelar = bandeja.on("nueva", (notificacion) => {
+      visto = notificacion.id ?? visto;
       enviar("nueva", notificacion);
       enviar("conteo", bandeja.conteo());
     });
-    const latido = setInterval(() => res.write(": keep-alive\n\n"), 25000);
+    const latido = setInterval(() => {
+      if (!abierta) return;
+      const actual = ultimoId();
+      if (actual !== visto) {
+        visto = actual;
+        enviar("cambio", { ultimo_id: actual, conteo: bandeja.conteo() });
+      }
+      res.write(": keep-alive\n\n");
+    }, Math.max(100, entero(opciones.intervaloStreamMs, 5000, 100, 60000)));
 
     req.on?.("close", () => {
+      abierta = false;
       clearInterval(latido);
       cancelar();
     });
@@ -112,45 +127,23 @@ module.exports = function registrar(app, { db, bandeja }) {
   });
 
   // Los plugins con permiso `notificaciones` pueden enviar avisos al panel
-  // desde su iframe de configuración mediante postMessage.
+  // desde su iframe (postMessage), desde una orden de voz o desde una
+  // rutina. Los tres caminos comparten el mismo validador y dedupe.
   app.post("/api/notificaciones/plugin", (req, res) => {
     if (!requiereBandeja(res)) return;
-    const id = String(req.body?.plugin_id || "").trim();
-    const titulo = String(req.body?.titulo || "").trim();
-    const mensaje = String(req.body?.mensaje || "").trim();
-    if (!id || !titulo || titulo.length > 300 || mensaje.length > 2000) {
-      return res.status(400).json({ error: t("backend.err.notificaciones.datos") });
+    try {
+      const resultado = emitirNotificacionPlugin(db, bandeja, req.body?.plugin_id, {
+        titulo: req.body?.titulo,
+        mensaje: req.body?.mensaje,
+        nivel: req.body?.nivel,
+        destino: req.body?.destino,
+      });
+      res.status(resultado.emitida ? 201 : 200).json(resultado);
+    } catch (error) {
+      const codigo = error.code === "PLUGIN_INACTIVO" ? 404
+        : error.code === "PERMISO_DENEGADO" ? 403 : 400;
+      res.status(codigo).json({ error: error.message, code: error.code });
     }
-
-    const plugin = db.prepare("SELECT id, activo, permisos FROM plugins WHERE id = ?").get(id);
-    if (!plugin || !plugin.activo) {
-      return res.status(404).json({ error: t("backend.err.notificaciones.plugin_inactivo") });
-    }
-    let permisos = plugin.permisos;
-    if (typeof permisos === "string") {
-      try { permisos = JSON.parse(permisos); } catch { permisos = []; }
-    }
-    const permitido = permisosPlugins.clasificar(permisos).validas
-      .some((permiso) => String(permiso).toLowerCase().startsWith("notificaciones"));
-    if (!permitido) {
-      return res.status(403).json({ error: t("backend.err.notificaciones.plugin_permiso") });
-    }
-
-    const nivel = ["info", "aviso", "error"].includes(req.body?.nivel) ? req.body.nivel : "info";
-    const destino = /^[a-z][a-z0-9-]{0,39}$/.test(String(req.body?.destino || ""))
-      ? String(req.body.destino)
-      : null;
-    const minuto = Math.floor(Date.now() / 60000);
-    const resultado = bandeja.emitir({
-      tipo: "plugin",
-      origen_id: id,
-      clave_dedup: `plugin:${id}:${hash(titulo + "|" + mensaje)}:${minuto}`,
-      titulo,
-      mensaje,
-      nivel,
-      destino,
-    });
-    res.status(resultado.emitida ? 201 : 200).json(resultado);
   });
 
   app.patch("/api/notificaciones/:id/leida", (req, res) => {
@@ -164,7 +157,12 @@ module.exports = function registrar(app, { db, bandeja }) {
       return res.status(400).json({ error: t("backend.err.notificaciones.id") });
     }
     const cambiadas = bandeja.marcarLeida(id);
-    if (!cambiadas) return res.status(404).json({ error: t("backend.err.notificaciones.no_existe") });
+    if (!cambiadas) {
+      // Marcar dos veces es idempotente: al abrir un aviso desde Windows
+      // no sabemos si ya estaba leído y un 404 ensuciaría la consola.
+      const existe = db.prepare("SELECT 1 FROM notificaciones WHERE id = ?").get(id);
+      if (!existe) return res.status(404).json({ error: t("backend.err.notificaciones.no_existe") });
+    }
     res.json({ ok: true, id, leida: true });
   });
 

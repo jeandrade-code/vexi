@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="es">
 
 <head>
@@ -36,7 +36,7 @@
   <title>Vexi · Panel de control</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="stylesheet" href="css/main.css?v=82">
+  <link rel="stylesheet" href="css/main.css?v=135">
 </head>
 
 <body>
@@ -153,9 +153,37 @@
         <p class="wz-lede" data-i18n="wz.preferencias_lede">Configuración básica. Todo editable después desde el panel.
         </p>
 
+        <div class="wz-grupo wz-grupo-idioma">
+          <label class="wz-grupo-titulo wz-grupo-titulo-bloque" for="wz-select-moneda" data-i18n="wz.moneda">Moneda principal</label>
+          <select id="wz-select-moneda" name="monedaPrincipal" class="input wz-select-idioma">
+            <!-- Se llena dinámicamente desde bootstrap.js -->
+          </select>
+          <small data-i18n="wz.moneda_hint">Saldos e informes usan esta misma moneda.</small>
+        </div>
+
         <fieldset class="wz-grupo wz-autostart-grupo">
           <legend class="wz-grupo-titulo" data-i18n="wz.autostart">Al abrir Vexi</legend>
           <div id="wz-autostart"></div>
+        </fieldset>
+
+        <fieldset class="wz-grupo wz-autostart-grupo">
+          <legend class="wz-grupo-titulo" data-i18n="wz.onboarding">Guía inicial</legend>
+          <div id="wz-onboarding">
+            <label>
+              <input type="radio" name="wz-onboarding" value="normal" checked>
+              <div class="wz-item-texto">
+                <div class="wz-item-nombre" data-i18n="wz.onboarding.normal">Recorrido básico</div>
+                <div class="wz-item-desc" data-i18n="wz.onboarding.normal_hint">Los pasos esenciales de cada página.</div>
+              </div>
+            </label>
+            <label>
+              <input type="radio" name="wz-onboarding" value="avanzado">
+              <div class="wz-item-texto">
+                <div class="wz-item-nombre" data-i18n="wz.onboarding.avanzado">Recorrido avanzado</div>
+                <div class="wz-item-desc" data-i18n="wz.onboarding.avanzado_hint">Explica cada control y preselecciona opciones avanzadas.</div>
+              </div>
+            </label>
+          </div>
         </fieldset>
       </div>
 
@@ -228,7 +256,6 @@
         </button>
 
         <button type="button" class="sidebar-update" id="btn-actualizaciones"
-          data-tooltip="Buscar actualizaciones" aria-label="Buscar actualizaciones"
           data-i18n-tooltip="actualizaciones.tooltip.pendiente"
           data-i18n-aria="actualizaciones.tooltip.pendiente">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"
@@ -267,7 +294,7 @@
         </button>
         <span class="name" id="mobile-title"></span>
         <button type="button" class="btn-icon notif-bell notif-bell-movil" id="btn-notificaciones-movil"
-          aria-label="Notificaciones" aria-expanded="false" aria-controls="notif-popover">
+          aria-label="Notificaciones" data-i18n-aria="notif.title" aria-expanded="false" aria-controls="notif-popover">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"
             stroke-linejoin="round" aria-hidden="true" focusable="false">
             <path d="M18 9a6 6 0 10-12 0c0 6-2 7-2 7h16s-2-1-2-7" />
@@ -291,7 +318,7 @@
           <div class="topbar-actions" id="topbar-actions">
             <div class="notif-bell-wrap">
               <button type="button" class="btn-icon notif-bell" id="btn-notificaciones"
-                aria-label="Notificaciones" aria-expanded="false" aria-controls="notif-popover">
+                aria-label="Notificaciones" data-i18n-aria="notif.title" aria-expanded="false" aria-controls="notif-popover">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"
                   stroke-linejoin="round" aria-hidden="true" focusable="false">
                   <path d="M18 9a6 6 0 10-12 0c0 6-2 7-2 7h16s-2-1-2-7" />
@@ -355,11 +382,11 @@
        3) app.js — carga el resto de los módulos (core, inicio, chat...)
        4) onboarding.js — motor del tour (necesita t() ya cargado)
        ============================================================ -->
-  <script src="app/i18n.js?v=59"></script>
+  <script src="app/nucleo/i18n.js?v=135"></script>
   <script src="/lib/marked.min.js"></script>
   <script src="/lib/purify.min.js"></script>
-  <script src="app.js?v=84"></script>
-  <script src="/app/onboarding.js?v=27"></script>
+  <script src="app.js?v=135"></script>
+  <script src="/app/nucleo/onboarding.js?v=33"></script>
 </body>
 
 </html>

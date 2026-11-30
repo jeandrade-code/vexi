@@ -61,7 +61,11 @@ module.exports = {
   recordar_dato:      { nombre_accion: "remember_that",    frases: ["remember that {clave} is {valor}", "my name is {valor}", "save that {clave} is {valor}"], confirm: "I'll remember that." },
   consultar_memoria:  { nombre_accion: "recall_memory",    frases: ["what do you remember about {texto}", "what do you know about {texto}"], confirm: "Here's what I remember." },
   olvidar_dato:       { nombre_accion: "forget_that",      frases: ["forget {clave}", "forget that {clave} is {valor}"], confirm: "I forgot it." },
-  guardar_contacto:   { nombre_accion: "save_contact",     frases: ["save {nombre} as a contact", "add {nombre} to contacts"], confirm: "Contact saved." },
+  guardar_contacto:   { nombre_accion: "save_contact",     frases: ["save {nombre} as a contact", "add {nombre} to contacts", "I want to add a new contact", "add a contact"], confirm: "Contact saved." },
+  consultar_contactos: { nombre_accion: "list_contacts",   frases: ["show my contacts", "find the contact for {texto}", "who is {texto}"], confirm: "Here are your contacts." },
+  eliminar_contacto:  { nombre_accion: "delete_contact",   frases: ["delete the contact for {nombre}", "remove the contact for {nombre}"], confirm: "Contact deleted." },
+  consultar_notificaciones: { nombre_accion: "list_notifications", frases: ["show my notifications", "what notifications do I have", "do I have unread notifications"], confirm: "Here are your notifications." },
+  marcar_notificaciones_leidas: { nombre_accion: "read_all_notifications", frases: ["mark all notifications as read", "I read all notifications"], confirm: "Notifications marked as read." },
   buscar_en_todo:     { nombre_accion: "search_everything", frases: ["search {texto} everywhere", "find {texto}", "search for {texto}"], confirm: "Here's what I found." },
   ver_historial:      { nombre_accion: "show_history",     frases: ["show my history", "what did I say before"], confirm: "Here's the history." },
 
@@ -69,4 +73,17 @@ module.exports = {
   crear_rutina:       { nombre_accion: "create_routine", frases: ["create a daily routine at 08:00 to open notepad", "set up a routine every 30 minutes"], confirm: "Routine created." },
   ver_rutinas:        { nombre_accion: "show_routines",   frases: ["show my routines", "what routines do I have"], confirm: "Here are your routines." },
   ejecutar_rutina:    { nombre_accion: "run_routine",     frases: ["run the {nombre} routine", "launch the {nombre} routine"], confirm: "Routine completed." },
+
+  // Productivity / Tasks: symbolic commands, never shell executables.
+  tar_resumen:            { nombre_accion: "tasks_summary", frases: ["how are my tasks", "task summary", "how many pending tasks do I have"], confirm: "Here is your task summary." },
+  tar_crear_espacio:      { nombre_accion: "create_space", frases: ["create a task space called project", "new space for my tasks"], confirm: "Space created." },
+  tar_consultar_espacios: { nombre_accion: "list_spaces", frases: ["what task spaces do I have", "show my spaces"], confirm: "Here are your spaces." },
+  tar_actualizar_espacio: { nombre_accion: "update_space", frases: ["rename the project space", "change the space deadline"], confirm: "Space updated." },
+  tar_archivar_espacio:   { nombre_accion: "archive_space", frases: ["archive the project space", "archive without deleting"], confirm: "Space archived; nothing was deleted." },
+  tar_eliminar_espacio:   { nombre_accion: "delete_space", frases: ["delete the project space", "remove the task space"], confirm: "Space deleted." },
+  tar_crear_tarea:        { nombre_accion: "create_task", frases: ["create a task for tomorrow", "add a task in the project space"], confirm: "Task created." },
+  tar_consultar_tareas:   { nombre_accion: "list_tasks", frases: ["what tasks are pending", "show me the tasks in the project space"], confirm: "Here are your tasks." },
+  tar_actualizar_tarea:   { nombre_accion: "update_task", frases: ["set the report task priority to urgent", "move the task to the personal space"], confirm: "Task updated." },
+  tar_completar_tarea:    { nombre_accion: "complete_task", frases: ["mark the report task as completed", "I finished the call Ana task"], confirm: "Task completed." },
+  tar_eliminar_tarea:     { nombre_accion: "delete_task", frases: ["delete the report task", "remove that task"], confirm: "Task deleted." },
 };

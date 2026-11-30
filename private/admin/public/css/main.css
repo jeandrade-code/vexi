@@ -18,62 +18,65 @@
    ========================================================================== */
 
 /* Base ------------------------------------------------------------------ */
-@import url("base/tokens.css?v=82");
-@import url("base/reset.css?v=82");
-@import url("base/typography.css?v=82");
-@import url("base/global.css?v=82");
+@import url("base/tokens.css?v=84");
+@import url("base/reset.css?v=84");
+@import url("base/typography.css?v=84");
+@import url("base/global.css?v=84");
 
 /* Temas ----------------------------------------------------------------- */
-@import url("themes/light.css?v=82");
-@import url("themes/dark.css?v=82");
+@import url("themes/light.css?v=84");
+@import url("themes/dark.css?v=84");
 
 /* Layout ---------------------------------------------------------------- */
-@import url("layout/app-shell.css?v=82");
-@import url("layout/sidebar.css?v=82");
-@import url("layout/navigation.css?v=82");
-@import url("layout/subnav.css?v=82");
-@import url("layout/topbar.css?v=82");
-@import url("layout/content.css?v=82");
-@import url("layout/responsive.css?v=82");
+@import url("layout/app-shell.css?v=135");
+@import url("layout/sidebar.css?v=84");
+@import url("layout/navigation.css?v=84");
+@import url("layout/subnav.css?v=84");
+@import url("layout/topbar.css?v=84");
+@import url("layout/content.css?v=135");
+@import url("layout/responsive.css?v=84");
 
 /* Componentes ----------------------------------------------------------- */
-@import url("components/buttons.css?v=82");
-@import url("components/forms.css?v=82");
-@import url("components/cards.css?v=82");
-@import url("components/filters.css?v=82");
-@import url("components/tables.css?v=82");
-@import url("components/badges.css?v=82");
-@import url("components/toast.css?v=82");
-@import url("components/skeletons.css?v=82");
-@import url("components/overlays.css?v=82");
-@import url("components/empty-states.css?v=82");
-@import url("components/onboarding.css?v=82");
+@import url("components/buttons.css?v=84");
+@import url("components/forms.css?v=84");
+@import url("components/cards.css?v=84");
+@import url("components/filters.css?v=84");
+@import url("components/tables.css?v=84");
+@import url("components/badges.css?v=84");
+@import url("components/toast.css?v=84");
+@import url("components/skeletons.css?v=84");
+@import url("components/overlays.css?v=84");
+@import url("components/empty-states.css?v=84");
+@import url("components/onboarding.css?v=135");
 
 /* Páginas --------------------------------------------------------------- */
-@import url("pages/inicio.css?v=82");
-@import url("pages/organizacion.css?v=82");
-@import url("pages/notificaciones.css?v=82");
-@import url("pages/calendario.css?v=82");
-@import url("pages/inteligencia.css?v=82");
-@import url("pages/rutinas.css?v=82");
-@import url("pages/consola.css?v=82");
-@import url("pages/acciones.css?v=82");
-@import url("pages/servicios.css?v=82");
-@import url("pages/configuracion.css?v=82");
-@import url("pages/limpieza.css?v=82");
-@import url("pages/atajos.css?v=82");
-@import url("pages/plugins.css?v=82");
-@import url("pages/prompts.css?v=82");
-@import url("pages/proveedores.css?v=82");
-@import url("pages/wakewords.css?v=82");
-@import url("pages/chat.css?v=82");
-@import url("pages/chat-markdown.css?v=82");
-@import url("pages/chat-code.css?v=82");
-@import url("pages/setup.css?v=82");
-@import url("pages/setup-wizard.css?v=82");
+@import url("pages/inicio.css?v=84");
+@import url("pages/organizacion.css?v=84");
+@import url("pages/finanzas.css?v=135");
+@import url("pages/notificaciones.css?v=135");
+@import url("pages/calendario.css?v=135");
+@import url("pages/productividad.css?v=135");
+@import url("pages/tareas.css?v=135");
+@import url("pages/inteligencia.css?v=84");
+@import url("pages/rutinas.css?v=84");
+@import url("pages/consola.css?v=84");
+@import url("pages/acciones.css?v=100");
+@import url("pages/servicios.css?v=84");
+@import url("pages/configuracion.css?v=113");
+@import url("pages/limpieza.css?v=84");
+@import url("pages/atajos.css?v=84");
+@import url("pages/plugins.css?v=87");
+@import url("pages/prompts.css?v=84");
+@import url("pages/proveedores.css?v=84");
+@import url("pages/wakewords.css?v=84");
+@import url("pages/chat.css?v=84");
+@import url("pages/chat-markdown.css?v=84");
+@import url("pages/chat-code.css?v=84");
+@import url("pages/setup.css?v=84");
+@import url("pages/setup-wizard.css?v=113");
 
 /* Compatibilidad con ejecutables antiguos que inyectan el titlebar viejo. */
-@import url("compat/desktop-titlebar.css?v=82");
+@import url("compat/desktop-titlebar.css?v=84");
 
 /* ==========================================================================
    MOVIMIENTO REDUCIDO (guardia global)

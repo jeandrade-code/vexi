@@ -1,6 +1,7 @@
 // ============================================================
 // Calendario visible: agenda manual + recordatorios + rutinas.
-// Sólo lectura sobre las tablas existentes; la agenda es aditiva.
+// Mantiene las tablas existentes y amplía la agenda manual con una
+// actualización explícita para que la edición también ocurra en el panel.
 // ============================================================
 "use strict";
 
@@ -335,6 +336,57 @@ function registrar(app, { db }) {
       const info = db.prepare(sql).run(...valores);
       const fila = db.prepare("SELECT * FROM agenda_eventos WHERE id = ?").get(info.lastInsertRowid);
       res.status(201).json(fila);
+    } catch (error) {
+      if (/no such table/i.test(error.message)) {
+        return res.status(503).json({ error: t("backend.err.calendario.sin_tabla_detalle") });
+      }
+      res.status(500).json({ error: t("backend.err.calendario.guardar", { detalle: error.message }) });
+    }
+  });
+
+  app.get("/api/calendario/eventos/:id", (req, res) => {
+    try {
+      const fila = db.prepare("SELECT * FROM agenda_eventos WHERE id = ?").get(req.params.id);
+      if (!fila) return res.status(404).json({ error: t("backend.err.calendario.sin_evento") });
+      res.json(fila);
+    } catch (error) {
+      if (/no such table/i.test(error.message)) {
+        return res.status(503).json({ error: t("backend.err.calendario.sin_tabla") });
+      }
+      res.status(500).json({ error: t("backend.err.calendario.guardar", { detalle: error.message }) });
+    }
+  });
+
+  app.put("/api/calendario/eventos/:id", (req, res) => {
+    const titulo = String(req.body?.titulo || "").trim().slice(0, 200);
+    const fecha = fechaValida(req.body?.fecha_local);
+    const hora = horaValida(req.body?.hora_local, horaDef);
+    const categoria = ["agenda", "alerta", "reunion", "otro"].includes(req.body?.categoria)
+      ? req.body.categoria : "agenda";
+    const recurrencia = recurrenciaValida(req.body?.recurrencia);
+    if (!titulo || !fecha) return res.status(400).json({ error: t("backend.err.calendario.faltan_datos") });
+    const conRecurrencia = tieneColumnaRecurrencia(db);
+    if (recurrencia !== "ninguna" && !conRecurrencia) {
+      return res.status(503).json({ error: t("backend.err.calendario.sin_columna_recurrencia") });
+    }
+    try {
+      const actual = db.prepare("SELECT id FROM agenda_eventos WHERE id = ?").get(req.params.id);
+      if (!actual) return res.status(404).json({ error: t("backend.err.calendario.sin_evento") });
+      const descripcion = String(req.body?.descripcion || "").trim().slice(0, 1000) || null;
+      const sql = conRecurrencia
+        ? `UPDATE agenda_eventos
+           SET titulo = ?, descripcion = ?, fecha_local = ?, hora_local = ?, recurrencia = ?, categoria = ?,
+               actualizado_en = CAST(strftime('%s','now') AS INTEGER) * 1000
+           WHERE id = ?`
+        : `UPDATE agenda_eventos
+           SET titulo = ?, descripcion = ?, fecha_local = ?, hora_local = ?, categoria = ?,
+               actualizado_en = CAST(strftime('%s','now') AS INTEGER) * 1000
+           WHERE id = ?`;
+      const valores = conRecurrencia
+        ? [titulo, descripcion, fecha.clave, hora, recurrencia, categoria, req.params.id]
+        : [titulo, descripcion, fecha.clave, hora, categoria, req.params.id];
+      db.prepare(sql).run(...valores);
+      res.json(db.prepare("SELECT * FROM agenda_eventos WHERE id = ?").get(req.params.id));
     } catch (error) {
       if (/no such table/i.test(error.message)) {
         return res.status(503).json({ error: t("backend.err.calendario.sin_tabla_detalle") });

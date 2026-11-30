@@ -3449,16 +3449,34 @@ function pedirPermisoNotificaciones() {
 }
 
 async function notificarRespuestaLista(titulo, cuerpo) {
-  if (!("Notification" in window)) return;
   if (document.visibilityState === "visible") return;
+  const tituloFinal = titulo || "Vexi";
+  const mensaje = String(cuerpo || "").slice(0, 120);
+  // 1) Toast nativo de Windows: el mismo transporte de Tareas, Finanzas,
+  //    agenda y plugins, con el interruptor NOTIFICACIONES_WINDOWS.
+  try {
+    const respuesta = await fetch("/api/notificaciones/nativa", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ titulo: tituloFinal, mensaje }),
+    });
+    if (respuesta.ok) {
+      const datos = await respuesta.json().catch(() => ({}));
+      // Si el usuario apagó los avisos de Windows, no se usa el respaldo.
+      if (datos.entregada === true || datos.motivo === "desactivada") return;
+    }
+  } catch { /* sin servicio: se usa el respaldo del navegador */ }
+
+  // 2) Respaldo Web Notification para instalaciones sin servicio de chat.
+  if (!("Notification" in window)) return;
   try {
     if (Notification.permission === "default") {
       const r = await Notification.requestPermission();
       if (r !== "granted") return;
     }
     if (Notification.permission !== "granted") return;
-    new Notification(titulo || "Vexi", {
-      body: (cuerpo || "").slice(0, 120),
+    new Notification(tituloFinal, {
+      body: mensaje,
       icon: "/favicon.ico",
       silent: false,
     });

@@ -39,9 +39,12 @@ from audio_guardias import (  # noqa: E402
     es_respuesta_propia as _es_respuesta_propia,
     es_eco as _es_eco,
 )
+from tts_control import ControlTTS  # noqa: E402
+from isla_voz import IslaVoz  # noqa: E402
 from respuesta_voz import (  # noqa: E402
     detalle_error_http,
     es_silencio,
+    hay_pregunta_pendiente,
     limpiar_para_voz,
     mensaje as mensaje_voz,
 )
@@ -53,20 +56,131 @@ from db_config import cargar_configuracion, voz_activa, frases_alucinadas, frase
 
 os.system('')
 
+# El panel lee la salida de este proceso desde un archivo, no desde una
+# terminal: los escapes de color no se interpretan y ensucian el registro.
+# En una consola interactiva se mantienen; NO_COLOR los desactiva también.
+_USAR_COLOR = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
+
+
 class Colores:
-    VERDE = '\033[92m'
-    AMARILLO = '\033[93m'
-    CYAN = '\033[96m'
-    ROJO = '\033[91m'
-    BLANCO = '\033[97m'
-    RESET = '\033[0m'
-    NEGRITA = '\033[1m'
+    VERDE = '\033[92m' if _USAR_COLOR else ''
+    AMARILLO = '\033[93m' if _USAR_COLOR else ''
+    CYAN = '\033[96m' if _USAR_COLOR else ''
+    ROJO = '\033[91m' if _USAR_COLOR else ''
+    BLANCO = '\033[97m' if _USAR_COLOR else ''
+    RESET = '\033[0m' if _USAR_COLOR else ''
+    NEGRITA = '\033[1m' if _USAR_COLOR else ''
 
 # ============================================================
 # CONFIGURACIÓN
 # ============================================================
 CFG = cargar_configuracion()
 IDIOMA_VOZ = str(CFG.get("IDIOMA") or "es")
+
+# La isla se crea dentro de este proceso: no hay segunda ventana, ni otro
+# ejecutable, ni entrada nueva en la barra de tareas. Si Tkinter no está
+# disponible, `emitir()` queda inerte y la voz sigue igual.
+isla = IslaVoz()
+isla.iniciar()
+
+
+def cfg_actual():
+    """Configuración vigente: el panel puede cambiarla sin reiniciar Vexi."""
+    try:
+        return cargar_configuracion()
+    except Exception:
+        return CFG
+
+
+def idioma_voz_actual():
+    return str(cfg_actual().get("IDIOMA") or IDIOMA_VOZ)
+
+
+def idioma_transcripcion_actual():
+    return str(cfg_actual().get("WHISPER_LANGUAGE") or idioma_voz_actual())
+
+
+def cfg_num(clave, default, convertir=float):
+    """Valor numérico de la BD con default seguro si está vacío o corrupto."""
+    valor = CFG.get(clave)
+    if valor is None or valor == "":
+        return default
+    try:
+        return convertir(valor)
+    except (TypeError, ValueError, OverflowError):
+        print(f"{Colores.AMARILLO}[config] {clave} inválido; uso {default}.{Colores.RESET}")
+        return default
+
+
+# ------------------------------------------------------------
+# MICRÓFONO ELEGIDO EN EL PANEL
+# ------------------------------------------------------------
+def _limpiar_nombre_dispositivo(valor):
+    """Igual limpieza que listar_microfonos.py: nulos y caracteres de control."""
+    return "".join(ch for ch in str(valor or "") if ch.isprintable()).strip()
+
+
+def dispositivo_entrada():
+    """Índice del micrófono configurado; None = predeterminado de Windows.
+
+    Guardamos "nombre|hostapi", no el índice: el orden cambia al conectar o
+    desconectar hardware y un mismo nombre puede repetirse entre APIs de
+    audio. La resolución es en caliente: un cambio desde Ajustes generales no
+    exige reiniciar Vexi.
+    """
+    try:
+        elegido = str(cfg_actual().get("MICROFONO") or "default").strip()
+    except Exception:
+        elegido = "default"
+    if not elegido or elegido.lower() == "default":
+        return None
+
+    nombre, separador, api_texto = elegido.rpartition("|")
+    if not separador:
+        nombre, hostapi = elegido, None
+    else:
+        try:
+            hostapi = int(api_texto)
+        except ValueError:
+            hostapi = None
+    nombre = _limpiar_nombre_dispositivo(nombre)
+
+    try:
+        dispositivos = sd.query_devices()
+    except Exception as exc:
+        print(f"{Colores.AMARILLO}[Audio] No se pudieron listar micrófonos: {exc}. "
+              f"Uso el predeterminado.{Colores.RESET}")
+        return None
+
+    def coincide(info):
+        if int(info.get("max_input_channels") or 0) <= 0:
+            return False
+        if hostapi is not None and int(info.get("hostapi") or 0) != hostapi:
+            return False
+        return True
+
+    for indice, info in enumerate(dispositivos):
+        if coincide(info) and _limpiar_nombre_dispositivo(info.get("name")) == nombre:
+            return indice
+    # Windows puede añadir sufijos al nombre; buscamos también por substring.
+    for indice, info in enumerate(dispositivos):
+        if coincide(info) and nombre.lower() in _limpiar_nombre_dispositivo(info.get("name")).lower():
+            return indice
+    print(f"{Colores.AMARILLO}[Audio] Micrófono '{nombre}' no disponible; "
+          f"uso el predeterminado de Windows.{Colores.RESET}")
+    return None
+
+
+def abrir_input(**kwargs):
+    """Abre el micrófono elegido y cae al predeterminado si falla."""
+    elegido = dispositivo_entrada()
+    if elegido is not None:
+        try:
+            return sd.InputStream(device=elegido, **kwargs)
+        except Exception as exc:
+            print(f"{Colores.AMARILLO}[Audio] No se pudo abrir '{elegido}': {exc}. "
+                  f"Uso el predeterminado.{Colores.RESET}")
+    return sd.InputStream(**kwargs)
 
 # ------------------------------------------------------------
 # Nombre dinámico del asistente
@@ -163,22 +277,17 @@ def sanitizar_dispositivos_audio():
 # ============================================================
 # CONTROL DE ESTADO DE REPRODUCCIÓN (BARGE-IN)
 # ============================================================
-esta_hablando = False
-hilo_voz = None
+# Un solo objeto dueño del flag, del hilo y del evento de parada. Antes
+# había tres globales sueltos y dos `hablar()` seguidos podían solapar
+# audios: el segundo limpiaba la orden de parada del primero y `hilo_voz`
+# apuntaba sólo al último. `ControlTTS` serializa y usa generaciones.
 _stream_salida_actual = None
-_detener_playback = threading.Event()
+tts = ControlTTS()
 
 def detener_reproduccion_actual():
-    """Pide cortar la reproducción actual.
-
-    Ojo: NO baja `esta_hablando` acá. Antes se hacía, y eso creaba una
-    carrera: si el wakeword llegaba justo cuando `hablar()` estaba por
-    arrancar el hilo, el flag se apagaba antes de prenderse y el hilo de
-    barge-in moría sin motivo. El hilo de TTS es el único que limpia el
-    flag, en su `finally`.
-    """
-    _detener_playback.set()
-    if esta_hablando:
+    """Pide cortar la reproducción actual, sin bajar el flag a mano."""
+    tts.pedir_detencion()
+    if tts.hablando:
         print(f"\n{Colores.ROJO}{Colores.NEGRITA}[Barge-in] ⏹ Reproducción de voz interrumpida por el usuario.{Colores.RESET}")
 
 # ============================================================
@@ -189,14 +298,11 @@ _ref_playback = np.zeros(16000 * _REF_BUFFER_SEGUNDOS, dtype=np.float32)
 _ref_pos = 0
 _ref_lock = threading.Lock()
 _ref_ultimo_escritura = 0.0
-_ultimo_fin_habla = 0.0
 
 _BARGEIN_CHUNK = 1024
 _BARGEIN_FRAMES_NECESARIOS = 3
 _BARGEIN_ENERGIA_MIN = 0.015
 
-_bargein_lock = threading.Lock()
-_bargein_activo = False
 
 
 def _ref_reset():
@@ -266,9 +372,7 @@ def _correlacion_maxima(a, b):
 
 def _en_guarda_eco():
     """¿Estamos todavía dentro del margen posterior a la reproducción?"""
-    if not _ultimo_fin_habla:
-        return False
-    return (time.time() - _ultimo_fin_habla) < ECO_GUARDA_SEGUNDOS
+    return tts.en_guarda(ECO_GUARDA_SEGUNDOS)
 
 
 def es_eco(audio):
@@ -293,7 +397,7 @@ def es_eco(audio):
     )
 
 
-def _thread_bargein():
+def _thread_bargein(generacion, fin):
     """Corta la reproducción cuando el usuario habla por encima de Vexi.
 
     Importante: este hilo YA NO guarda audio para procesarlo como orden.
@@ -301,18 +405,19 @@ def _thread_bargein():
     enviaba al cerebro como si fuera una frase del usuario. Ahora sólo
     intercepta; la orden siempre empieza con el wakeword y se graba con
     `grabar_orden()`.
+
+    La generación evita que un detector viejo corte una respuesta nueva,
+    y `fin` permite esperar a que el micrófono se cierre antes del siguiente
+    turno (un `join(timeout=2)` podía dejarlo abierto y pisar la grabación).
     """
-    global _bargein_activo
-
-    with _bargein_lock:
-        _bargein_activo = True
-
     frames_consecutivos = 0
 
     try:
-        with sd.InputStream(samplerate=16000, channels=1, dtype="int16",
-                            blocksize=_BARGEIN_CHUNK) as stream:
-            while esta_hablando:
+        if tts.debe_cortar(generacion):
+            return
+        with abrir_input(samplerate=16000, channels=1, dtype="int16",
+                         blocksize=_BARGEIN_CHUNK) as stream:
+            while tts.hablando and not tts.debe_cortar(generacion):
                 chunk, _ = stream.read(_BARGEIN_CHUNK)
                 audio = chunk[:, 0].astype(np.float32) / 32768.0
 
@@ -338,8 +443,7 @@ def _thread_bargein():
     except Exception as e:
         print(f"{Colores.ROJO}[Barge-in] Error: {e}{Colores.RESET}")
     finally:
-        with _bargein_lock:
-            _bargein_activo = False
+        fin.set()
 
 
 # ============================================================
@@ -388,15 +492,15 @@ def play_beep_desactivado():
     except Exception as e: print(f"{Colores.AMARILLO}[!] Beep desactivación: {e}{Colores.RESET}")
 
 # ---------------- CONFIGURACIÓN RESTANTE ----------------
-RATE = CFG["RATE"]
-WAKEWORD_CHUNK = CFG["WAKEWORD_CHUNK"]
-VAD_CHUNK = CFG["VAD_CHUNK"]
-WAKEWORD_THRESHOLD = CFG["WAKEWORD_THRESHOLD"]
-VAD_THRESHOLD = CFG["VAD_THRESHOLD"]
-COOLDOWN_SEGUNDOS = CFG["COOLDOWN_SEGUNDOS"]
-SILENCIO_MAX_SEGUNDOS = CFG["SILENCIO_MAX_SEGUNDOS"]
-GRABACION_MAX_SEGUNDOS = CFG["GRABACION_MAX_SEGUNDOS"]
-ESCUCHA_ACTIVA_SEGUNDOS = CFG.get("ESCUCHA_ACTIVA_SEGUNDOS") or 15
+RATE = int(cfg_num("RATE", 16000, int))
+WAKEWORD_CHUNK = int(cfg_num("WAKEWORD_CHUNK", 1280, int))
+VAD_CHUNK = int(cfg_num("VAD_CHUNK", 512, int))
+WAKEWORD_THRESHOLD = cfg_num("WAKEWORD_THRESHOLD", 0.1)
+VAD_THRESHOLD = cfg_num("VAD_THRESHOLD", 0.3)
+COOLDOWN_SEGUNDOS = cfg_num("COOLDOWN_SEGUNDOS", 3.0)
+SILENCIO_MAX_SEGUNDOS = cfg_num("SILENCIO_MAX_SEGUNDOS", 1.5)
+GRABACION_MAX_SEGUNDOS = cfg_num("GRABACION_MAX_SEGUNDOS", 10.0)
+ESCUCHA_ACTIVA_SEGUNDOS = cfg_num("ESCUCHA_ACTIVA_SEGUNDOS", 15.0)
 
 # ------------------------------------------------------------
 # ANTES DE HABLAR / DESPUÉS DE HABLAR
@@ -419,15 +523,15 @@ ECO_GUARDA_SEGUNDOS = float(CFG.get("ECO_GUARDA_SEGUNDOS") or 0.6)
 ECO_CORRELACION_MIN = float(CFG.get("ECO_CORRELACION_MIN") or 0.45)
 ECO_RETARDO_MAX_MS = int(CFG.get("ECO_RETARDO_MAX_MS") or 400)
 
-CEREBRO_URL = CFG["CEREBRO_URL"]
+CEREBRO_URL = str(CFG.get("CEREBRO_URL") or rutas.URLS["CEREBRO_URL"])
 CEREBRO_URL_BASE = CEREBRO_URL.replace("/orden", "").rstrip("/")
-CEREBRO_TIMEOUT = CFG["CEREBRO_TIMEOUT"]
-WHISPER_DEVICE = CFG["WHISPER_DEVICE"]
-WHISPER_COMPUTE_TYPE = CFG["WHISPER_COMPUTE_TYPE"]
-WHISPER_MODEL = CFG["WHISPER_MODEL"]
-WHISPER_LANGUAGE = CFG["WHISPER_LANGUAGE"]
-CEREBRO_DIR = rutas.resolver_ruta(CFG["CEREBRO_DIR"])
-CEREBRO_JS = os.path.join(CEREBRO_DIR, CFG["CEREBRO_JS"])
+CEREBRO_TIMEOUT = cfg_num("CEREBRO_TIMEOUT", 45.0)
+WHISPER_DEVICE = str(CFG.get("WHISPER_DEVICE") or "cuda")
+WHISPER_COMPUTE_TYPE = str(CFG.get("WHISPER_COMPUTE_TYPE") or "float16")
+WHISPER_MODEL = str(CFG.get("WHISPER_MODEL") or "large-v3-turbo")
+WHISPER_LANGUAGE = str(CFG.get("WHISPER_LANGUAGE") or IDIOMA_VOZ)
+CEREBRO_DIR = rutas.resolver_ruta(str(CFG.get("CEREBRO_DIR") or "private/brain"))
+CEREBRO_JS = os.path.join(CEREBRO_DIR, str(CFG.get("CEREBRO_JS") or "cerebro.js"))
 
 VOICE_PATH = rutas.resolver_ruta(voz_activa())
 if not VOICE_PATH:
@@ -440,11 +544,14 @@ print(f"{Colores.CYAN}[i] Frases de salida de voz cargadas: {len(FRASES_SALIDA_V
 # ---------------- VOZ (Piper TTS) ASÍNCRONA ----------------
 tts_voice = PiperVoice.load(VOICE_PATH)
 
-def _proceso_sintesis_y_reproduccion(texto):
-    global esta_hablando, _stream_salida_actual, _ultimo_fin_habla
+def _proceso_sintesis_y_reproduccion(texto, generacion):
+    global _stream_salida_actual
     try:
-        esta_hablando = True
-        _detener_playback.clear()
+        # Si nos cancelaron mientras Piper sintetizaba, ni abrimos el
+        # altavoz. La generación evita que un hilo viejo suene encima del
+        # nuevo aunque `preparar()` haya tenido que forzar la espera.
+        if tts.debe_cortar(generacion):
+            return
 
         buffer = io.BytesIO()
         with wave.open(buffer, "wb") as wav_file:
@@ -452,6 +559,10 @@ def _proceso_sintesis_y_reproduccion(texto):
             wav_file.setsampwidth(2)
             wav_file.setframerate(tts_voice.config.sample_rate)
             for audio_chunk in tts_voice.synthesize(texto):
+                # Piper tarda varios segundos en frases largas: si el usuario
+                # interrumpe, dejamos de consumir el generador enseguida.
+                if tts.debe_cortar(generacion):
+                    return
                 wav_file.writeframes(audio_chunk.audio_int16_bytes)
         buffer.seek(0)
 
@@ -460,42 +571,70 @@ def _proceso_sintesis_y_reproduccion(texto):
             audio_data = wav_read.readframes(wav_read.getnframes())
             audio_np = np.frombuffer(audio_data, dtype=np.int16).astype(np.float32) / 32768.0
 
-            sd.stop()
+        if tts.debe_cortar(generacion):
+            return
 
-            _ref_reset()
-            hilo_bargein = threading.Thread(target=_thread_bargein, daemon=True)
-            hilo_bargein.start()
+        sd.stop()
+        _ref_reset()
+        fin_bargein = threading.Event()
+        hilo_bargein = threading.Thread(
+            target=_thread_bargein, args=(generacion, fin_bargein), daemon=True
+        )
+        hilo_bargein.start()
 
-            with sd.OutputStream(samplerate=sample_rate, channels=1, dtype='float32') as stream:
-                _stream_salida_actual = stream
+        with sd.OutputStream(samplerate=sample_rate, channels=1, dtype='float32') as stream:
+            _stream_salida_actual = stream
 
-                tamano_trozo = 4096
-                total = len(audio_np)
-                i = 0
-                while i < total:
-                    if _detener_playback.is_set():
-                        print(f"{Colores.AMARILLO}[Barge-in] Escritura de audio detenida en sample {i}/{total}.{Colores.RESET}")
-                        break
-                    trozo = audio_np[i:i + tamano_trozo]
-                    stream.write(trozo)
-                    _ref_escribir(trozo)
-                    i += tamano_trozo
+            # Trozos de 1024 muestras: el nivel real de salida llega a la isla
+            # a ritmo suficiente para que la forma de onda no dé saltos, sin
+            # crear tareas ni procesos adicionales.
+            tamano_trozo = 1024
+            total = len(audio_np)
+            i = 0
+            while i < total:
+                if tts.debe_cortar(generacion):
+                    print(f"{Colores.AMARILLO}[Barge-in] Escritura de audio detenida en sample {i}/{total}.{Colores.RESET}")
+                    break
+                trozo = audio_np[i:i + tamano_trozo]
+                stream.write(trozo)
+                _ref_escribir(trozo)
+                rms_salida = float(np.sqrt(np.mean(np.square(trozo))))
+                isla.emitir("hablando", nivel=min(1.0, rms_salida * 8.0))
+                i += tamano_trozo
 
-            hilo_bargein.join(timeout=2.0)
+        # Cerramos el stream de salida antes de soltar el micrófono. Pedir la
+        # parada despierta al detector (está esperando en `stream.read`) y
+        # `fin` confirma que cerró su InputStream: así no queda abierto al
+        # empezar la siguiente grabación, aunque Piper tarde más de 2 s.
+        tts.pedir_detencion()
+        fin_bargein.wait(timeout=1.0)
 
     except Exception as e:
         print(f"{Colores.ROJO}[X] Error durante la reproducción de voz: {e}{Colores.RESET}")
     finally:
-        _stream_salida_actual = None
-        try: sd.stop()
-        except Exception: pass
-        esta_hablando = False
-        # Marca el inicio de la "guarda de eco": unos cientos de ms en los
-        # que la reverberación de la respuesta todavía llega al micrófono.
-        _ultimo_fin_habla = time.time()
+        # Un hilo cancelado no debe apagar el altavoz ni la guarda de eco
+        # de una respuesta más nueva.
+        if tts.es_actual(generacion):
+            _stream_salida_actual = None
+            try: sd.stop()
+            except Exception: pass
+        tts.finalizar(generacion)
+        # La isla baja cuando la frase termina. Si el cerebro pidió otro
+        # turno, o el usuario interrumpió con el wakeword, el siguiente
+        # estado ya es «escuchando»: no apagamos y encendemos a la vez.
+        if tts.es_actual(generacion):
+            if esperando_respuesta or wakeword_detectado:
+                isla.emitir("escuchando", idioma=idioma_voz_actual())
+            else:
+                isla.ocultar()
 
 
 ULTIMAS_RESPUESTAS = deque(maxlen=4)
+
+# El cerebro respondió con una pregunta (memoria, contacto, etc.). Sólo en
+# ese caso abrimos el micrófono sin wakeword para oír la respuesta; en
+# cuanto la frase ya no pide un dato volvemos a escuchar "Vexi".
+esperando_respuesta = False
 
 
 def registrar_respuesta(texto):
@@ -510,28 +649,27 @@ def es_respuesta_propia(texto):
 
 
 def hablar(texto):
-    global hilo_voz, esta_hablando
     if not texto:
         return
     registrar_respuesta(texto)
     # La misma limpieza que el panel (private/admin/lib/text.js): sin esto,
     # Piper leía en voz alta asteriscos, corchetes y bloques de código.
-    texto = limpiar_para_voz(texto, IDIOMA_VOZ)
+    texto = limpiar_para_voz(texto, idioma_voz_actual())
     if not texto:
         return
-    # Antes el flag se prendía dentro del hilo, demasiado tarde: la
-    # escucha podía arrancar antes de que el AEC existiera.
-    esta_hablando = True
-    # Limpiamos el evento directamente: llamar a detener_reproduccion_actual()
-    # acá imprimía un "interrumpida por el usuario" falso en cada respuesta.
-    _detener_playback.clear()
+    # Preparar cancela y espera a la reproducción anterior. Sin esto, dos
+    # respuestas seguidas podían hablar al mismo tiempo y el evento de
+    # parada de la primera se limpiaba solo.
+    generacion = tts.preparar()
+    isla.emitir("hablando", idioma=idioma_voz_actual())
     print(f"{Colores.CYAN}{Colores.NEGRITA}{NOMBRE_ASISTENTE} dice:{Colores.RESET} \"{texto}\"")
-    hilo_voz = threading.Thread(
+    hilo = threading.Thread(
         target=_proceso_sintesis_y_reproduccion,
-        args=(texto,),
+        args=(texto, generacion),
         daemon=True
     )
-    hilo_voz.start()
+    hilo.start()
+    tts.registrar_hilo(hilo)
 
 # ---------------- WARMUP DEL CLASIFICADOR ----------------
 def _warmup_clasificador():
@@ -668,11 +806,24 @@ vad_model = load_silero_vad()
 
 print(f"{Colores.VERDE}[i] Cargando modelo de transcripción (Faster-Whisper '{WHISPER_MODEL}')...{Colores.RESET}")
 whisper_model = WhisperModel(WHISPER_MODEL, device=WHISPER_DEVICE, compute_type=WHISPER_COMPUTE_TYPE)
+# El micrófono y el endpoint /transcribir del chat comparten el modelo.
+# faster-whisper no promete seguridad entre hilos en el mismo objeto.
+whisper_lock = threading.Lock()
 
 # ============================================================
 # SERVIDOR HTTP INTERNO PARA TRANSCRIPCIÓN
 # ============================================================
 TRANSCRIPCION_PORT = int(CFG.get("VOZ_PORT") or rutas.PUERTOS["VOZ_PORT"])
+
+
+def prompt_transcripcion(idioma=None):
+    """Prompt neutro y en el idioma activo: Whisper no debe inventar órdenes."""
+    if str(idioma or idioma_transcripcion_actual() or "").lower().startswith("en"):
+        return ("Literal dictation in English for a text chat. "
+                "The user speaks naturally; do not invent commands.")
+    return ("Dictado por voz en español para chat de texto. "
+            "El usuario habla de forma natural; no inventes comandos.")
+
 
 class _TranscripcionHandler(http.server.BaseHTTPRequestHandler):
     def _responder_json(self, status, obj):
@@ -719,15 +870,16 @@ class _TranscripcionHandler(http.server.BaseHTTPRequestHandler):
                 if duracion_s < 0.8:
                     texto = ""
                 else:
-                    segments, _info = whisper_model.transcribe(
-                        tmp_path, language=WHISPER_LANGUAGE, vad_filter=True,
-                        condition_on_previous_text=False,
-                        initial_prompt=("Dictado por voz en español para chat de texto. "
-                                        "El usuario habla de forma natural."),
-                    )
-                    texto = " ".join(seg.text.strip() for seg in segments).strip()
+                    idioma = idioma_transcripcion_actual()
+                    with whisper_lock:
+                        segments, _info = whisper_model.transcribe(
+                            tmp_path, language=idioma, vad_filter=True,
+                            condition_on_previous_text=False,
+                            initial_prompt=prompt_transcripcion(idioma),
+                        )
+                        texto = " ".join(seg.text.strip() for seg in segments).strip()
                     texto_min = texto.lower().strip().strip("¡!.,;:")
-                    if texto_min in [f.lower() for f in FRASES_ALUCINADAS]:
+                    if texto_min in [f.lower() for f in frases_alucinadas()]:
                         texto = ""
             finally:
                 try: os.unlink(tmp_path)
@@ -757,7 +909,10 @@ def warmup():
     t0 = time.time()
     try:
         silencio = np.zeros(RATE // 2, dtype=np.float32)
-        list(whisper_model.transcribe(silencio, language=WHISPER_LANGUAGE, vad_filter=False)[0])
+        with whisper_lock:
+            list(whisper_model.transcribe(
+                silencio, language=idioma_transcripcion_actual(), vad_filter=False
+            )[0])
     except Exception as e:
         print(f"{Colores.AMARILLO}[Warm-up] Whisper: {e}{Colores.RESET}")
     try:
@@ -775,6 +930,9 @@ wakeword_detectado = False
 
 def grabar_orden():
     print(f"{Colores.CYAN}[O] Escuchando tu orden...{Colores.RESET}")
+    # Este mismo camino cubre el wakeword y la escucha de una respuesta
+    # pendiente: la isla aparece en cuanto el micrófono pasa a captar voz.
+    isla.emitir("escuchando", idioma=idioma_voz_actual())
     # Nunca grabamos mientras Vexi está hablando. No hacemos una espera
     # fija acá: el usuario dice la orden justo después del wakeword y una
     # pausa se comería la primera palabra. El filtro `es_eco` descarta la
@@ -785,15 +943,24 @@ def grabar_orden():
     silencio_acumulado = 0.0
     tiempo_inicio = time.time()
     hubo_voz = False
+    ultimo_nivel_isla = 0.0
 
-    with sd.InputStream(samplerate=RATE, channels=1, dtype="int16", blocksize=VAD_CHUNK) as stream:
+    with abrir_input(samplerate=RATE, channels=1, dtype="int16", blocksize=VAD_CHUNK) as stream:
         while True:
             chunk, _ = stream.read(VAD_CHUNK)
             audio_float = chunk[:, 0].astype(np.float32) / 32768.0
 
             # Cola de nuestra propia respuesta: no va al archivo de audio.
-            if es_eco(audio):
+            if es_eco(audio_float):
                 continue
+
+            # La forma de onda de la isla sigue la voz real, no un patrón
+            # decorativo. 30 fps son suficientes y no inundan la cola.
+            ahora_isla = time.monotonic()
+            if ahora_isla - ultimo_nivel_isla >= 0.033:
+                rms = float(np.sqrt(np.mean(np.square(audio_float))))
+                isla.emitir("escuchando", nivel=rms * 10.0)
+                ultimo_nivel_isla = ahora_isla
 
             audio_completo.append(chunk.copy())
             audio_tensor = torch.from_numpy(audio_float)
@@ -816,6 +983,9 @@ def grabar_orden():
     else:
         print(f"{Colores.ROJO}(no se detectó voz real, se omite){Colores.RESET}")
 
+    if not hubo_voz:
+        # Wakeword con ruido pero sin orden: la isla no se queda colgada.
+        isla.ocultar()
     if not audio_completo:
         return np.zeros(0, dtype=np.int16), False
     return np.concatenate(audio_completo, axis=0), hubo_voz
@@ -830,14 +1000,15 @@ def escuchar_activa(timeout_seg):
 
     print(f"{Colores.CYAN}[Escucha activa] Micrófono abierto "
           f"(máx {timeout_seg}s)...{Colores.RESET}")
+    isla.emitir("escuchando", idioma=idioma_voz_actual())
 
     audio_completo = []
     silencio_acumulado = 0.0
     voz_detectada = False
     inicio_timeout = time.time()
 
-    with sd.InputStream(samplerate=RATE, channels=1, dtype="int16",
-                        blocksize=VAD_CHUNK) as stream:
+    with abrir_input(samplerate=RATE, channels=1, dtype="int16",
+                     blocksize=VAD_CHUNK) as stream:
         while True:
             # Tope duro: antes, una vez disparada la voz, el único límite
             # era el silencio y un ruido continuo podía dejar el micro
@@ -845,11 +1016,12 @@ def escuchar_activa(timeout_seg):
             if (time.time() - inicio_timeout) >= max(timeout_seg, GRABACION_MAX_SEGUNDOS):
                 print(f"{Colores.CYAN}[Escucha activa] Tiempo máximo alcanzado, "
                       f"vuelvo al wakeword.{Colores.RESET}")
+                isla.ocultar()
                 return None
 
             chunk, _ = stream.read(VAD_CHUNK)
             audio_float = chunk[:, 0].astype(np.float32) / 32768.0
-            if es_eco(audio):
+            if es_eco(audio_float):
                 continue
             speech_prob = vad_model(torch.from_numpy(audio_float), RATE).item()
 
@@ -875,20 +1047,24 @@ def escuchar_activa(timeout_seg):
 
 def transcribir(audio_np):
     audio_float = audio_np.flatten().astype(np.float32) / 32768.0
-    segments, info = whisper_model.transcribe(
-        audio_float, language=WHISPER_LANGUAGE, vad_filter=True,
-        condition_on_previous_text=False,
-        # Prompt neutro: el anterior listaba apps y "órdenes", lo que sesgaba
-        # a Whisper a transcribir el eco de la respuesta como una orden.
-        initial_prompt="Transcripción literal de una frase dicha en voz alta. No inventes comandos.",
-    )
-    return " ".join(segment.text.strip() for segment in segments).strip()
+    idioma = idioma_transcripcion_actual()
+    with whisper_lock:
+        segments, _info = whisper_model.transcribe(
+            audio_float, language=idioma, vad_filter=True,
+            condition_on_previous_text=False,
+            # Prompt neutro: el anterior listaba apps y "órdenes", lo que
+            # sesgaba a Whisper a transcribir el eco como una orden.
+            initial_prompt=prompt_transcripcion(idioma),
+        )
+        return " ".join(segment.text.strip() for segment in segments).strip()
 
 def es_alucinacion(texto):
-    return texto.lower().strip().strip("¡!.") in FRASES_ALUCINADAS
+    return texto.lower().strip().strip("¡!.") in frases_alucinadas()
 
 def es_frase_salida(texto):
-    if not FRASES_SALIDA_VOZ:
+    """¿La frase pide callar/despedirse? Las frases se releen de la BD."""
+    frases = frases_salida_voz()
+    if not frases:
         return False
     t = (texto or "").lower().strip()
     if not t:
@@ -898,13 +1074,11 @@ def es_frase_salida(texto):
     if not palabras or len(palabras) > 5:
         return False
     frase_completa = " ".join(palabras)
-    if frase_completa in FRASES_SALIDA_VOZ:
-        return True
-    if len(set(palabras)) == 1 and palabras[0] in FRASES_SALIDA_VOZ:
-        return True
-    if all(p in FRASES_SALIDA_VOZ for p in palabras):
-        return True
-    return False
+    # Sólo frase exacta (o una palabra repetida). Antes, "all words in list"
+    # podía cortar la sesión con una oración legítima hecha de esas palabras.
+    return frase_completa in frases or (
+        len(set(palabras)) == 1 and palabras[0] in frases
+    )
 
 # ---------------- LÓGICA DE WAKE WORD ----------------
 def callback_wakeword(indata, frames, time_info, status):
@@ -924,6 +1098,10 @@ def callback_wakeword(indata, frames, time_info, status):
         return
     ultima_deteccion = ahora
     wakeword_detectado = True
+    # Primer fotograma visible de la isla: antes de cortar la respuesta y
+    # antes de abrir el micrófono, para que el usuario vea que se le oyó.
+    # El callback corre en el hilo de audio: nada de leer la BD aquí.
+    isla.emitir("escuchando", idioma=IDIOMA_VOZ)
     detener_reproduccion_actual()
     print(f"\n{Colores.AMARILLO}{Colores.NEGRITA}+--------------------------------------------------------+{Colores.RESET}")
     print(f"{Colores.AMARILLO}{Colores.NEGRITA}| [!] ¡{wakeword_activa.upper()} DETECTADO! (Confianza: {score:.2f}){Colores.RESET}")
@@ -937,14 +1115,17 @@ def escuchar_wakeword():
     # (el blocksize era un literal 1280). Default 1280 = comportamiento actual;
     # subirlo reduce las inferencias/s del modelo de wakeword.
     blocksize_wakeword = int(CFG.get("WAKEWORD_CHUNK") or 1280)
-    with sd.InputStream(samplerate=16000, channels=1, dtype="int16",
-                        blocksize=blocksize_wakeword, callback=callback_wakeword) as stream:
+    with abrir_input(samplerate=16000, channels=1, dtype="int16",
+                     blocksize=blocksize_wakeword, callback=callback_wakeword) as stream:
         while stream.active and not wakeword_detectado:
             sd.sleep(10)
     wakeword_model.reset()
 
 # ---------------- PROCESAMIENTO DE UNA ORDEN ----------------
 def procesar_orden(audio_np):
+    global esperando_respuesta
+    esperando_respuesta = False
+    isla.emitir("procesando", idioma=idioma_voz_actual())
     t_whisper_inicio = time.time()
     texto = transcribir(audio_np)
     ms_whisper = int((time.time() - t_whisper_inicio) * 1000)
@@ -952,17 +1133,24 @@ def procesar_orden(audio_np):
         print(f"{Colores.CYAN}Transcripción:{Colores.RESET} {texto}")
     print(f"{Colores.CYAN}[PERF] whisper={ms_whisper}ms{Colores.RESET}")
 
-    if not texto: return "", False
+    # Devuelve (texto_oído, hay_salida, respuesta_ya_preparada). La tercera
+    # clave evita perder la frase que el cerebro mandó decir al cortar sesión.
+    if not texto:
+        isla.ocultar()
+        return "", False, ""
     if es_alucinacion(texto):
-        print(f"{Colores.ROJO}(alucinación){Colores.RESET}"); return "", False
+        print(f"{Colores.ROJO}(alucinación){Colores.RESET}")
+        isla.ocultar()
+        return "", False, ""
     # Redes contra el eco. Primero la comparación con lo que acabamos de
     # decir: si el eco se pareciera a una frase de salida, queremos
     # descartarlo como eco y no como una orden del usuario.
     if es_respuesta_propia(texto):
         print(f"{Colores.AMARILLO}(eco de mi propia respuesta, se ignora){Colores.RESET}")
-        return "", False
+        isla.ocultar()
+        return "", False, ""
     if es_frase_salida(texto):
-        return texto, True
+        return texto, True, ""
 
     print(f"{Colores.VERDE}{Colores.NEGRITA}>> Orden captada:{Colores.RESET} \"{texto}\"")
     print(f"{Colores.CYAN}[->] Enviando al cerebro...{Colores.RESET}")
@@ -987,50 +1175,64 @@ def procesar_orden(audio_np):
             hablado = ""
             if isinstance(datos_error, dict):
                 hablado = str(datos_error.get("respuesta") or datos_error.get("pregunta") or "")
-            respuesta = hablado or mensaje_voz("servidor", IDIOMA_VOZ, detalle=detalle)
+            esperando_respuesta = hay_pregunta_pendiente(datos_error)
+            respuesta = hablado or mensaje_voz("servidor", idioma_voz_actual(), detalle=detalle)
         else:
             datos = resp.json()
             respuesta = datos.get("respuesta", "")
+            esperando_respuesta = hay_pregunta_pendiente(datos)
             if datos.get("detenerSesion"):
-                # El cerebro pidió cortar la sesión de escucha: no seguimos
-                # oyendo órdenes sueltas hasta un nuevo wakeword.
-                return texto, True
+                # El cerebro pidió cortar la sesión de escucha: devolvemos su
+                # respuesta en vez de perderla, y no seguimos oyendo órdenes
+                # sueltas hasta un nuevo wakeword.
+                esperando_respuesta = False
+                return texto, True, str(respuesta or "")
     except requests.exceptions.RequestException as e:
         print(f"{Colores.ROJO}[X] Error: {e}{Colores.RESET}")
-        respuesta = mensaje_voz("conexion", IDIOMA_VOZ)
+        respuesta = mensaje_voz("conexion", idioma_voz_actual())
     ms = int((time.time() - t0) * 1000)
     print(f"{Colores.CYAN}[PERF] cerebro→respuesta: {ms}ms{Colores.RESET}")
     try: hablar(respuesta)
-    except Exception as e: print(f"{Colores.ROJO}[X] Error: {e}{Colores.RESET}")
-    return texto, False
+    except Exception as e:
+        # Si no se pudo decir la pregunta, no abrimos el micro esperando
+        # una respuesta que el usuario nunca oyó.
+        esperando_respuesta = False
+        print(f"{Colores.ROJO}[X] Error: {e}{Colores.RESET}")
+    return texto, False, ""
 
 # ---------------- BUCLE PRINCIPAL ----------------
 def esperar_fin_habla(timeout_seg=4.0):
     """Espera a que el hilo de TTS termine de verdad.
 
-    `esta_hablando` puede bajar antes de que el stream de salida se cierre;
-    por eso también miramos si el hilo sigue vivo. Así nunca abrimos el
-    micrófono encima de la última sílaba de la respuesta.
+    La condición del `ControlTTS` cubre el flag y el hilo a la vez; así nunca
+    abrimos el micrófono encima de la última sílaba de la respuesta.
     """
-    inicio = time.time()
-    time.sleep(0.05)
-    while (esta_hablando or (hilo_voz and hilo_voz.is_alive())):
-        if (time.time() - inicio) >= timeout_seg:
-            print(f"{Colores.AMARILLO}[voz] Timeout esperando a que termine la reproducción.{Colores.RESET}")
-            break
-        time.sleep(0.05)
+    if not tts.esperar(timeout_seg):
+        print(f"{Colores.AMARILLO}[voz] Timeout esperando a que termine la reproducción.{Colores.RESET}")
 
 
 def despedirse():
-    hablar(mensaje_voz("despedida", IDIOMA_VOZ))
+    hablar(mensaje_voz("despedida", idioma_voz_actual()))
     esperar_fin_habla()
 
 
-def salir_de_escucha(texto):
-    """Corta el audio y calla si pidió 'detente'; si se despide, responde."""
+def salir_de_escucha(texto, respuesta=None):
+    """Corta el audio y dice la salida correcta, sin duplicar respuestas.
+
+    `respuesta` es la frase que el cerebro ya preparó al pedir `detenerSesion`.
+    Si no hay frase preparada, "detente" calla y una despedida se contesta.
+    """
+    global esperando_respuesta
+    esperando_respuesta = False
     detener_reproduccion_actual()
-    if not es_silencio(texto, IDIOMA_VOZ):
+    if respuesta and not es_silencio(respuesta, idioma_voz_actual()):
+        hablar(respuesta)
+        esperar_fin_habla()
+    elif not es_silencio(texto, idioma_voz_actual()):
         despedirse()
+    # Turno terminal: aunque no haya habido frase que decir, la isla debe
+    # cerrarse. El hilo de TTS ya la cerró en los casos con audio.
+    isla.ocultar()
 
 
 def _listo_para_wakeword():
@@ -1040,11 +1242,33 @@ def _listo_para_wakeword():
 
 try:
     while True:
+        # Pregunta pendiente: escuchamos SIN wakeword, pero sólo este turno.
+        # El altavoz ya calló y pasó la ventana de reverberación antes de
+        # abrir el micrófono: así Vexi no se oye a sí misma ni se pisa.
+        if esperando_respuesta:
+            esperar_fin_habla()
+            while tts.en_guarda(ECO_GUARDA_SEGUNDOS):
+                sd.sleep(20)
+            play_beep_activado_async()
+            audio_respuesta, hubo_voz = grabar_orden()
+            if hubo_voz:
+                texto, es_salida, respuesta_salida = procesar_orden(audio_respuesta)
+                if es_salida:
+                    print(f"{Colores.AMARILLO}{Colores.NEGRITA}[Escucha activa] Frase de salida: \"{texto}\".{Colores.RESET}")
+                    salir_de_escucha(texto, respuesta_salida)
+            else:
+                esperando_respuesta = False
+                isla.ocultar()
+            continue
+
         # Punto de partida de CADA turno: sólo el wakeword abre el micrófono
         # para una orden. Ya no queda una "escucha activa" permanente que
         # reinterpreta la respuesta de Vexi como una frase del usuario.
         _listo_para_wakeword()
         escuchar_wakeword()
+        # El flag ya cumplió su misión (salir del bucle de escucha). A partir
+        # de aquí sólo significa «nueva interrupción» mientras se habla.
+        wakeword_detectado = False
 
         # Si el usuario interrumpió una respuesta, esperamos a que el
         # altavoz calle del todo antes de abrir el micrófono. El resto del
@@ -1057,15 +1281,16 @@ try:
         ms_grabacion = int((time.time() - t_grabacion_inicio) * 1000)
 
         if not hubo_voz:
+            isla.ocultar()
             continue
 
         print(f"{Colores.CYAN}[PERF] grabación={ms_grabacion}ms{Colores.RESET}")
 
-        texto, es_salida = procesar_orden(audio_orden)
+        texto, es_salida, respuesta_salida = procesar_orden(audio_orden)
 
         if es_salida:
             print(f"{Colores.AMARILLO}{Colores.NEGRITA}[Escucha activa] Frase de salida: \"{texto}\".{Colores.RESET}")
-            salir_de_escucha(texto)
+            salir_de_escucha(texto, respuesta_salida)
             continue
 
         # Modo multi-turno: sigue siendo opt-in. Con la configuración
@@ -1076,10 +1301,10 @@ try:
                 audio = escuchar_activa(ESCUCHA_ACTIVA_SEGUNDOS)
                 if audio is None:
                     break
-                texto, es_salida = procesar_orden(audio)
+                texto, es_salida, respuesta_salida = procesar_orden(audio)
                 if es_salida:
                     print(f"{Colores.AMARILLO}{Colores.NEGRITA}[Escucha activa] Frase de salida: \"{texto}\".{Colores.RESET}")
-                    salir_de_escucha(texto)
+                    salir_de_escucha(texto, respuesta_salida)
                     break
 
 except KeyboardInterrupt:
@@ -1087,3 +1312,5 @@ except KeyboardInterrupt:
     detener_reproduccion_actual()
     sd.stop()
     limpiar_subprocesos()
+finally:
+    isla.cerrar()

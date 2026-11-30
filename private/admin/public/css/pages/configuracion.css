@@ -324,6 +324,27 @@
   outline-offset: var(--focus-offset);
 }
 
+/* Inicio automático: tres opciones con ayuda debajo del rótulo. */
+.cfg-inicio-opcion {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 280px;
+  text-align: left;
+}
+
+.cfg-inicio-hint {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  line-height: 1.4;
+  white-space: normal;
+}
+
+.cfg-inicio-estado {
+  margin: var(--sp-3) 0 0;
+}
+
 .cfg-voice-upload {
   margin-block-end: var(--sp-5);
 }
@@ -350,7 +371,10 @@
   max-inline-size: 100%;
   overflow-x: auto;
   scrollbar-gutter: stable;
-  overscroll-behavior: contain;
+  /* No se contiene ningún eje: este envoltorio sólo existe para permitir
+     desplazamiento horizontal de la tabla. Contener el vertical hacía que la
+     rueda se quedara «atrapada» al pasar sobre una tarjeta en Ajustes. */
+  overscroll-behavior: auto;
 }
 
 .cfg-settings-table-wrap:focus-visible,

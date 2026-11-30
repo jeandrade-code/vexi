@@ -13,11 +13,14 @@ const rutas = require(path.join(__dirname, "..", "..", "rutas"));
 const defaults = require(path.join(__dirname, "..", "..", "config-defaults"));
 const db = require(path.join(rutas.DB_DIR, "db"));
 const memoria = require(path.join(__dirname, "..", "inteligencia", "memoria"));
+const contactos = require(path.join(__dirname, "..", "inteligencia", "contactos"));
 const historial = require(path.join(__dirname, "..", "inteligencia", "historial"));
 const { clasificar, accionValida, resolverCanonico, invalidarCache, contextoParaIA } = require("./clasificador");
 const i18n = require(path.join(__dirname, "..", "..", "database", "i18n-backend"));
 const seguridad = require(path.join(__dirname, "..", "seguridad", "comandos-riesgo"));
 const { asegurarAccionesEmbebidas } = require(path.join(rutas.DB_DIR, "asegurar-esquema"));
+const { detectarCrearNota } = require("./deteccion-notas");
+const { detectarAccionOrganizacion } = require("./deteccion-organizacion");
 
 // El clasificador ya conoce estas acciones del núcleo; una BD anterior a
 // ellas debe recibirlas aunque no se abra el panel.
@@ -129,8 +132,8 @@ let ultimoTurnoVisual = null;
 let memoriaPendiente = null;
 const MEMORIA_PENDIENTE_MS = 3 * 60 * 1000;
 
-const CANCELAR_PENDIENTE = /^(cancelar|olví[da]alo|olvida[dl]o|no|nada|deja[lá]?|no lo guardes|no guardes nada|mejor no)[.!]?$/i;
-const NUEVA_ORDEN_PENDIENTE = /^(?:vexi\s*,?\s*)?(?:recuerda|recuérdame|recuerdame|guarda|anota|memoriza|apaga|abre|cierra|busca|consultar|muestra|reproduce|pon|detén|deten|para|enciende|apagar)\b/i;
+const CANCELAR_PENDIENTE = /^(cancelar|olví[da]alo|olvida[dl]o|no|nada|deja[lá]?|no lo guardes|no guardes nada|mejor no|cancel|never mind|forget it|nothing)[.!]?$/i;
+const NUEVA_ORDEN_PENDIENTE = /^(?:vexi\s*,?\s*)?(?:recuerda|recuérdame|recuerdame|guarda|anota|memoriza|apaga|abre|cierra|busca|consultar|muestra|reproduce|pon|detén|deten|para|enciende|apagar|remember|remind me|save|add|open|close|search|find|show|play|stop|turn on|turn off)\b/i;
 
 // Confirmación de una orden peligrosa ("sí, hazlo"). Se guarda el token de
 // un solo uso que emitió vexIA; el "sí" suelto nunca se clasifica como una
@@ -138,14 +141,25 @@ const NUEVA_ORDEN_PENDIENTE = /^(?:vexi\s*,?\s*)?(?:recuerda|recuérdame|recuerd
 let accionPendiente = null;
 const ACCION_PENDIENTE_MS = 3 * 60 * 1000;
 
-function tVoz(clave) {
-    return i18n.t(clave, {}, _idiomaActivo());
+function tVoz(clave, params) {
+    return i18n.t(clave, params || {}, _idiomaActivo());
 }
 
-function responderAccionPendiente(texto) {
+function descartarAccionPendiente() {
+    if (!accionPendiente) return;
+    // La UI ya descartó la confirmación: el token no debe seguir vivo en
+    // `comandos-riesgo` aunque quede tiempo de TTL.
+    seguridad.invalidarConfirmacion?.(accionPendiente.token);
+    accionPendiente = null;
+}
+
+function responderAccionPendiente(texto, origen) {
     if (!accionPendiente) return null;
+    // Una confirmación pedida por voz no la puede aceptar el panel (ni
+    // otro canal) con un "sí" suelto.
+    if (accionPendiente.origen !== origen) return null;
     if (Date.now() - accionPendiente.ts > ACCION_PENDIENTE_MS) {
-        accionPendiente = null;
+        descartarAccionPendiente();
         return { listo: true, payload: {
             ok: false, respuesta: tVoz("voz.confirmar.expirado"),
             requiereConfirmacion: false, confirmacion_expirada: true,
@@ -153,7 +167,7 @@ function responderAccionPendiente(texto) {
     }
     const entrada = String(texto || "").trim();
     if (seguridad.esCancelacion(entrada)) {
-        accionPendiente = null;
+        descartarAccionPendiente();
         return { listo: true, payload: {
             ok: true, respuesta: tVoz("voz.confirmar.cancelado"),
             confirmacion_cancelada: true,
@@ -164,26 +178,29 @@ function responderAccionPendiente(texto) {
         return { confirmar: true, pendiente };
     }
     // Una frase nueva descarta la confirmación: no interceptamos la orden.
-    accionPendiente = null;
+    descartarAccionPendiente();
     return null;
 }
 
 function preguntaMemoriaPendiente(slots, faltante) {
-    if (faltante === "clave") return "¿Qué dato quieres que recuerde?";
-    if (faltante === "valor") return `¿Qué valor quieres que recuerde para «${slots.clave}»?`;
-    return `¿En qué categoría guardo «${slots.clave}»? Puedes decir general, persona, preferencia, trabajo, casa o salud.`;
+    if (faltante === "clave") return tVoz("voz.memoria.pregunta.clave");
+    if (faltante === "valor") return tVoz("voz.memoria.pregunta.valor", { clave: slots.clave });
+    return tVoz("voz.memoria.pregunta.categoria", { clave: slots.clave });
 }
 
 function limpiarRespuestaVoz(texto) {
     return String(texto || "")
         .trim()
-        .replace(/^(?:que\s+|es\s+|ser[íi]a\s+|=+\s*)/i, "")
+        .replace(/^(?:que\s+|es\s+|ser[íi]a\s+|is\s+|it'?s\s+|=+\s*)/i, "")
         .replace(/[.!?]+$/, "")
         .trim();
 }
 
-async function responderPendienteMemoria(texto) {
+async function responderPendienteMemoria(texto, origen) {
     if (!memoriaPendiente) return null;
+    // El hueco abierto por la voz no lo puede completar una petición del
+    // panel: cada canal conserva su propio turno.
+    if (memoriaPendiente.origen !== origen) return null;
     // «Vexi, azul» debe completar el hueco con «azul», no con el wakeword.
     const entrada = quitarPrefijoWakeword(texto);
     if (!entrada) return null;
@@ -194,7 +211,7 @@ async function responderPendienteMemoria(texto) {
     }
     if (CANCELAR_PENDIENTE.test(entrada)) {
         memoriaPendiente = null;
-        return { ok: true, respuesta: "Listo, no guardo nada." };
+        return { ok: true, respuesta: tVoz("voz.memoria.cancelado") };
     }
     // Si suena a una orden nueva, se descarta el estado y se clasifica normal.
     if (NUEVA_ORDEN_PENDIENTE.test(entrada)) {
@@ -205,7 +222,7 @@ async function responderPendienteMemoria(texto) {
     const slots = { ...(memoriaPendiente.slots || {}) };
 
     if (memoriaPendiente.faltante === "clave") {
-        const partes = /^(.+?)\s+(?:es|ser[íi]a|=)\s+(.+)$/i.exec(entrada);
+        const partes = /^(.+?)\s+(?:es|ser[íi]a|is|=)\s+(.+)$/i.exec(entrada);
         if (partes) {
             slots.clave = limpiarRespuestaVoz(partes[1]);
             slots.valor = limpiarRespuestaVoz(partes[2]);
@@ -219,7 +236,7 @@ async function responderPendienteMemoria(texto) {
     } else if (memoriaPendiente.faltante === "categoria") {
         slots.categoria = memoria.normalizarCategoria(entrada);
         if (!slots.categoria) {
-            memoriaPendiente = { ...slots, faltante: "categoria", ts: Date.now() };
+            memoriaPendiente = { ...slots, faltante: "categoria", ts: Date.now(), origen };
             return {
                 ok: true,
                 requiereDatos: true,
@@ -231,7 +248,7 @@ async function responderPendienteMemoria(texto) {
 
     const faltante = !slots.clave ? "clave" : !slots.valor ? "valor" : !slots.categoria ? "categoria" : null;
     if (faltante) {
-        memoriaPendiente = { ...slots, faltante, ts: Date.now() };
+        memoriaPendiente = { ...slots, faltante, ts: Date.now(), origen };
         return {
             ok: true,
             requiereDatos: true,
@@ -242,22 +259,127 @@ async function responderPendienteMemoria(texto) {
     }
 
     try {
-        const guardado = memoria.guardarRecuerdo(db, { ...slots, origen: "voz" });
+        const guardado = memoria.guardarRecuerdo(db, {
+            ...slots,
+            origen: memoriaPendiente.origen || origen || "voz",
+        });
         memoriaPendiente = null;
         if (!guardado.ok) {
-            return { ok: false, respuesta: "No pude guardar ese recuerdo. Intentá de nuevo." };
+            return { ok: false, respuesta: tVoz("voz.memoria.error.guardar") };
         }
         return {
             ok: true,
             guardado: true,
             recuerdo: guardado.recuerdo,
-            respuesta: `Listo, lo recuerdo: ${slots.clave} = ${slots.valor}. Categoría ${slots.categoria}.`,
+            respuesta: tVoz("voz.memoria.guardado", {
+                clave: slots.clave, valor: slots.valor, categoria: slots.categoria,
+            }),
         };
     } catch (error) {
         memoriaPendiente = null;
         console.error("Error guardando recuerdo por voz:", error.message);
-        return { ok: false, respuesta: "No pude guardar ese recuerdo. Intentá de nuevo." };
+        return { ok: false, respuesta: tVoz("voz.memoria.error.guardar") };
     }
+}
+
+// ------------------------------------------------------------
+// CONTACTOS POR VOZ — alta guiada, pregunta por pregunta
+// ------------------------------------------------------------
+// «Quiero agregar un nuevo contacto» abre este estado. Cada respuesta
+// llena un hueco; el contacto no se inserta hasta que estén todos.
+let contactoPendiente = null;
+const CONTACTO_PENDIENTE_MS = 3 * 60 * 1000;
+
+function descartarContactoPendiente() {
+    contactoPendiente = null;
+}
+
+function responderPendienteContacto(texto, origen) {
+    if (!contactoPendiente) return null;
+    if (contactoPendiente.origen !== origen) return null;
+    const entrada = quitarPrefijoWakeword(texto);
+    if (!entrada) return null;
+    if (Date.now() - contactoPendiente.ts > CONTACTO_PENDIENTE_MS) {
+        descartarContactoPendiente();
+        return null;
+    }
+    if (CANCELAR_PENDIENTE.test(entrada)) {
+        descartarContactoPendiente();
+        return { ok: true, respuesta: tVoz("voz.contacto.cancelado"), cancelado: true };
+    }
+    if (NUEVA_ORDEN_PENDIENTE.test(entrada)) {
+        descartarContactoPendiente();
+        return null;
+    }
+
+    const interpretado = contactos.interpretarRespuesta(
+        contactoPendiente.slots, contactoPendiente.faltante, entrada,
+    );
+    if (interpretado.repetir) {
+        contactoPendiente = {
+            ...contactoPendiente,
+            ts: Date.now(),
+        };
+        return {
+            ok: true,
+            requiereDatos: true,
+            faltante: contactoPendiente.faltante,
+            slots: contactoPendiente.slots,
+            respuesta: contactos.preguntaPara(
+                contactoPendiente.slots, contactoPendiente.faltante, _idiomaActivo(),
+            ),
+        };
+    }
+
+    if (interpretado.faltante) {
+        contactoPendiente = {
+            slots: interpretado.slots,
+            faltante: interpretado.faltante,
+            ts: Date.now(),
+            origen,
+        };
+        return {
+            ok: true,
+            requiereDatos: true,
+            faltante: interpretado.faltante,
+            slots: interpretado.slots,
+            respuesta: contactos.preguntaPara(
+                interpretado.slots, interpretado.faltante, _idiomaActivo(),
+            ),
+        };
+    }
+
+    const slots = interpretado.slots;
+    descartarContactoPendiente();
+    try {
+        const guardado = contactos.crearContacto(db, slots, _idiomaActivo());
+        if (!guardado.ok) {
+            return { ok: false, respuesta: guardado.error || tVoz("voz.contacto.error.guardar") };
+        }
+        return {
+            ok: true,
+            guardado: true,
+            contacto: guardado.contacto,
+            respuesta: tVoz("voz.contacto.guardado", {
+                nombre: guardado.contacto.nombre,
+                alias: (guardado.contacto.alias || []).length
+                    ? tVoz("voz.contacto.guardado.alias", {
+                        alias: guardado.contacto.alias.join(", "),
+                    })
+                    : "",
+            }),
+        };
+    } catch (error) {
+        console.error("Error guardando contacto por voz:", error.message);
+        return { ok: false, respuesta: tVoz("voz.contacto.error.guardar") };
+    }
+}
+
+// Si el usuario pide otro dato, el estado anterior deja de valer: una
+// misma frase nunca debe completar dos formularios distintos a la vez.
+function descartarPendientesDeDatos() {
+    memoriaPendiente = null;
+    descartarContactoPendiente();
 }
 
 const ACCIONES_VISUALES = new Set(["pc_mirar_pantalla", "pc_analizar_pantalla"]);
@@ -394,6 +516,32 @@ function detectarConsultaHora(texto) {
     return "consultar_hora";
 }
 
+// Red de seguridad para lenguaje natural: el clasificador remoto puede
+// devolver "ninguna" con frases que piden datos personales. No inventamos
+// interpretación libre; sólo elegimos entre acciones tipadas ya creadas.
+function detectarAccionInteligencia(texto) {
+    const t = String(texto || "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[¿?¡!.,]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    if (!/\b(contacto|contactos|notificacion|notificaciones|contact|contacts|notification|notifications)\b/.test(t)) return null;
+    if (/\b(notificacion|notificaciones|notification|notifications)\b/.test(t)) {
+        if (/\b(leer|leidas|leida|marcar|marca|read|mark)\b/.test(t)) return "marcar_notificaciones_leidas";
+        return "consultar_notificaciones";
+    }
+    if (/\b(borra|borrar|elimina|eliminar|quita|quitar|delete|remove)\b/.test(t)) return "eliminar_contacto";
+    if (/\b(busca|buscar|consulta|consultar|muestra|muestrame|ver|quien es|tengo el|show|find|list|who is)\b/.test(t)) {
+        return "consultar_contactos";
+    }
+    if (/\b(agrega|agregar|anade|anadir|crea|crear|guarda|guardar|quiero|add|create|save|want)\b/.test(t)) {
+        return "guardar_contacto";
+    }
+    return null;
+}
+
 // ============================================================
 // HTTP con timeout a vexIA
 // ============================================================
@@ -432,9 +580,10 @@ app.post("/orden", async (req, res) => {
         return res.status(400).json({ ok: false, error: "Falta el campo text" });
     }
 
+    const origenTurno = String(req.body?.origen || "texto").toLowerCase();
     // Python marca sus turnos con origen="voz" y manda la frase completa.
     // Acá separamos el wakeword de la orden real antes de clasificar.
-    const texto = req.body?.origen === "voz"
+    const texto = origenTurno === "voz"
         ? quitarPrefijoWakeword(textoRecibido)
         : textoRecibido;
 
@@ -447,7 +596,7 @@ app.post("/orden", async (req, res) => {
 
     // Si el turno anterior pidió un dato para la memoria, esta frase lo
     // completa. No se reclasifica: sería fácil perder el contexto.
-    const respuestaPendiente = await responderPendienteMemoria(texto);
+    const respuestaPendiente = await responderPendienteMemoria(texto, origenTurno);
     if (respuestaPendiente) {
         const respTexto = respuestaPendiente.respuesta;
         console.log(`(memoria por voz) ${respTexto}`);
@@ -464,7 +613,26 @@ app.post("/orden", async (req, res) => {
         });
     }
 
-    const pendienteResuelto = responderAccionPendiente(texto);
+    // Un alta de contacto pendiente se completa antes de clasificar nada:
+    // «six thousand...» debe ser el teléfono, no una orden nueva.
+    const respuestaContacto = responderPendienteContacto(texto, origenTurno);
+    if (respuestaContacto) {
+        const respTexto = respuestaContacto.respuesta;
+        console.log(`(contacto por voz) ${respTexto}`);
+        console.log(`[PERF] cerebro total (contacto por voz): ${Date.now() - tInicio}ms`);
+        console.log("================================\n");
+        notificarAdmin(texto, "guardar_contacto", respTexto, "contactos", respuestaContacto.ok);
+        return res.status(respuestaContacto.ok ? 200 : 502).json({
+            ok: respuestaContacto.ok,
+            accion: "guardar_contacto",
+            respuesta: respTexto,
+            requiereDatos: !!respuestaContacto.requiereDatos,
+            faltante: respuestaContacto.faltante || null,
+            guardado: !!respuestaContacto.guardado,
+        });
+    }
+
+    const pendienteResuelto = responderAccionPendiente(texto, origenTurno);
     if (pendienteResuelto?.listo) {
         const payload = pendienteResuelto.payload;
         console.log(`(confirmación) ${payload.respuesta}`);
@@ -521,6 +689,39 @@ app.post("/orden", async (req, res) => {
         }
     }
 
+    // Red de seguridad: contactos y notificaciones en lenguaje natural.
+    if (accion === "ninguna") {
+        const forzadaDatos = detectarAccionInteligencia(texto);
+        if (forzadaDatos && accionValida(forzadaDatos)) {
+            console.log(`(Inteligencia detectada: forzando "${forzadaDatos}")`);
+            accion = forzadaDatos;
+            parametros = {};
+        }
+    }
+
+    // Red de seguridad: notas en lenguaje natural. El clasificador remoto
+    // devuelve «ninguna» con frases como «quiero que crees una nota…» y la
+    // conversación libre se inventaba «Nota creada» sin guardar nada.
+    if (accion === "ninguna") {
+        const notaForzada = detectarCrearNota(texto);
+        if (notaForzada && accionValida(notaForzada.accion)) {
+            console.log(`(Nota detectada: forzando "${notaForzada.accion}")`);
+            accion = notaForzada.accion;
+            parametros = notaForzada.parametros;
+        }
+    }
+
+    // Red de seguridad: agenda, recordatorios, alertas y consultas/cancelaciones
+    // en español e inglés. Igual que con las notas: acción tipada o nada.
+    if (accion === "ninguna") {
+        const organizacionForzada = detectarAccionOrganizacion(texto);
+        if (organizacionForzada && accionValida(organizacionForzada.accion)) {
+            console.log(`(Organización detectada: forzando "${organizacionForzada.accion}")`);
+            accion = organizacionForzada.accion;
+            parametros = organizacionForzada.parametros;
+        }
+    }
+
     // Red de seguridad: consultas de hora (independiente del proveedor LM)
     const horaForzada = detectarConsultaHora(texto);
     if (horaForzada && accionValida(horaForzada)) {
@@ -557,7 +758,9 @@ app.post("/orden", async (req, res) => {
             // Antes de responder, consultar si la frase es un comando de
             // continuación ("no es nada, sigue"), un stop explícito o una
             // nueva petición. Si hay que cortar, no se le habla a la IA.
-            const contextoVoz = contextoParaIA(texto, obtenerNombreAsistente().toLowerCase());
+            // `texto` ya llegó sin el wakeword; el detector de sesión necesita
+            // la frase completa para reconocer "Vexi, detente" / "hey Vexi, stop".
+            const contextoVoz = contextoParaIA(textoRecibido, obtenerNombreAsistente().toLowerCase());
             if (contextoVoz && contextoVoz.detenerSesion) {
                 console.log(`[voz] Sesión detenida por el usuario: ${contextoVoz.mensaje || ""}`);
                 return res.status(200).json({
@@ -610,7 +813,7 @@ app.post("/orden", async (req, res) => {
             });
         }
 
-        const origen = req.body?.origen || confirmacionPendiente?.origen || "texto";
+        const origen = confirmacionPendiente?.origen || origenTurno;
         const cuerpoAccion = {
             texto: confirmacionPendiente?.texto || texto,
             parametros,
@@ -630,6 +833,12 @@ app.post("/orden", async (req, res) => {
         const respTexto = data.respuesta || data.pregunta || data.error || "Listo.";
 
         if (data.requiereConfirmacion && data.confirmacionToken) {
+            // Si venía de otra confirmación, su token ya se gastó al ejecutar;
+            // si quedó colgado, lo invalidamos antes de reemplazarlo.
+            if (confirmacionPendiente?.token
+                && confirmacionPendiente.token !== data.confirmacionToken) {
+                seguridad.invalidarConfirmacion?.(confirmacionPendiente.token);
+            }
             accionPendiente = {
                 accion,
                 texto: cuerpoAccion.texto,
@@ -639,19 +848,27 @@ app.post("/orden", async (req, res) => {
                 ts: Date.now(),
             };
         } else {
-            accionPendiente = null;
+            descartarAccionPendiente();
         }
 
-        if (accion === "recordar_dato") {
-            if (data.requiereDatos) {
-                memoriaPendiente = {
-                    ...(data.slots || {}),
-                    faltante: data.faltante || "clave",
-                    ts: Date.now(),
-                };
-            } else {
-                memoriaPendiente = null;
-            }
+        if (accion === "recordar_dato" && data.requiereDatos) {
+            descartarPendientesDeDatos();
+            memoriaPendiente = {
+                ...(data.slots || {}),
+                faltante: data.faltante || "clave",
+                ts: Date.now(),
+                origen,
+            };
+        } else if (accion === "guardar_contacto" && data.requiereDatos) {
+            descartarPendientesDeDatos();
+            contactoPendiente = {
+                slots: data.slots || {},
+                faltante: data.faltante || "nombre",
+                ts: Date.now(),
+                origen,
+            };
+        } else if (["recordar_dato", "guardar_contacto"].includes(accion)) {
+            descartarPendientesDeDatos();
         }
 
         if (ok && ACCIONES_VISUALES.has(accion)) {
@@ -674,8 +891,8 @@ app.post("/orden", async (req, res) => {
             ok,
             accion,
             respuesta: respTexto,
-            requiereDatos: accion === "recordar_dato" && !!data.requiereDatos,
-            faltante: accion === "recordar_dato" ? (data.faltante || null) : null,
+            requiereDatos: !!data.requiereDatos,
+            faltante: data.faltante || null,
             requiereConfirmacion: !!data.requiereConfirmacion,
             confirmacionToken: data.confirmacionToken || null,
             confirmada: !!confirmacionPendiente && ok,
@@ -687,7 +904,7 @@ app.post("/orden", async (req, res) => {
         console.log(`[PERF] cerebro total (error): ${Date.now() - tInicio}ms`);
         console.log("================================\n");
 
-        const respError = "Tuve un problema para ejecutar eso. Intentá de nuevo.";
+        const respError = tVoz("voz.error.general");
         notificarAdmin(texto, accion, respError, proveedorClasificador, false);
 
         return res.status(502).json({

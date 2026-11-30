@@ -80,6 +80,8 @@ WAKEWORD_TRAINER_DIR = ROOT / "apps" / "wakeword-trainer"
 # ────────────────────────────────────────────────────────────
 VOICES_DIR      = DATA_DIR / "voice"
 ARCHIVOS_DIR    = DATA_DIR / "archives"
+TAREAS_DIR      = DATA_DIR / "tareas"
+TAREAS_ADJUNTOS_DIR = DATA_DIR / "tareas" / "adjuntos"
 LOGS_DIR        = DATA_DIR / "logs"
 OLLAMA_DIR      = DATA_DIR / "ollama"
 # Ollama espera que OLLAMA_MODELS apunte al directorio con blobs\ y manifests\.
@@ -98,7 +100,7 @@ WAKEWORDS_RESOURCES_DIR = ROOT / "resources" / "wakewords"
 # ────────────────────────────────────────────────────────────
 # CREAR CARPETAS DE DATOS SI FALTAN
 # ────────────────────────────────────────────────────────────
-for _dir in (DATA_DIR, VOICES_DIR, ARCHIVOS_DIR, LOGS_DIR, OLLAMA_DIR, OLLAMA_MODELS_DIR, AGENTS_DATA_DIR, AGENTS_DATA_DIR / "logs", AGENTS_RESPALDOS_DIR, AGENTS_INDICE_DIR):
+for _dir in (DATA_DIR, VOICES_DIR, ARCHIVOS_DIR, TAREAS_DIR, TAREAS_ADJUNTOS_DIR, LOGS_DIR, OLLAMA_DIR, OLLAMA_MODELS_DIR, AGENTS_DATA_DIR, AGENTS_DATA_DIR / "logs", AGENTS_RESPALDOS_DIR, AGENTS_INDICE_DIR):
     try:
         _dir.mkdir(parents=True, exist_ok=True)
     except Exception:
@@ -171,7 +173,9 @@ def binario(nombre):
     }.get(nombre, ())
     for clave in claves:
         valor = os.environ.get(clave)
-        if valor:
+        # Un VEXI_*_PATH persistido en otro equipo puede quedar huérfano al
+        # mover la carpeta. Sólo se usa si el archivo sigue existiendo.
+        if valor and os.path.exists(valor):
             return valor
     return nombre
 

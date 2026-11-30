@@ -6,6 +6,7 @@
 "use strict";
 
 const util = require("./util");
+const i18n = require("../../database/i18n-backend");
 
 const ORIGENES = ["panel", "voz", "texto", "sistema"];
 const CATEGORIAS = ["general", "persona", "preferencia", "trabajo", "casa", "salud"];
@@ -38,11 +39,15 @@ function obtenerRecuerdos(db, opciones) {
   return db.prepare(sql).all(...args).map(mapear);
 }
 
-function guardarRecuerdo(db, datos) {
+function guardarRecuerdo(db, datos, idioma) {
+  const lang = idioma === "en" ? "en" : "es";
   const claveOriginal = String(datos.clave || "").trim();
   const valor = String(datos.valor || "").trim();
   if (!claveOriginal || !valor) {
-    return { ok: false, pregunta: "¿Qué quieres que recuerde y cuál es el dato?" };
+    return {
+      ok: false,
+      pregunta: i18n.t("voz.memoria.error.pregunta", {}, lang),
+    };
   }
   const clave = util.normalizarClave(claveOriginal);
   const categoria = CATEGORIAS.includes(datos.categoria) ? datos.categoria : "general";
@@ -135,6 +140,11 @@ const ALIAS_CATEGORIA = {
   casa: "casa", hogar: "casa", domicilio: "casa",
   salud: "salud", medico: "salud", médico: "salud", medicina: "salud",
   general: "general", otros: "general", otro: "general",
+  person: "persona", people: "persona", family: "persona", friend: "persona", name: "persona",
+  preference: "preferencia", preferences: "preferencia", favourite: "preferencia", favorite: "preferencia",
+  work: "trabajo", office: "trabajo", job: "trabajo",
+  home: "casa", house: "casa", address: "casa",
+  health: "salud", doctor: "salud", medicine: "salud",
 };
 
 function normalizarCategoria(valor) {
@@ -146,11 +156,12 @@ function normalizarCategoria(valor) {
 
 function inferirCategoria(texto) {
   const s = String(texto || "").toLowerCase();
-  if (/\b(trabajo|laboral|oficina|empleo|jefe|empresa)\b/.test(s)) return "trabajo";
-  if (/\b(casa|hogar|domicilio|dirección|direccion)\b/.test(s)) return "casa";
-  if (/\b(salud|médic|medic|hospital|alergia|medicamento)\b/.test(s)) return "salud";
+  if (/\b(trabajo|laboral|oficina|empleo|jefe|empresa|work|office|job|boss)\b/.test(s)) return "trabajo";
+  if (/\b(casa|hogar|domicilio|dirección|direccion|home|house|address)\b/.test(s)) return "casa";
+  if (/\b(salud|médic|medic|hospital|alergia|medicamento|health|doctor|medicine|allergy)\b/.test(s)) return "salud";
   if (/\b(nombre|me llamo|familia|amigo|contacto|esposa|esposo|hijo|hija)\b/.test(s)) return "persona";
-  if (/\b(favorit|me gusta|prefiero|preferencia|gustos?)\b/.test(s)) return "preferencia";
+  if (/\b(favorit|me gusta|prefiero|preferencia|gustos?|favorite|favourite|preference|prefer)\b/.test(s)) return "preferencia";
+  if (/\b(name|friend|family|wife|husband|son|daughter)\b/.test(s)) return "persona";
   return null;
 }
 
@@ -162,10 +173,11 @@ function limpiarParte(texto) {
     .trim();
 }
 
-const INTENTO_RECUERDO = /^(?:vexi\s*,?\s*)?(?:recuerda|recuérdame|recuerdame|guarda|anota|memoriza|acuérdate|acuerdate|apunta)\b/i;
+const INTENTO_RECUERDO = /^(?:vexi\s*,?\s*)?(?:recuerda|recuérdame|recuerdame|guarda|anota|memoriza|acuérdate|acuerdate|apunta|remember|remind me)\b/i;
 
 /** Extrae un recuerdo de una frase natural; si faltan datos, los pide. */
-function crearDesdeTexto(db, entrada) {
+function crearDesdeTexto(db, entrada, idioma) {
+  const lang = idioma === "en" ? "en" : "es";
   const textoOriginal = String(entrada.texto || entrada.comando || "").trim();
   const texto = textoOriginal.replace(/\s+/g, " ").replace(/[“”"]/g, '"');
   const origen = entrada.origen || "texto";
@@ -174,7 +186,7 @@ function crearDesdeTexto(db, entrada) {
   let categoria = normalizarCategoria(entrada.categoria) || inferirCategoria(`${texto} ${clave || ""}`);
 
   const tieneIntento = INTENTO_RECUERDO.test(texto)
-    || /^(?:mi\s+|me\s+|recuerda\s+que\s+(?:mi|me)\b)/i.test(texto);
+    || /^(?:mi\s+|me\s+|my\s+|i\s+|recuerda\s+que\s+(?:mi|me)\b)/i.test(texto);
 
   if (!clave || !valor) {
     let m = /^(?:vexi\s*,?\s*)?(?:recuerda|recuérdame|recuerdame|guarda|anota|memoriza|acuérdate|acuerdate|apunta)\s+(?:me\s+)?que\s+(.+?)\s+(?:es|sería|seria|=)\s+(.+)$/i.exec(texto);
@@ -188,6 +200,18 @@ function crearDesdeTexto(db, entrada) {
       if (m && !clave) clave = limpiarParte(m[1]);
     }
     if (!clave || !valor) {
+      m = /^(?:vexi\s*,?\s*)?(?:remember|remind me)\s+(?:that\s+)?(.+?)\s+(?:is|=)\s+(.+)$/i.exec(texto);
+      if (m) { clave = clave || limpiarParte(m[1]); valor = valor || limpiarParte(m[2]); }
+    }
+    if (!clave || !valor) {
+      m = /^(?:vexi\s*,?\s*)?(?:remember|remind me)\s+(?:that\s+)?(.+)$/i.exec(texto);
+      if (m && !clave) clave = limpiarParte(m[1]);
+    }
+    if (!clave || !valor) {
+      m = /^(?:my\s+)?name\s+is\s+(.+)$/i.exec(texto);
+      if (m) { clave = clave || "my name"; valor = valor || limpiarParte(m[1]); }
+    }
+    if (!clave || !valor) {
       m = /^mi\s+nombre\s+es\s+(.+)$/i.exec(texto);
       if (m) { clave = clave || "mi nombre"; valor = valor || limpiarParte(m[1]); }
     }
@@ -198,6 +222,10 @@ function crearDesdeTexto(db, entrada) {
     if (!clave || !valor) {
       m = /^(?:me\s+)?(?:gusta|gustan|encanta|encantan)\s+(.+)$/i.exec(texto);
       if (m) { clave = clave || "me gusta"; valor = valor || limpiarParte(m[1]); }
+    }
+    if (!clave || !valor) {
+      m = /^my\s+favou?rite\s+(.+?)\s+is\s+(.+)$/i.exec(texto);
+      if (m) { clave = clave || `my favorite ${m[1]}`; valor = valor || limpiarParte(m[2]); }
     }
     if (!clave && tieneIntento) {
       m = /^(?:vexi\s*,?\s*)?(?:recuerda|recuérdame|recuerdame|guarda|anota|memoriza|acuérdate|acuerdate|apunta)\s+(?:me\s+)?(.+)$/i.exec(texto);
@@ -214,41 +242,50 @@ function crearDesdeTexto(db, entrada) {
   if (!clave) {
     return {
       ok: false, requiereDatos: true, faltante: "clave", slots,
-      pregunta: "¿Qué dato quieres que recuerde?",
+      pregunta: i18n.t("voz.memoria.pregunta.clave", {}, lang),
     };
   }
   if (!valor) {
     return {
       ok: false, requiereDatos: true, faltante: "valor", slots,
-      pregunta: `¿Qué valor quieres que recuerde para «${clave}»?`,
+      pregunta: i18n.t("voz.memoria.pregunta.valor", { clave }, lang),
     };
   }
   if (!categoria) {
     return {
       ok: false, requiereDatos: true, faltante: "categoria", slots,
-      pregunta: `¿En qué categoría guardo «${clave}»? Puedes decir general, persona, preferencia, trabajo, casa o salud.`,
+      pregunta: i18n.t("voz.memoria.pregunta.categoria", { clave }, lang),
     };
   }
 
   const guardado = guardarRecuerdo(db, {
     clave, valor, categoria, origen, confianza: entrada.confianza,
-  });
+  }, lang);
   if (!guardado.ok) return guardado;
   return {
     ...guardado,
     slots,
-    respuesta: `Lo recuerdo: ${clave} = ${valor}. Lo guardé en ${categoria}.`,
+    respuesta: i18n.t("voz.memoria.guardado", {
+      clave, valor, categoria,
+    }, lang),
   };
 }
 
-function responderConsulta(db, texto) {
+function responderConsulta(db, texto, idioma) {
+  const lang = idioma === "en" ? "en" : "es";
   const recuerdos = obtenerRecuerdos(db, { q: texto, limite: 10 });
   if (!recuerdos.length) {
-    return { ok: true, respuesta: "No tengo recuerdos guardados sobre eso.", recuerdos: [] };
+    return {
+      ok: true,
+      respuesta: i18n.t("voz.memoria.vacio", {}, lang),
+      recuerdos: [],
+    };
   }
   return {
     ok: true,
-    respuesta: "Recuerdo que " + recuerdos.map((r) => `${r.clave} es ${r.valor}`).join("; ") + ".",
+    respuesta: i18n.t("voz.memoria.consulta", {
+      lista: recuerdos.map((r) => `${r.clave} es ${r.valor}`).join("; "),
+    }, lang),
     recuerdos,
   };
 }

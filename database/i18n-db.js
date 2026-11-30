@@ -11,14 +11,19 @@ const path = require("node:path");
 const i18n = require(path.join(__dirname, "i18n-backend"));
 
 function crearTraductor(db) {
-  return function t(clave, params = {}) {
-    let idioma = "es";
-    try {
-      const fila = db?.prepare(
-        "SELECT valor FROM configuracion WHERE clave = 'IDIOMA'"
-      ).get();
-      if (fila?.valor === "en") idioma = "en";
-    } catch { /* sin BD o sin tabla: se usa español */ }
+  // El tercer argumento es opcional: los avisos pueden venir de una
+  // petición con idioma explícito y no deben depender del IDIOMA guardado.
+  return function t(clave, params = {}, idiomaFijado) {
+    let idioma = idiomaFijado;
+    if (idioma !== "es" && idioma !== "en") {
+      idioma = "es";
+      try {
+        const fila = db?.prepare(
+          "SELECT valor FROM configuracion WHERE clave = 'IDIOMA'"
+        ).get();
+        if (fila?.valor === "en") idioma = "en";
+      } catch { /* sin BD o sin tabla: se usa español */ }
+    }
     return i18n.t(clave, params, idioma);
   };
 }

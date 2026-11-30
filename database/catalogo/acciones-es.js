@@ -56,7 +56,11 @@ module.exports = {
   recordar_dato:      { tipo: "especial", categoria: "Inteligencia", comando: "memoria:recordar", frases: ["recuerda que {clave} es {valor}", "recuérdame que {clave} es {valor}", "mi nombre es {valor}", "guarda que {clave} es {valor}"], confirm: "Lo recuerdo." },
   consultar_memoria:  { tipo: "especial", categoria: "Inteligencia", comando: "memoria:consultar", frases: ["qué recuerdas sobre {texto}", "qué sabes de {texto}", "recuerdas {texto}"], confirm: "Esto recuerdo." },
   olvidar_dato:       { tipo: "especial", categoria: "Inteligencia", comando: "memoria:olvidar", frases: ["olvida {clave}", "olvida que {clave} es {valor}", "no recuerdes {clave}"], confirm: "Lo olvidé." },
-  guardar_contacto:   { tipo: "especial", categoria: "Inteligencia", comando: "contacto:guardar", frases: ["guarda el contacto de {nombre}", "agrega a {nombre} a contactos", "añade el contacto {nombre} {telefono}"], confirm: "Contacto guardado." },
+  guardar_contacto:   { tipo: "especial", categoria: "Inteligencia", comando: "contacto:guardar", frases: ["guarda el contacto de {nombre}", "agrega a {nombre} a contactos", "añade el contacto {nombre} {telefono}", "quiero agregar un nuevo contacto", "agrega un contacto", "crea un contacto llamado {nombre}"], confirm: "Contacto guardado." },
+  consultar_contactos: { tipo: "especial", categoria: "Inteligencia", comando: "contacto:consultar", frases: ["muéstrame mis contactos", "busca el contacto de {texto}", "quién es {texto}", "tengo el contacto de {texto}"], confirm: "Estos son tus contactos." },
+  eliminar_contacto:  { tipo: "especial", categoria: "Inteligencia", comando: "contacto:borrar", frases: ["borra el contacto de {nombre}", "elimina el contacto de {nombre}"], confirm: "Contacto borrado." },
+  consultar_notificaciones: { tipo: "especial", categoria: "Organización", comando: "notificacion:consultar", frases: ["muéstrame mis notificaciones", "qué notificaciones tengo", "tengo notificaciones sin leer", "qué notificaciones leí"], confirm: "Estas son tus notificaciones." },
+  marcar_notificaciones_leidas: { tipo: "especial", categoria: "Organización", comando: "notificacion:leer-todas", frases: ["marca todas las notificaciones como leídas", "ya leí todas las notificaciones"], confirm: "Notificaciones marcadas como leídas." },
   buscar_en_todo:     { tipo: "especial", categoria: "Inteligencia", comando: "buscador:todo", frases: ["busca {texto} en todo", "busca {texto}", "encuentra {texto}"], confirm: "Esto encontré." },
   ver_historial:      { tipo: "especial", categoria: "Inteligencia", comando: "historial:ver", frases: ["muéstrame el historial", "qué dije antes", "qué hablamos"], confirm: "Este es el historial." },
 
@@ -64,4 +68,17 @@ module.exports = {
   crear_rutina:       { tipo: "especial", categoria: "Automatización", comando: "rutina:crear", frases: ["crea una rutina diaria a las 08:00 para abrir notepad", "configura una rutina cada 30 minutos"], confirm: "Rutina creada." },
   ver_rutinas:        { tipo: "especial", categoria: "Automatización", comando: "rutina:ver", frases: ["muéstrame mis rutinas", "qué rutinas tengo"], confirm: "Estas son tus rutinas." },
   ejecutar_rutina:    { tipo: "especial", categoria: "Automatización", comando: "rutina:ejecutar", frases: ["ejecuta la rutina {nombre}", "lanza la rutina {nombre}"], confirm: "Rutina ejecutada." },
+
+  // Productividad / Tareas: comandos SIMBÓLICOS, nunca ejecutables por shell.
+  tar_resumen:          { tipo: "especial", categoria: "Tareas", comando: "tareas:resumen", frases: ["cómo van mis tareas", "resumen de tareas", "cuántas tareas tengo pendientes"], confirm: "Este es el resumen de tus tareas." },
+  tar_crear_espacio:    { tipo: "especial", categoria: "Tareas", comando: "espacio:crear", frases: ["crea un espacio de tareas llamado proyecto", "nuevo espacio para mis tareas"], confirm: "Espacio creado." },
+  tar_consultar_espacios: { tipo: "especial", categoria: "Tareas", comando: "espacio:consultar", frases: ["qué espacios de tareas tengo", "muestra mis espacios"], confirm: "Estos son tus espacios." },
+  tar_actualizar_espacio: { tipo: "especial", categoria: "Tareas", comando: "espacio:actualizar", frases: ["cambia el nombre del espacio proyecto", "pone otra fecha límite al espacio"], confirm: "Espacio actualizado." },
+  tar_archivar_espacio: { tipo: "especial", categoria: "Tareas", comando: "espacio:archivar", frases: ["archiva el espacio proyecto", "guarda el espacio sin borrarlo"], confirm: "Espacio archivado; no se borró nada." },
+  tar_eliminar_espacio: { tipo: "especial", categoria: "Tareas", comando: "espacio:eliminar", frases: ["elimina el espacio proyecto", "borra el espacio de tareas"], confirm: "Espacio eliminado." },
+  tar_crear_tarea:      { tipo: "especial", categoria: "Tareas", comando: "tarea:crear", frases: ["crea una tarea para mañana", "añade una tarea en el espacio proyecto", "tengo que llamar a Ana el viernes"], confirm: "Tarea creada." },
+  tar_consultar_tareas: { tipo: "especial", categoria: "Tareas", comando: "tarea:consultar", frases: ["qué tareas tengo pendientes", "muéstrame las tareas del espacio proyecto", "qué tareas vencen esta semana"], confirm: "Estas son tus tareas." },
+  tar_actualizar_tarea: { tipo: "especial", categoria: "Tareas", comando: "tarea:actualizar", frases: ["cambia la prioridad de la tarea informe a urgente", "mueve la tarea al espacio personal"], confirm: "Tarea actualizada." },
+  tar_completar_tarea:  { tipo: "especial", categoria: "Tareas", comando: "tarea:completar", frases: ["marca la tarea informe como completada", "ya terminé la tarea de llamar a Ana"], confirm: "Tarea completada." },
+  tar_eliminar_tarea:   { tipo: "especial", categoria: "Tareas", comando: "tarea:eliminar", frases: ["elimina la tarea informe", "borra esa tarea"], confirm: "Tarea eliminada." },
 };

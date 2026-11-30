@@ -106,6 +106,18 @@ def detalle_error_http(respuesta, limite=240):
     return "HTTP " + str(getattr(respuesta, "status_code", "desconocido"))
 
 
+def hay_pregunta_pendiente(datos):
+    """¿El cerebro pidió un dato y espera la próxima respuesta?
+
+    Sólo este caso abre el micrófono sin wakeword. Una respuesta normal
+    vuelve a escuchar "Vexi"; así Vexi nunca se oye a sí misma ni se pisa
+    la reproducción anterior.
+    """
+    if not isinstance(datos, dict):
+        return False
+    return bool(datos.get("requiereDatos")) or bool(datos.get("faltante"))
+
+
 def mensaje(clave, idioma=None, **params):
     plantilla = MENSAJES[idioma_valido(idioma)].get(clave, "")
     for nombre, valor in params.items():

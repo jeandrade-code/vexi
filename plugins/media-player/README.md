@@ -1,5 +1,9 @@
 # Reproductor multimedia
 
+> Los ejemplos con `http://127.0.0.1:3000` usan los valores por defecto. En una
+> instalación portable reemplazá el host y el puerto por `VEXI_HOST` y
+> `VEXI_AI_PORT` (ver `config-defaults.js`).
+
 Plugin oficial de Vexi que busca y reproduce contenido multimedia
 en plataformas de streaming (YouTube, Spotify, Netflix y más) por voz.
 

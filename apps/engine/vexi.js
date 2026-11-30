@@ -29,9 +29,31 @@ const { crearGuardiaHost } = require(path.join(
   __dirname, "..", "..", "private", "seguridad", "api-token"
 ));
 const { asegurarAccionesEmbebidas } = require(path.join(rutas.DB_DIR, "asegurar-esquema"));
+const { asegurarAccionesTareas } = require(path.join(
+  __dirname, "..", "..", "private", "tareas", "esquema"
+));
+const accionesFinanzas = require(path.join(
+  __dirname, "..", "..", "private", "finanzas", "acciones-voz"
+));
+const accionesTareas = require(path.join(
+  __dirname, "..", "..", "private", "tareas", "acciones-voz"
+));
+const { crearBandeja } = require(path.join(
+  __dirname, "..", "..", "private", "organizacion", "bandeja-notificaciones"
+));
+const { crearEntregadorNotificaciones } = require(path.join(
+  __dirname, "..", "..", "private", "organizacion", "entrega-notificaciones"
+));
+const defaults = require(path.join(__dirname, "..", "..", "config-defaults"));
+const crearTraductor = require(path.join(rutas.DB_DIR, "i18n-db"));
 
 // El motor también puede arrancar sin el panel (instalaciones sólo voz).
+// Mis Finanzas NO migra desde aquí: el engine puede iniciarse con la BD real
+// del usuario. El esquema financiero lo crea el panel, bajo DB_TEST en tests.
 asegurarAccionesEmbebidas(db);
+// Sólo catálogo y preferencias: el esquema de Tareas lo crea el panel para
+// no tocar una BD de voz sin las tablas de Organización/Agenda.
+asegurarAccionesTareas(db);
 
 const HOST = process.env.VEXI_HOST || "127.0.0.1";
 const guardiaRed = crearGuardiaHost({
@@ -78,11 +100,31 @@ const chat = createChatService({
   extraerSolicitudesImagen: images.extraerSolicitudesImagen,
 });
 
+// vexIA también escribe notificaciones (plugins de voz). Tiene su propia
+// bandeja en memoria para el bus local; la fila persistente la ve el panel
+// porque ambos procesos comparten la misma BD.
+const bandejaVexIA = crearBandeja(db);
+const tNotificaciones = crearTraductor(db);
+const enlacesNotificaciones = require(path.join(
+  __dirname, "..", "..", "private", "organizacion", "enlaces-notificaciones"
+));
+function urlNotificacionVexIA(notificacion) {
+  return enlacesNotificaciones.urlNotificacion(defaults.urls.ADMIN_URL, notificacion);
+}
+crearEntregadorNotificaciones(db, bandejaVexIA, {
+  urlPara: urlNotificacionVexIA,
+  // La etiqueta depende del destino: «Abrir integración», «Ver
+  // recordatorio»… y no un «Abrir en Vexi» para cualquier aviso.
+  etiquetaAbrir: (notificacion) => enlacesNotificaciones.etiquetaAccion(
+    notificacion, tNotificaciones
+  ),
+});
 const plugins = createPluginService({
   db,
   rutas,
   fs,
   path,
+  bandeja: bandejaVexIA,
 });
 
 const chatProcess = createChatProcessManager({
@@ -111,6 +153,14 @@ registerRoutes(app, {
   ejecutarAccion: (datos) => ejecutarAccionCompartida(
     db, datos.nombre, datos.parametros || {}, { pluginService: plugins, exec }
   ),
+  finanzas: {
+    esFinanciera: (nombre) => accionesFinanzas.ACCIONES_FINANZAS.has(nombre),
+    manejar: accionesFinanzas.manejar,
+  },
+  tareas: {
+    esTarea: (nombre) => accionesTareas.ACCIONES_TAREAS.has(nombre),
+    manejar: accionesTareas.manejar,
+  },
   exec,
 });
 

@@ -1,5 +1,10 @@
 # Node-RED
 
+> Los ejemplos con `http://127.0.0.1:3000` usan los valores por defecto. En una
+> instalación portable reemplazá el host y el puerto por `VEXI_HOST` y
+> `VEXI_AI_PORT` (ver `config-defaults.js`). Las URLs `localhost:1880` son las
+> de tu instalación de Node-RED, no las de Vexi.
+
 Plugin oficial de Vexi que conecta el asistente con **Node-RED**.
 Permite disparar cualquier flujo de Node-RED por voz.
 

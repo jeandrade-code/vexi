@@ -10,6 +10,8 @@
  * Variables de entorno opcionales (para el instalador / otra ubicación):
  *   VEXI_HOME      -> raíz del programa (por defecto, la carpeta de este archivo)
  *   VEXI_DATA_DIR  -> carpeta de datos del usuario (por defecto <raíz>\data)
+ *   VEXI_HOST      -> host de las URLs locales (por defecto 127.0.0.1)
+ *   VEXI_*_PATH    -> binarios externos; se ignoran si el archivo no existe
  */
 const path = require("node:path");
 const fs = require("node:fs");
@@ -80,6 +82,8 @@ const rutas = {
     DB_PATH: path.join(DATA_DIR, _dbFileName),
     VOICES_DIR: path.join(DATA_DIR, "voice"),
     ARCHIVOS_DIR: path.join(DATA_DIR, "archives"),
+    TAREAS_DIR: path.join(DATA_DIR, "tareas"),
+    TAREAS_ADJUNTOS_DIR: path.join(DATA_DIR, "tareas", "adjuntos"),
     LOGS_DIR: path.join(DATA_DIR, "logs"),
     OLLAMA_DIR: path.join(DATA_DIR, "ollama"),
     // Ollama espera que OLLAMA_MODELS apunte al directorio que contiene
@@ -100,6 +104,8 @@ for (const dir of [
     rutas.DATA_DIR,
     rutas.VOICES_DIR,
     rutas.ARCHIVOS_DIR,
+    rutas.TAREAS_DIR,
+    rutas.TAREAS_ADJUNTOS_DIR,
     rutas.LOGS_DIR,
     rutas.OLLAMA_DIR,
     rutas.OLLAMA_MODELS_DIR,
@@ -215,7 +221,9 @@ function binario(nombre) {
   }[nombre] || [];
   for (const clave of claves) {
     const valor = process.env[clave];
-    if (valor) return valor;
+    // Un VEXI_*_PATH persistido en otro equipo puede quedar huérfano al
+    // mover la carpeta. Sólo se usa si el archivo sigue existiendo.
+    if (valor && fs.existsSync(valor)) return valor;
   }
   return nombre;
 }

@@ -93,6 +93,18 @@
   text-transform: uppercase;
   letter-spacing: .06em;
 }
+.cc-tour__modo {
+  margin-left: auto;
+  margin-right: 8px;
+  padding: 2px 7px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
 .cc-tour__close {
   appearance: none;
   margin: 0;
@@ -191,6 +203,108 @@ html.cc-tour-active { scroll-behavior: auto; }
   }
   .cc-tour__skip { text-align: center; order: -1; }
 }
+/* ── Selector de modo (primera entrada a cada página) ────────
+   <dialog> nativo: foco, capa superior y Escape los aporta el navegador. */
+dialog.cc-tour__modo-dialog {
+  box-sizing: border-box;
+  width: min(560px, calc(100dvw - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 20px 22px 18px;
+  overflow: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-lg);
+  background: var(--card);
+  color: var(--text);
+  box-shadow: var(--shadow-3);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.5;
+}
+dialog.cc-tour__modo-dialog[open] { display: block; }
+dialog.cc-tour__modo-dialog:modal { overscroll-behavior: contain; }
+dialog.cc-tour__modo-dialog::backdrop {
+  background: color-mix(in srgb, var(--text) 42%, transparent);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.cc-tour__modo h1 {
+  margin: 0 0 8px;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -.01em;
+  line-height: 1.3;
+  color: var(--text);
+}
+.cc-tour__modo-texto {
+  margin: 0 0 14px;
+  color: var(--text-muted);
+}
+.cc-tour__modo-opciones {
+  display: grid;
+  gap: 10px;
+}
+.cc-tour__modo-opcion {
+  appearance: none;
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 12px 14px;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--fill);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
+}
+.cc-tour__modo-opcion strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.cc-tour__modo-opcion span {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.cc-tour__modo-opcion--avanzado {
+  border-color: var(--brand-border);
+  background: var(--brand-softer);
+}
+@media (hover: hover) and (pointer: fine) {
+  .cc-tour__modo-opcion:hover { background: var(--fill-strong); border-color: var(--brand-border); }
+}
+.cc-tour__modo-opcion:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.cc-tour__modo-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  color: var(--text-faint);
+  font-size: 11.5px;
+}
+.cc-tour__modo-cancelar {
+  appearance: none;
+  padding: 4px 6px;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
+@media (max-width: 767px) {
+  .cc-tour__modo { padding: 16px; }
+  .cc-tour__modo-foot { flex-direction: column; align-items: flex-start; }
+}
+
 /* Agentes en el chat: se apoyan en los tokens para que también lean bien
    en tema oscuro (antes dependían de un indigo fijo). */
 .chat-espacio-chip { display:inline-block; padding:4px 10px; border-radius:999px; background:var(--brand-softer); color:var(--brand-text); font-size:12px; cursor:pointer; border:1px solid var(--brand-border); }
