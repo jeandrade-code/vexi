@@ -86,12 +86,14 @@
   </div>
 
   <!-- i18n: carga el MISMO archivo que el panel, vía proxy de window.py -->
-  <script src="/admin/app/nucleo/i18n.js?v=135"></script>
+  <script src="/admin/app/nucleo/i18n.js?v=137"></script>
   <script src="/js/marked.min.js"></script>
   <script src="/js/purify.min.js"></script>
   <!-- La query rompe la caché del webview; window.py sirve siempre del disco. -->
   <script src="/window-helpers.js?v=6"></script>
-  <script src="/chat-core.js?v=11"></script>
+  <!-- Núcleo compartido con el panel; window.py lo proxifica a /admin/... -->
+  <script src="/admin/app/conversacion/chat-comun.js?v=2"></script>
+  <script src="/chat-core.js?v=13"></script>
   <script src="/ui-bootstrap.js?v=6"></script>
 </body>
 </html>

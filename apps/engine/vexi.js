@@ -199,6 +199,19 @@ servidor.on("error", (error) => {
   process.exit(1);
 });
 
+let cerrandoMotor = false;
+function cerrarMotor(senal) {
+  if (cerrandoMotor) return;
+  cerrandoMotor = true;
+  console.log(`[vexIA] cerrando (${senal})...`);
+  try { chatProcess.cerrarChat(); } catch { /* ya cerrado */ }
+  servidor.close(() => {
+    try { db.cerrar(); } catch { /* ya cerrada */ }
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(0), 3000).unref();
+}
+
 process.on("exit", chatProcess.cerrarChat);
-process.on("SIGINT", () => process.exit(0));
-process.on("SIGTERM", () => process.exit(0));
+process.on("SIGINT", () => cerrarMotor("SIGINT"));
+process.on("SIGTERM", () => cerrarMotor("SIGTERM"));

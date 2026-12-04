@@ -7,6 +7,9 @@ acciones, rutinas, recordatorios, plugins y actualizaciones desde la interfaz.
 > Estado: desarrollo activo. El código fuente es público; los modelos de voz no
 > se versionan y el instalador los descarga (ver licencias más abajo). El flujo
 > de uso es **carpeta portable + doble clic en `Vexi.exe`**, no un exe único.
+>
+> Versión de producto: **1.0.3** (04/12/2026). Suite: **752 pruebas**
+> (749 pass, 0 fail, 3 skipped).
 
 ---
 
@@ -21,6 +24,9 @@ acciones, rutinas, recordatorios, plugins y actualizaciones desde la interfaz.
 ## English
 
 ### What is included
+
+Current product version: **1.0.3** (2026-12-04). Test suite: **752 tests**
+(749 pass, 0 fail, 3 skipped).
 
 - `installer/` — graphical installer (`install.bat` → `install.ps1`, WPF) that
   installs Node.js 24.10.0, Python 3.13.15, Ollama, WebView2 Runtime, npm/pip

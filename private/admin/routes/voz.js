@@ -13,7 +13,7 @@ const { spawn } = require("node:child_process");
 function registrar(app, { db, rutas, config, limpiarTextoParaVoz }) {
     const tr = crearTraductor(db);
     app.post("/api/hablar", async (req, res) => {
-        const textoRaw = (req.body.texto || "").trim();
+        const textoRaw = (req.body?.texto || "").trim();
         if (!textoRaw) return res.status(400).json({ error: tr("err.falta_texto") });
 
         const textoLimpio = limpiarTextoParaVoz(textoRaw);

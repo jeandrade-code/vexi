@@ -28,12 +28,12 @@
 @import url("themes/dark.css?v=84");
 
 /* Layout ---------------------------------------------------------------- */
-@import url("layout/app-shell.css?v=135");
+@import url("layout/app-shell.css?v=137");
 @import url("layout/sidebar.css?v=84");
 @import url("layout/navigation.css?v=84");
 @import url("layout/subnav.css?v=84");
 @import url("layout/topbar.css?v=84");
-@import url("layout/content.css?v=135");
+@import url("layout/content.css?v=137");
 @import url("layout/responsive.css?v=84");
 
 /* Componentes ----------------------------------------------------------- */
@@ -47,16 +47,16 @@
 @import url("components/skeletons.css?v=84");
 @import url("components/overlays.css?v=84");
 @import url("components/empty-states.css?v=84");
-@import url("components/onboarding.css?v=135");
+@import url("components/onboarding.css?v=137");
 
 /* Páginas --------------------------------------------------------------- */
 @import url("pages/inicio.css?v=84");
 @import url("pages/organizacion.css?v=84");
-@import url("pages/finanzas.css?v=135");
-@import url("pages/notificaciones.css?v=135");
-@import url("pages/calendario.css?v=135");
-@import url("pages/productividad.css?v=135");
-@import url("pages/tareas.css?v=135");
+@import url("pages/finanzas.css?v=137");
+@import url("pages/notificaciones.css?v=137");
+@import url("pages/calendario.css?v=137");
+@import url("pages/productividad.css?v=137");
+@import url("pages/tareas.css?v=137");
 @import url("pages/inteligencia.css?v=84");
 @import url("pages/rutinas.css?v=84");
 @import url("pages/consola.css?v=84");

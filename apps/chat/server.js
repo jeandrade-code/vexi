@@ -106,8 +106,9 @@ function leerTokenAgentes() {
 const ARCHIVOS_DIR = rutas.ARCHIVOS_DIR;
 if (!fs.existsSync(ARCHIVOS_DIR)) fs.mkdirSync(ARCHIVOS_DIR, { recursive: true });
 
-app.use("/archivos", express.static(ARCHIVOS_DIR));
-
+// Los adjuntos se sirven sólo por /api/archivos/:id/descargar, que fuerza
+// Content-Disposition: attachment. El estático permitía servir HTML/SVG
+// subidos en el mismo origen del chat.
 function urlDescarga(idArchivo) {
     return rutas.urlLocal(PORT, `api/archivos/${idArchivo}/descargar`);
 }
@@ -1448,3 +1449,21 @@ app.post("/api/propuestas/:id/decidir", async (req, res) => {
         });
     }
 });
+
+// ------------------------------------------------------------
+// APAGADO ORDENADO
+// ------------------------------------------------------------
+let cerrandoChat = false;
+function cerrarChatServidor(senal) {
+    if (cerrandoChat) return;
+    cerrandoChat = true;
+    console.log(`[chat] cerrando (${senal})...`);
+    servidor.close(() => {
+        try { db.cerrar(); } catch { /* ya cerrada */ }
+        process.exit(0);
+    });
+    // Si una conexión keep-alive no termina, no bloquear el apagado.
+    setTimeout(() => process.exit(0), 3000).unref();
+}
+process.on("SIGINT", () => cerrarChatServidor("SIGINT"));
+process.on("SIGTERM", () => cerrarChatServidor("SIGTERM"));

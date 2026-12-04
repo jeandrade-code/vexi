@@ -23,6 +23,27 @@ const PATRON_TABLA = /CREATE\s+(?:VIRTUAL\s+)?TABLE\s+IF\s+NOT\s+EXISTS\s+([A-Za
 // fila existente (ni las que el usuario haya desactivado o borrado después).
 const ACCIONES_EMBEBIDAS = ["modo_xbox", "salir_modo_xbox"];
 
+// Índices que no existían en bases creadas antes de que se agregaran al
+// esquema. Se aplican siempre (IF NOT EXISTS) porque asegurarEsquema sólo
+// reejecuta schema.sql cuando falta una tabla.
+const INDICES = [
+  "CREATE INDEX IF NOT EXISTS idx_chat_mensajes_chat ON chat_mensajes(chat_id, id)",
+  "CREATE INDEX IF NOT EXISTS idx_chat_archivos_mensaje ON chat_archivos(mensaje_id)",
+];
+
+function asegurarIndices(db, { registrar = console } = {}) {
+  if (!db || (typeof db.dbExiste === "function" && !db.dbExiste())) {
+    return { aplicado: false, motivo: "sin_bd" };
+  }
+  try {
+    for (const sql of INDICES) db.exec(sql + ";");
+    return { aplicado: true };
+  } catch (error) {
+    registrar.error("[db] No se pudieron crear los índices:", error.message);
+    return { aplicado: false, motivo: "error", error };
+  }
+}
+
 function tablasDelEsquema(schema) {
   const tablas = [];
   let coincidencia;
@@ -67,6 +88,7 @@ function asegurarEsquema(db, { registrar = console } = {}) {
 
   const faltantes = esperadas.filter((tabla) => !existentes.has(tabla));
   if (!faltantes.length) {
+    asegurarIndices(db, { registrar });
     return { aplicado: false, motivo: "completo", tablas: [] };
   }
 
@@ -79,6 +101,7 @@ function asegurarEsquema(db, { registrar = console } = {}) {
       try { db.exec("ROLLBACK;"); } catch { /* la transacción ya no existe */ }
       throw error;
     }
+    asegurarIndices(db, { registrar });
   } catch (error) {
     registrar.error(
       `[db] No se pudo actualizar el esquema (${faltantes.join(", ")}):`,
@@ -146,4 +169,4 @@ function asegurarAccionesEmbebidas(db, { registrar = console } = {}) {
   }
 }
 
-module.exports = { asegurarEsquema, asegurarAccionesEmbebidas, tablasDelEsquema };
+module.exports = { asegurarEsquema, asegurarAccionesEmbebidas, asegurarIndices, tablasDelEsquema };

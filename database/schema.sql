@@ -433,6 +433,11 @@ CREATE TABLE IF NOT EXISTS chat_archivos (
     creado_en       INTEGER NOT NULL DEFAULT (CAST(strftime('%s','now') AS INTEGER) * 1000)
 ) STRICT;
 
+-- SQLite no indexa las claves foráneas automáticamente. Estas consultas
+-- son las más frecuentes del chat (historial y adjuntos por mensaje).
+CREATE INDEX IF NOT EXISTS idx_chat_mensajes_chat ON chat_mensajes(chat_id, id);
+CREATE INDEX IF NOT EXISTS idx_chat_archivos_mensaje ON chat_archivos(mensaje_id);
+
 
 -- ------------------------------------------------------------
 -- CONFIGURACION_DEFECTO: valores de fábrica para restablecer.

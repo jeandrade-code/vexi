@@ -42,7 +42,7 @@ function registrar(app, { db, rutas }) {
         { name: "json", maxCount: 1 },
     ]), async (req, res) => {
         try {
-            const { nombre, idioma } = req.body;
+            const { nombre, idioma } = req.body || {};
             if (!nombre || !nombre.trim()) {
                 return res.status(400).json({ error: tr("err.falta_nombre_voz") });
             }

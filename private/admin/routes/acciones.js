@@ -26,7 +26,7 @@ function registrar(app, { db }) {
     });
 
     app.post("/api/acciones", (req, res) => {
-        const { nombre_accion, tipo, categoria, comando, frases_ejemplo, confirmacion_voz, activa } = req.body;
+        const { nombre_accion, tipo, categoria, comando, frases_ejemplo, confirmacion_voz, activa } = req.body || {};
         if (!nombre_accion || !tipo) {
             return res.status(400).json({ error: tr("err.falta_nombre_accion_tipo") });
         }
@@ -50,7 +50,7 @@ function registrar(app, { db }) {
     });
 
     app.put("/api/acciones/:id", (req, res) => {
-        const { nombre_accion, tipo, categoria, comando, frases_ejemplo, confirmacion_voz, activa } = req.body;
+        const { nombre_accion, tipo, categoria, comando, frases_ejemplo, confirmacion_voz, activa } = req.body || {};
         try {
             db.prepare(`
                 UPDATE acciones

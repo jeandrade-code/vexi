@@ -40,7 +40,7 @@ import time
 from ctypes import wintypes
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import unquote, urlsplit
 
 import requests
 import webview
@@ -56,13 +56,29 @@ import rutas as _rutas
 # ------------------------------------------------------------------
 HERE = Path(__file__).resolve().parent
 
-HOST = os.environ.get("VEXI_HOST") or "127.0.0.1"
+# La ventana solo debe escuchar en loopback. Si hace falta exponerla en
+# una red local, se usa VEXI_WINDOW_HOST de forma explícita; VEXI_HOST
+# queda reservado para el motor, que sí tiene token de acceso.
+HOST = os.environ.get("VEXI_WINDOW_HOST") or "127.0.0.1"
 PORT = int(os.environ.get("WINDOWS_CHAT_PORT") or _rutas.PUERTOS["WINDOWS_CHAT_PORT"])
 
-CHAT_URL = _rutas.URLS["CHAT_URL"].rstrip("/")
-ADMIN_URL = _rutas.URLS["ADMIN_URL"].rstrip("/")
-HELPER_URL = (os.environ.get("CONTROL_PC_URL") or _rutas.URLS["HELPER_URL"]).rstrip("/")
+MAX_BODY_BYTES = 64 * 1024 * 1024
+HOSTS_LOCALES = {"127.0.0.1", "localhost", "::1"}
 
+
+def _url_loopback(url):
+    """Normaliza URLs construidas con VEXI_HOST=0.0.0.0 a loopback."""
+    return url.replace("//0.0.0.0", "//127.0.0.1").replace("//[::]", "//[::1]")
+
+
+CHAT_URL = _url_loopback(_rutas.URLS["CHAT_URL"]).rstrip("/")
+ADMIN_URL = _url_loopback(_rutas.URLS["ADMIN_URL"]).rstrip("/")
+HELPER_URL = _url_loopback(
+    os.environ.get("CONTROL_PC_URL") or _rutas.URLS["HELPER_URL"]
+).rstrip("/")
+
+# helper.py es un lanzador: el helper canónico vive en
+# plugins/control-pc/helper/helper.py, el mismo que arranca el plugin.
 HELPER_SCRIPT = os.environ.get(
     "CONTROL_PC_SCRIPT",
     str(HERE / "helper.py"),
@@ -540,6 +556,76 @@ class Api:
 
 
 # ------------------------------------------------------------------
+# Seguridad del servidor local
+# ------------------------------------------------------------------
+def _host_permitido(host_header):
+    """Solo acepta Host loopback y, si viene, el puerto de esta ventana."""
+    if not host_header:
+        return False
+    try:
+        partes = urlsplit("//" + host_header)
+        hostname = (partes.hostname or "").lower()
+        puerto = partes.port
+    except ValueError:
+        return False
+    if hostname not in HOSTS_LOCALES:
+        return False
+    return puerto in (None, PORT)
+
+
+def _origen_permitido(origin):
+    """Valida Origin/Referer contra el propio origen de la ventana."""
+    if not origin:
+        return True
+    try:
+        partes = urlsplit(origin)
+        hostname = (partes.hostname or "").lower()
+        puerto = partes.port
+    except ValueError:
+        return False
+    if partes.scheme not in ("http", "https"):
+        return False
+    if hostname not in HOSTS_LOCALES:
+        return False
+    if puerto is None:
+        puerto = 443 if partes.scheme == "https" else 80
+    return puerto == PORT
+
+
+# La ventana no necesita el panel entero: solo estos endpoints. Cualquier
+# otra ruta /admin/* se rechaza antes de llegar al proxy.
+_ADMIN_RUTAS = (
+    ({"GET"}, re.compile(r"^/app/nucleo/i18n\.js$")),
+    ({"GET"}, re.compile(r"^/app/conversacion/chat-comun\.js$")),
+    # La ventana importa el CSS del panel y i18n carga /lang/<idioma>.js.
+    ({"GET"}, re.compile(r"^/css/[A-Za-z0-9_./-]+\.css$")),
+    ({"GET"}, re.compile(r"^/lang/[A-Za-z0-9_-]+\.js$")),
+    ({"GET"}, re.compile(r"^/api/identidad$")),
+    ({"GET"}, re.compile(r"^/api/configuracion$")),
+    ({"PUT"}, re.compile(r"^/api/configuracion/[^/]+$")),
+    ({"GET"}, re.compile(r"^/api/proveedores$")),
+    ({"GET", "POST"}, re.compile(r"^/api/skills$")),
+    ({"POST"}, re.compile(r"^/api/skills/importar$")),
+    ({"GET"}, re.compile(r"^/api/skills/[^/]+/descargar$")),
+    ({"GET", "PUT", "PATCH", "DELETE"}, re.compile(r"^/api/skills/[^/]+$")),
+    ({"GET", "PUT"}, re.compile(r"^/api/chat-ajustes$")),
+    ({"PUT"}, re.compile(r"^/api/chat-ajustes/prompt_personalizado$")),
+    ({"PUT"}, re.compile(r"^/api/chat-ajustes/skills_activadas$")),
+    ({"POST"}, re.compile(r"^/api/windows-chat/propagar-config-helper$")),
+)
+
+
+def _admin_permitido(path, method):
+    if ".." in path:
+        return False
+    metodo = (method or "GET").upper()
+    return any(
+        metodo in metodos and patron.match(path)
+        for metodos, patron in _ADMIN_RUTAS
+    )
+
+
+# ------------------------------------------------------------------
 # Proxy HTTP
 # ------------------------------------------------------------------
 def _proxy(target_base, path, method, body, headers_in):
@@ -594,7 +680,7 @@ def _proxy_sse(target_base, path, method, body, headers_in, wfile):
             pass
 
 
-def _resolver_destino(path, full_path_con_query):
+def _resolver_destino(path, full_path_con_query, method="GET"):
     if path.startswith("/api/chat"):
         base = CHAT_URL
         full_path = path.replace("/api/chat", "/api", 1)
@@ -613,8 +699,10 @@ def _resolver_destino(path, full_path_con_query):
         return base, resto
 
     if path.startswith("/admin"):
-        base = ADMIN_URL
         resto = path[len("/admin"):] or "/"
+        if not _admin_permitido(resto, method):
+            return None, None
+        base = ADMIN_URL
         if "?" in full_path_con_query:
             resto += "?" + full_path_con_query.split("?", 1)[1]
         return base, resto
@@ -638,19 +726,49 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", mime)
         self.send_header("Content-Length", str(len(datos)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
         self.end_headers()
         try:
             self.wfile.write(datos)
         except Exception:
             pass
 
+    def _peticion_permitida(self):
+        if not _host_permitido(self.headers.get("Host")):
+            return False
+        origen = (self.headers.get("Origin") or "").strip()
+        if origen and not _origen_permitido(origen):
+            return False
+        if (self.headers.get("Sec-Fetch-Site") or "").lower() == "cross-site":
+            return False
+        # Algunos navegadores viejos no mandan Origin en formularios. El
+        # Referer cubre ese hueco para los métodos que mutan estado.
+        if self.command not in ("GET", "HEAD", "OPTIONS"):
+            referer = (self.headers.get("Referer") or "").strip()
+            if not origen and referer and not _origen_permitido(referer):
+                return False
+        return True
+
     def _cuerpo(self):
-        n = int(self.headers.get("Content-Length", 0))
+        try:
+            n = int(self.headers.get("Content-Length", 0))
+        except (TypeError, ValueError):
+            return None
+        if n > MAX_BODY_BYTES:
+            self._responder(
+                413, "application/json",
+                b'{"error":"cuerpo demasiado grande"}',
+            )
+            return None
         if n <= 0:
             return b""
         return self.rfile.read(n)
 
     def do_GET(self):
+        if not self._peticion_permitida():
+            return self._responder(403, "application/json",
+                                   b'{"error":"origen no permitido"}')
         path = self.path.split("?", 1)[0]
 
         if path in ("/", "/ui", "/ui.html"):
@@ -670,7 +788,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/health":
             return self._responder(200, "application/json", b'{"ok":true}')
 
-        base, full_path = _resolver_destino(path, self.path)
+        base, full_path = _resolver_destino(path, self.path, "GET")
         if base is None:
             return self._responder(404, "application/json",
                                    b'{"error":"ruta desconocida"}')
@@ -679,6 +797,9 @@ class Handler(BaseHTTPRequestHandler):
         self._responder(status, mime, datos)
 
     def do_POST(self):
+        if not self._peticion_permitida():
+            return self._responder(403, "application/json",
+                                   b'{"error":"origen no permitido"}')
         path = self.path.split("?", 1)[0]
 
         if path == "/enfocar":
@@ -696,17 +817,31 @@ class Handler(BaseHTTPRequestHandler):
 
         self._proxy_con_body()
 
+    def do_PUT(self):
+        if not self._peticion_permitida():
+            return self._responder(403, "application/json",
+                                   b'{"error":"origen no permitido"}')
+        self._proxy_con_body()
+
     def do_PATCH(self):
+        if not self._peticion_permitida():
+            return self._responder(403, "application/json",
+                                   b'{"error":"origen no permitido"}')
         self._proxy_con_body()
 
     def do_DELETE(self):
+        if not self._peticion_permitida():
+            return self._responder(403, "application/json",
+                                   b'{"error":"origen no permitido"}')
         self._proxy_con_body()
 
     def _proxy_con_body(self):
         path = self.path.split("?", 1)[0]
         body = self._cuerpo()
+        if body is None:
+            return
 
-        base, full_path = _resolver_destino(path, self.path)
+        base, full_path = _resolver_destino(path, self.path, self.command)
         if base is None:
             return self._responder(404, "application/json",
                                    b'{"error":"ruta desconocida"}')

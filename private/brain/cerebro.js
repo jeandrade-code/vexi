@@ -21,6 +21,7 @@ const seguridad = require(path.join(__dirname, "..", "seguridad", "comandos-ries
 const { asegurarAccionesEmbebidas } = require(path.join(rutas.DB_DIR, "asegurar-esquema"));
 const { detectarCrearNota } = require("./deteccion-notas");
 const { detectarAccionOrganizacion } = require("./deteccion-organizacion");
+const accionesDinamicas = require(path.join(__dirname, "..", "automatizacion", "acciones-dinamicas"));
 
 // El clasificador ya conoce estas acciones del núcleo; una BD anterior a
 // ellas debe recibirlas aunque no se abra el panel.
@@ -141,6 +142,11 @@ const NUEVA_ORDEN_PENDIENTE = /^(?:vexi\s*,?\s*)?(?:recuerda|recuérdame|recuerd
 let accionPendiente = null;
 const ACCION_PENDIENTE_MS = 3 * 60 * 1000;
 
+// Propuesta de acción dinámica: Vexi investigó cómo abrir/cerrar una app
+// que no existe en el catálogo y espera confirmación explícita para crearla.
+let propuestaAccionPendiente = null;
+const PROPUESTA_ACCION_MS = 5 * 60 * 1000;
+
 function tVoz(clave, params) {
     return i18n.t(clave, params || {}, _idiomaActivo());
 }
@@ -151,6 +157,10 @@ function descartarAccionPendiente() {
     // `comandos-riesgo` aunque quede tiempo de TTL.
     seguridad.invalidarConfirmacion?.(accionPendiente.token);
     accionPendiente = null;
+}
+
+function descartarPropuestaAccionPendiente() {
+    propuestaAccionPendiente = null;
 }
 
 function responderAccionPendiente(texto, origen) {
@@ -180,6 +190,66 @@ function responderAccionPendiente(texto, origen) {
     // Una frase nueva descarta la confirmación: no interceptamos la orden.
     descartarAccionPendiente();
     return null;
+}
+
+function responderPropuestaAccionPendiente(texto, origen) {
+    if (!propuestaAccionPendiente) return null;
+    if (propuestaAccionPendiente.origen !== origen) return null;
+    if (Date.now() - propuestaAccionPendiente.ts > PROPUESTA_ACCION_MS) {
+        descartarPropuestaAccionPendiente();
+        return { listo: true, payload: {
+            ok: false,
+            accion: "crear_accion_dinamica",
+            respuesta: tVoz("voz.accion_dinamica.expirada"),
+            requiereConfirmacion: false,
+        } };
+    }
+    const entrada = String(texto || "").trim();
+    if (seguridad.esCancelacion(entrada)) {
+        descartarPropuestaAccionPendiente();
+        return { listo: true, payload: {
+            ok: true,
+            accion: "crear_accion_dinamica",
+            respuesta: tVoz("voz.accion_dinamica.cancelada"),
+            confirmacion_cancelada: true,
+        } };
+    }
+    if (!seguridad.esConfirmacion(entrada)) {
+        descartarPropuestaAccionPendiente();
+        return null;
+    }
+
+    const propuesta = propuestaAccionPendiente.propuesta;
+    try {
+        const creada = accionesDinamicas.crearAccionDesdePropuesta(db, propuesta, _idiomaActivo());
+        invalidarCache(); // clasificador debe ver la nueva acción
+        descartarPropuestaAccionPendiente();
+        const extraCerrar = creada.nombreCerrar
+            ? (_idiomaActivo() === "en"
+                ? ` I also created "${creada.nombreCerrar}".`
+                : ` También creé "${creada.nombreCerrar}".`)
+            : "";
+        const respuesta = _idiomaActivo() === "en"
+            ? `Action "${creada.nombreAccion}" created for ${creada.app}.${extraCerrar} You can ask me to use it now.`
+            : `Acción "${creada.nombreAccion}" creada para ${creada.app}.${extraCerrar} Ya puedes pedírmela.`;
+        return { listo: true, payload: {
+            ok: true,
+            accion: "crear_accion_dinamica",
+            respuesta,
+            accion_creada: creada.nombreAccion,
+            accion_cerrar_creada: creada.nombreCerrar || null,
+        } };
+    } catch (error) {
+        descartarPropuestaAccionPendiente();
+        console.error("Error creando acción dinámica:", error.message);
+        return { listo: true, payload: {
+            ok: false,
+            accion: "crear_accion_dinamica",
+            respuesta: _idiomaActivo() === "en"
+                ? `I couldn't create the action: ${error.message}`
+                : `No pude crear la acción: ${error.message}`,
+        } };
+    }
 }
 
 function preguntaMemoriaPendiente(slots, faltante) {
@@ -380,6 +450,7 @@ function responderPendienteContacto(texto, origen) {
 function descartarPendientesDeDatos() {
     memoriaPendiente = null;
     descartarContactoPendiente();
+    descartarPropuestaAccionPendiente();
 }
 
 const ACCIONES_VISUALES = new Set(["pc_mirar_pantalla", "pc_analizar_pantalla"]);
@@ -632,6 +703,16 @@ app.post("/orden", async (req, res) => {
         });
     }
 
+    const propuestaResuelta = responderPropuestaAccionPendiente(texto, origenTurno);
+    if (propuestaResuelta?.listo) {
+        const payload = propuestaResuelta.payload;
+        console.log(`(acción dinámica) ${payload.respuesta}`);
+        console.log(`[PERF] cerebro total (acción dinámica): ${Date.now() - tInicio}ms`);
+        console.log("================================\n");
+        notificarAdmin(texto, payload.accion || "crear_accion_dinamica", payload.respuesta, "accion-dinamica", payload.ok);
+        return res.status(payload.ok ? 200 : 502).json(payload);
+    }
+
     const pendienteResuelto = responderAccionPendiente(texto, origenTurno);
     if (pendienteResuelto?.listo) {
         const payload = pendienteResuelto.payload;
@@ -738,6 +819,96 @@ app.post("/orden", async (req, res) => {
 
     try {
         if (accion === "ninguna") {
+            // Antes de caer a conversación libre: si parece abrir/cerrar app y no
+            // existe, investigar y proponer crear la acción (con confirmación).
+            let propuestaDinamica = null;
+            try {
+                propuestaDinamica = await accionesDinamicas.proponerAccionApp(db, texto, _idiomaActivo());
+            } catch (e) {
+                console.warn("[acciones-dinamicas] no se pudo proponer:", e.message);
+            }
+            if (propuestaDinamica?.tipo === "propuesta") {
+                propuestaAccionPendiente = {
+                    propuesta: propuestaDinamica.propuesta,
+                    ts: Date.now(),
+                    origen: origenTurno,
+                };
+                descartarAccionPendiente();
+                const respTexto = propuestaDinamica.respuesta;
+                console.log(`${obtenerNombreAsistente()} (acción dinámica propuesta): ${respTexto}`);
+                console.log(`[PERF] cerebro total (acción dinámica propuesta): ${Date.now() - tInicio}ms`);
+                console.log("================================\n");
+                notificarAdmin(texto, "proponer_accion_dinamica", respTexto, "accion-dinamica", true);
+                return res.status(200).json({
+                    ok: true,
+                    accion: "proponer_accion_dinamica",
+                    respuesta: respTexto,
+                    requiereConfirmacion: true,
+                    propuestaAccion: propuestaDinamica.propuesta,
+                });
+            }
+            if (propuestaDinamica?.tipo === "sin-cierre") {
+                propuestaAccionPendiente = {
+                    propuesta: propuestaDinamica.propuesta,
+                    ts: Date.now(),
+                    origen: origenTurno,
+                };
+                descartarAccionPendiente();
+                const respTexto = propuestaDinamica.respuesta;
+                console.log(`${obtenerNombreAsistente()} (acción dinámica sin cierre): ${respTexto}`);
+                console.log(`[PERF] cerebro total (acción dinámica sin cierre): ${Date.now() - tInicio}ms`);
+                console.log("================================\n");
+                notificarAdmin(texto, "proponer_accion_dinamica", respTexto, "accion-dinamica", true);
+                return res.status(200).json({
+                    ok: true,
+                    accion: "proponer_accion_dinamica",
+                    respuesta: respTexto,
+                    requiereConfirmacion: true,
+                    propuestaAccion: propuestaDinamica.propuesta,
+                });
+            }
+            if (["multiples", "no-encontrada", "no-encontrada-cerrar", "error-resolucion"].includes(propuestaDinamica?.tipo)) {
+                const respTexto = propuestaDinamica.respuesta;
+                console.log(`${obtenerNombreAsistente()} (acción dinámica): ${respTexto}`);
+                console.log(`[PERF] cerebro total (acción dinámica): ${Date.now() - tInicio}ms`);
+                console.log("================================\n");
+                notificarAdmin(texto, "accion_dinamica", respTexto, "accion-dinamica", propuestaDinamica.tipo !== "error-resolucion");
+                return res.status(propuestaDinamica.tipo === "error-resolucion" ? 502 : 200).json({
+                    ok: propuestaDinamica.tipo !== "error-resolucion",
+                    accion: "accion_dinamica",
+                    respuesta: respTexto,
+                });
+            }
+            if (propuestaDinamica?.tipo === "existente") {
+                const existente = propuestaDinamica.accion;
+                const intencion = accionesDinamicas.detectarIntencion(texto);
+                const nombreExistente = String(existente?.nombre_accion || "");
+                const esAbrirCerrar = /^(abrir|cerrar)_/.test(nombreExistente) || ["abrir", "cerrar"].includes(String(existente?.tipo || ""));
+                if (existente?.activa && esAbrirCerrar && intencion) {
+                    // Si ya existe, ejecutar la acción correspondiente en vez de solo avisar.
+                    const canonico = resolverCanonico(nombreExistente) || nombreExistente;
+                    if (canonico && accionValida(canonico)) {
+                        accion = canonico;
+                        parametros = {};
+                        proveedorClasificador = "accion-dinamica-existente";
+                        console.log(`(Acción dinámica: usando existente "${canonico}")`);
+                        // salir del bloque "ninguna" para caer al despacho normal
+                    } else {
+                        const respTexto = propuestaDinamica.respuesta;
+                        notificarAdmin(texto, "accion_dinamica", respTexto, "accion-dinamica", true);
+                        return res.status(200).json({ ok: true, accion: "accion_dinamica", respuesta: respTexto });
+                    }
+                } else {
+                    const respTexto = propuestaDinamica.respuesta;
+                    console.log(`${obtenerNombreAsistente()} (acción dinámica): ${respTexto}`);
+                    console.log(`[PERF] cerebro total (acción dinámica): ${Date.now() - tInicio}ms`);
+                    console.log("================================\n");
+                    notificarAdmin(texto, "accion_dinamica", respTexto, "accion-dinamica", true);
+                    return res.status(200).json({ ok: true, accion: "accion_dinamica", respuesta: respTexto });
+                }
+            }
+
+            if (accion === "ninguna") {
             const ahora = Date.now();
             limpiarMemoriaAntigua();
 
@@ -811,6 +982,7 @@ app.post("/orden", async (req, res) => {
                 respuesta: respTexto,
                 proveedor: data.proveedor
             });
+            }
         }
 
         const origen = confirmacionPendiente?.origen || origenTurno;
@@ -937,7 +1109,7 @@ app.get("/", (req, res) => {
     });
 });
 
-app.listen(PORT, "127.0.0.1", () => {
+const servidor = app.listen(PORT, "127.0.0.1", () => {
     console.log("");
     console.log("================================");
     console.log("      CEREBRO ONLINE");
@@ -947,3 +1119,17 @@ app.listen(PORT, "127.0.0.1", () => {
     console.log(`(memoria cap: ${MAX_MENSAJES_HISTORIAL} mensajes, ${TIEMPO_MEMORIA_MS / 1000}s)`);
     console.log("");
 });
+
+let cerrandoCerebro = false;
+function cerrarCerebro(senal) {
+    if (cerrandoCerebro) return;
+    cerrandoCerebro = true;
+    console.log(`[cerebro] cerrando (${senal})...`);
+    servidor.close(() => {
+        try { db.cerrar(); } catch { /* ya cerrada */ }
+        process.exit(0);
+    });
+    setTimeout(() => process.exit(0), 3000).unref();
+}
+process.on("SIGINT", () => cerrarCerebro("SIGINT"));
+process.on("SIGTERM", () => cerrarCerebro("SIGTERM"));

@@ -80,13 +80,15 @@ function registrar(app, { db, rutas }) {
       for (const p of proveedoresIa) {
         const fmt = String(p.formato || "").toLowerCase();
         if (!FORMATOS.has(fmt)) continue;
+        // Sin claves: el helper sólo recibe la del proveedor elegido. Las
+        // opciones son para mostrar/etiquetar; el fallback usa la clave
+        // actual y omite los proveedores remotos que no la tengan.
         opcionesVision.push({
           id: `prov:${p.id}`,
           label: `${p.nombre} · ${p.modelo}`,
           tipo: fmt,
           modelo: p.modelo,
           url: p.url,
-          api_key: p.api_key || null,
         });
       }
 
@@ -99,6 +101,8 @@ function registrar(app, { db, rutas }) {
             formato: intencion.formato,
             modelo: intencion.modelo,
             url: intencion.url,
+            // El clasificador de intención corre en el helper y necesita su
+            // credencial; es el único proveedor extra además del elegido.
             api_key: intencion.api_key,
           }
         : null;

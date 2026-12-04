@@ -5,7 +5,7 @@
 function registrar(app, { config, ping, actividad }) {
     const i18nServicio = require(require("node:path").join(__dirname, "..", "..", "..", "database", "i18n-servicio"));
     app.post("/api/actividad", (req, res) => {
-        actividad.emitirActividad({ origen: "voz", ...req.body });
+        actividad.emitirActividad({ origen: "voz", ...(req.body || {}) });
         res.json({ ok: true });
     });
 
@@ -19,7 +19,7 @@ function registrar(app, { config, ping, actividad }) {
     });
 
     app.post("/api/probar", async (req, res) => {
-        const texto = (req.body.texto || "").trim();
+        const texto = (req.body?.texto || "").trim();
         if (!texto) return res.status(400).json({ error: i18nServicio.t("err.falta_texto") });
 
         const inicio = Date.now();

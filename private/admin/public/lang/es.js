@@ -710,7 +710,7 @@ window.LOCALES.es = {
   "plugins.config.guardada": "Configuración guardada",
   "plugins.config.guardada_n": "Guardado ({n} campos)",
   "plugins.config.password_hint": "Ya hay un valor guardado. Dejalo vacío para conservarlo.",
-  "plugins.config.select_hint_proveedores": "No hay proveedores en el panel. Andá a <a href=\"#\" onclick=\"cerrarConfigPlugin(); irASeccion('proveedores'); return false;\" style=\"color:var(--brand-text);text-decoration:underline\">Proveedores IA</a> y agregá uno (Gemini, Groq, OpenRouter) para poder usar el modo cloud.",
+  "plugins.config.select_hint_proveedores": "No hay proveedores en el panel. Andá a <a href=\"#\" data-vexi-ir=\"proveedores\" style=\"color:var(--brand-text);text-decoration:underline\">Proveedores IA</a> y agregá uno (Gemini, Groq, OpenRouter) para poder usar el modo cloud.",
   "plugins.config.json_label": "Configuración (JSON)",
   "plugins.config.valor_guardado": "(guardado)",
   "plugins.config.select_local_ollama": "Local (Ollama)",

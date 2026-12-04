@@ -14,17 +14,22 @@
  *   .pdf                    pdf-parse  ->  officeparser
  *   .docx                   mammoth    ->  officeparser
  *   .doc (Word viejo)       word-extractor
- *   .xlsx .xls .ods         xlsx       ->  officeparser
+ *   .xlsx .xls .ods         xlsx (0.20.3+)  ->  officeparser
  *   .pptx .odt .odp         officeparser
  *   .rtf                    (sin librería, se limpia acá mismo)
  *
  * Instalación (en apps\chat):
- *   npm install officeparser mammoth xlsx pdf-parse@1.1.1 word-extractor
+ *   npm install
+ *
+ * `xlsx` se instala desde el CDN oficial de SheetJS fijado en package.json
+ * (0.20.3+). La versión del registro npm (0.18.5) tiene advisories de
+ * prototype pollution y ReDoS sin parche en npm.
  */
 const path = require("node:path");
 const os = require("node:os");
 const fs = require("node:fs");
 const crypto = require("node:crypto");
+const { Worker, isMainThread, parentPort, workerData } = require("node:worker_threads");
 const i18nServicio = require(path.join(__dirname, "..", "..", "database", "i18n-servicio"));
 
 // require "suave": si la librería no está, devuelve null y se avisa una vez.
@@ -177,7 +182,7 @@ function intentosPara(ext) {
  * @param {string} tipoMime     mime-type reportado por el navegador
  * @returns {Promise<{textoOk:true,texto:string}|{textoOk:false,motivo:string}>}
  */
-async function extraerTextoDeAdjunto(buffer, nombre, tipoMime) {
+async function _extraerTextoDeAdjuntoEnProceso(buffer, nombre, tipoMime) {
     if (esTextoPlano(tipoMime, nombre)) {
         return { textoOk: true, texto: buffer.toString("utf8") };
     }
@@ -206,6 +211,85 @@ async function extraerTextoDeAdjunto(buffer, nombre, tipoMime) {
         textoOk: false,
         motivo: `El formato "${path.extname(nombre) || "desconocido"}" todavía no está soportado.`,
     };
+}
+
+// Los formatos de oficina se procesan en un worker aparte: xlsx y varios
+// parsers son síncronos y un archivo malicioso podía bloquear el event loop
+// del chat. El worker se termina si supera el timeout.
+const TIMEOUT_EXTRACCION_MS = Math.max(
+    1000,
+    Number(process.env.VEXI_EXTRACCION_TIMEOUT_MS) || 15000,
+);
+
+function _extraerEnWorker(buffer, nombre, tipoMime) {
+    return new Promise((resolve) => {
+        let terminado = false;
+        let worker;
+        const finalizar = (resultado) => {
+            if (terminado) return;
+            terminado = true;
+            clearTimeout(timer);
+            try { worker.terminate(); } catch { /* ya terminó */ }
+            resolve(resultado);
+        };
+        const timer = setTimeout(() => {
+            finalizar({
+                textoOk: false,
+                motivo: `La extracción tardó más de ${TIMEOUT_EXTRACCION_MS / 1000}s y se canceló.`,
+            });
+        }, TIMEOUT_EXTRACCION_MS);
+
+        try {
+            worker = new Worker(__filename, {
+                workerData: { buffer, nombre, tipoMime },
+            });
+        } catch (error) {
+            clearTimeout(timer);
+            resolve({ textoOk: false, motivo: `No se pudo iniciar la extracción: ${error.message}` });
+            return;
+        }
+
+        worker.once("message", (resultado) => finalizar(resultado));
+        worker.once("error", (error) => finalizar({
+            textoOk: false,
+            motivo: `No se pudo leer el documento: ${error.message}`,
+        }));
+        worker.once("exit", (codigo) => {
+            if (codigo !== 0) {
+                finalizar({
+                    textoOk: false,
+                    motivo: `La extracción terminó con código ${codigo}.`,
+                });
+            }
+        });
+    });
+}
+
+async function extraerTextoDeAdjunto(buffer, nombre, tipoMime) {
+    if (esTextoPlano(tipoMime, nombre)) {
+        return { textoOk: true, texto: buffer.toString("utf8") };
+    }
+    if (esOffice(nombre)) {
+        return _extraerEnWorker(buffer, nombre, tipoMime);
+    }
+    return _extraerTextoDeAdjuntoEnProceso(buffer, nombre, tipoMime);
+}
+
+if (!isMainThread && parentPort) {
+    // Los Buffers llegan al worker como Uint8Array: las librerías de
+    // oficina esperan Buffer, así que se reconstruye antes de parsear.
+    _extraerTextoDeAdjuntoEnProceso(
+        Buffer.isBuffer(workerData?.buffer)
+            ? workerData.buffer
+            : Buffer.from(workerData?.buffer || []),
+        workerData?.nombre,
+        workerData?.tipoMime,
+    )
+        .then((resultado) => parentPort.postMessage(resultado))
+        .catch((error) => parentPort.postMessage({
+            textoOk: false,
+            motivo: String(error?.message || error),
+        }));
 }
 
 module.exports = {

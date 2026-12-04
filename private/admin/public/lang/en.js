@@ -710,7 +710,7 @@ window.LOCALES.en = {
   "plugins.config.guardada": "Configuration saved",
   "plugins.config.guardada_n": "Saved ({n} fields)",
   "plugins.config.password_hint": "A value is already saved. Leave empty to keep it.",
-  "plugins.config.select_hint_proveedores": "No providers in the panel. Go to <a href=\"#\" onclick=\"cerrarConfigPlugin(); irASeccion('proveedores'); return false;\" style=\"color:var(--brand-text);text-decoration:underline\">AI Providers</a> and add one (Gemini, Groq, OpenRouter) to use cloud mode.",
+  "plugins.config.select_hint_proveedores": "No providers in the panel. Go to <a href=\"#\" data-vexi-ir=\"proveedores\" style=\"color:var(--brand-text);text-decoration:underline\">AI Providers</a> and add one (Gemini, Groq, OpenRouter) to use cloud mode.",
   "plugins.config.json_label": "Configuration (JSON)",
   "plugins.config.valor_guardado": "(saved)",
   "plugins.config.select_local_ollama": "Local (Ollama)",

@@ -10,7 +10,7 @@ function registrar(app, { db }) {
     });
 
     app.post("/api/frases", (req, res) => {
-        const { frase } = req.body;
+        const { frase } = req.body || {};
         if (!frase || !frase.trim()) return res.status(400).json({ error: tr("err.falta_frase") });
         try {
             db.prepare("INSERT INTO frases_alucinadas (frase) VALUES (?)").run(frase.toLowerCase().trim());

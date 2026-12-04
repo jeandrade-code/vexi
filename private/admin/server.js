@@ -150,6 +150,9 @@ const { ejecutarAccion: ejecutarAccionRutina } = require(path.join(__dirname, ".
 const { createPluginService } = require(path.join(__dirname, "..", "..", "apps", "engine", "vexi", "lib", "plugins"));
 
 const app = express();
+// Express 5 usa el parser "simple" por defecto; el panel ya dependía del
+// parser extendido de Express 4 para filtros con claves repetidas.
+app.set("query parser", "extended");
 const config = crearConfig(db);
 const actividad = crearActividad({ rutas });
 const bandeja = crearBandeja(db);
@@ -215,6 +218,13 @@ const invalidacionCaches = crearInvalidacionCaches({
 
 app.use(express.json({ limit: "30mb" }));
 app.use(express.static(path.join(__dirname, "public")));
+
+// Emitir el token CSRF en cualquier GET /api permite que una vista abierta
+// directamente (sin pasar por Servicios) pueda mutar con el token al día.
+app.use("/api", (req, res, next) => {
+    if (req.method === "GET" || req.method === "HEAD") gestorCsrf.emitir(req, res);
+    next();
+});
 
 // ============================================================
 // SETUP — pantalla de bienvenida si la BD no existe
@@ -594,7 +604,7 @@ app.post("/api/setup/inicializar", async (req, res) => {
 // ============================================================
 // RUTAS NORMALES
 // ============================================================
-registrarRutasPlugins(app, db, rutas, invalidacionCaches, bandeja);
+registrarRutasPlugins(app, db, rutas, invalidacionCaches, bandeja, gestorCsrf);
 
 // Las rutinas comparten el catálogo de acciones con la voz, pero lo
 // ejecutan en proceso: no dependen de que vexIA esté levantada.
@@ -773,7 +783,7 @@ async function iniciar() {
         setTimeout(procesarActualizaciones, 12000).unref();
     }
 
-    app.listen(config.PORT, config.HOST, () => {
+    servidorAdmin = app.listen(config.PORT, config.HOST, () => {
         console.log("");
         console.log("================================");
         console.log("     PANEL DE VEXI ONLINE");
@@ -788,6 +798,26 @@ async function iniciar() {
         console.log("");
     });
 }
+
+let servidorAdmin = null;
+let cerrandoAdmin = false;
+function cerrarPanel(senal) {
+    if (cerrandoAdmin) return;
+    cerrandoAdmin = true;
+    console.log(`[admin] cerrando (${senal})...`);
+    if (!servidorAdmin) {
+        try { db.cerrar(); } catch { /* ya cerrada */ }
+        process.exit(0);
+        return;
+    }
+    servidorAdmin.close(() => {
+        try { db.cerrar(); } catch { /* ya cerrada */ }
+        process.exit(0);
+    });
+    setTimeout(() => process.exit(0), 3000).unref();
+}
+process.on("SIGINT", () => cerrarPanel("SIGINT"));
+process.on("SIGTERM", () => cerrarPanel("SIGTERM"));
 
 iniciar().catch((error) => {
     console.error("No se pudo iniciar el panel de Vexi:", error);

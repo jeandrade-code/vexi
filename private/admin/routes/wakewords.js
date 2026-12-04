@@ -747,7 +747,7 @@ except Exception as e:
     });
 
     router.post('/settings', (req, res) => {
-        const { samples, steps, penalty, dataset, negatives } = req.body;
+        const { samples, steps, penalty, dataset, negatives } = req.body || {};
         const update = db.prepare(`INSERT INTO wakeword_config (clave, valor) VALUES (?, ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor`);
         if (samples) update.run("WAKEWORD_SAMPLES", String(samples));
         if (steps) update.run("WAKEWORD_STEPS", String(steps));
@@ -976,7 +976,7 @@ except Exception as e:
     }
 
     router.post('/datasets/download', (req, res) => {
-        const { type } = req.body;
+        const { type } = req.body || {};
         if (type !== 'light' && type !== 'full') {
             return res.status(400).json({ error: tr("err.tipo_descarga") });
         }
@@ -1318,7 +1318,7 @@ except Exception as e:
     });
 
     router.post('/activate', (req, res) => {
-        const { nombre } = req.body;
+        const { nombre } = req.body || {};
         if (!nombre) return res.status(400).json({ error: tr("err.falta_nombre_corto") });
 
         let nombreFinal = null;

@@ -27,6 +27,7 @@
     "inteligencia/inteligencia.js",
     "dia/inicio.js",
     "dia/servicios.js",
+    "conversacion/chat-comun.js",
     "conversacion/chat.js",
     "conversacion/consola.js",
     "automatizacion/acciones.js",
@@ -51,7 +52,7 @@
   // (index.html). Así no hay dos números distintos que se desincronicen.
   const VERSION = (() => {
     const url = actual ? new URL(actual.src) : null;
-    return url?.searchParams.get("v") || "135";
+    return url?.searchParams.get("v") || "137";
   })();
 
   function cargarScript(nombre) {

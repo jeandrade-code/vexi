@@ -73,6 +73,18 @@ function dbExiste() {
     return _existe;
 }
 
+/**
+ * Cierra la conexión activa. Pensado para el apagado ordenado de los
+ * servidores: sin esto, SQLite deja -wal/-shm y el archivo queda lockeado.
+ */
+function cerrar() {
+    if (_db) {
+        try { _db.close(); } catch { /* ya estaba cerrada */ }
+    }
+    _db = null;
+    _existe = false;
+}
+
 function _stubPrepare() {
     return {
         get: () => undefined,
@@ -88,6 +100,7 @@ const EXTRAS = {
     DB_PATH: DB_PATH,
     dbExiste: dbExiste,
     reconectar: reconectar,
+    cerrar: cerrar,
 };
 
 // Proxy: primero chequea EXTRAS, después la BD real, después stubs.
@@ -126,3 +139,4 @@ module.exports = dbProxy;
 module.exports.DB_PATH = DB_PATH;
 module.exports.dbExiste = dbExiste;
 module.exports.reconectar = reconectar;
+module.exports.cerrar = cerrar;

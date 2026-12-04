@@ -45,7 +45,7 @@ function registrar(app, { db, config, invalidacionCaches }) {
 
     // ---------- Crear ----------
     app.post("/api/proveedores", (req, res) => {
-        const { nombre, tipo, formato, modelo, url, api_key, timeout_ms, codigo } = req.body;
+        const { nombre, tipo, formato, modelo, url, api_key, timeout_ms, codigo } = req.body || {};
 
         if (!nombre || !nombre.trim()) return res.status(400).json({ error: tr("err.falta_nombre_proveedor") });
         if (!["cloud", "local"].includes(tipo)) return res.status(400).json({ error: tr("err.tipo_invalido_cloud_local") });
@@ -156,7 +156,7 @@ function registrar(app, { db, config, invalidacionCaches }) {
 
     // ---------- Reordenar ----------
     app.put("/api/proveedores/reordenar", (req, res) => {
-        const { orden } = req.body;
+        const { orden } = req.body || {};
         if (!Array.isArray(orden) || !orden.length) {
             return res.status(400).json({ error: tr("err.orden_invalido") });
         }
@@ -177,7 +177,7 @@ function registrar(app, { db, config, invalidacionCaches }) {
 
     // ---------- Actualizar ----------
     app.put("/api/proveedores/:id", (req, res) => {
-        const { modelo, url, orden, activo, timeout_ms, api_key, codigo } = req.body;
+        const { modelo, url, orden, activo, timeout_ms, api_key, codigo } = req.body || {};
         try {
             const actual = db.prepare("SELECT * FROM proveedores_ia WHERE id = ?").get(req.params.id);
             if (!actual) return res.status(404).json({ error: tr("err.proveedor_no_existe") });

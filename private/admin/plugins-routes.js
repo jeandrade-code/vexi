@@ -2,10 +2,30 @@
 const path = require("node:path");
 const fs = require("node:fs");
 const fsPromises = require("node:fs/promises");
-const { spawn, exec } = require("node:child_process");
+const { spawn } = require("node:child_process");
 const multer = require("multer");
 const permisosPlugins = require("./lib/permisos-plugins");
 const { validarValorConfig } = require("./lib/validacion-config-plugin");
+
+// npm se lanza a través de su CLI con Node y `shell:false`. En Windows,
+// `spawn("npm.cmd", ..., { shell: true })` obliga a pasar por cmd.exe y
+// amplía la superficie de inyección; el CLI evita el shell por completo.
+const NPM_CLI = path.join(
+    path.dirname(process.execPath), "node_modules", "npm", "bin", "npm-cli.js"
+);
+
+function crearProcesoNpm(args, opciones = {}) {
+    if (fs.existsSync(NPM_CLI)) {
+        return spawn(process.execPath, [NPM_CLI, ...args], {
+            ...opciones, shell: false,
+        });
+    }
+    // Fallback para instalaciones sin el CLI junto a Node (nvm, volta...).
+    const npmBin = process.platform === "win32" ? "npm.cmd" : "npm";
+    return spawn(npmBin, args, {
+        ...opciones, shell: process.platform === "win32",
+    });
+}
 
 // El iframe de configuración sigue siendo sandbox (origen opaco), pero el
 // handshake ya no necesita un origen comodín. El iframe crea el MessageChannel
@@ -145,9 +165,45 @@ const PUENTE_PLUGIN_SEGURO = String.raw`
  *
  *   Firma: (app, db, rutas, invalidacionCaches, bandeja).
  */
-module.exports = function registrarRutasPlugins(app, db, rutas, invalidacionCaches, bandeja) {
+module.exports = function registrarRutasPlugins(app, db, rutas, invalidacionCaches, bandeja, gestorCsrf) {
     const PLUGINS_DIR = rutas.PLUGINS_DIR;
     if (!fs.existsSync(PLUGINS_DIR)) fs.mkdirSync(PLUGINS_DIR, { recursive: true });
+
+    // Las mutaciones de plugins pueden instalar paquetes y ejecutar código:
+    // exigen el token CSRF de doble envío, no sólo Host/Origin.
+    function exigirCsrfPlugin(req, res, next) {
+        if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
+        if (!gestorCsrf || !gestorCsrf.validar(req)) {
+            return res.status(403).json({
+                error: "Token CSRF inválido o ausente.",
+                code: "csrf_invalido",
+            });
+        }
+        return next();
+    }
+    app.use("/api/plugins", exigirCsrfPlugin);
+
+    // Los términos también se exigen en el servidor: la comprobación del
+    // cliente no protege a quien llame la API directamente.
+    function terminosAceptados() {
+        try {
+            return !!db.prepare(
+                "SELECT 1 FROM plugins_terminos WHERE version = ?"
+            ).get(TERMINOS_VERSION);
+        } catch {
+            return false;
+        }
+    }
+
+    function exigirTerminos(req, res, next) {
+        if (!terminosAceptados()) {
+            return res.status(403).json({
+                error: "Hay que aceptar los términos de plugins antes de instalar.",
+                code: "terminos_no_aceptados",
+            });
+        }
+        return next();
+    }
 
     // Los cambios de ciclo de vida también dejan constancia en la bandeja.
     // La clave incluye el minuto para agrupar eventos repetidos del mismo
@@ -212,16 +268,28 @@ module.exports = function registrarRutasPlugins(app, db, rutas, invalidacionCach
         return s;
     }
 
+    // Los plugins se instalan sin ejecutar lifecycle scripts (postinstall,
+    // etc.). Un paquete de npm podía ejecutar código arbitrario durante la
+    // instalación; si un plugin legítimo necesita scripts, el usuario puede
+    // habilitarlo explícitamente con VEXI_PLUGINS_PERMITIR_SCRIPTS=1.
+    function argumentosNpmInstall(extra = []) {
+        const args = ["install", ...extra];
+        if (process.env.VEXI_PLUGINS_PERMITIR_SCRIPTS !== "1") {
+            args.push("--ignore-scripts");
+        }
+        return args;
+    }
+
     function npmInstall(especificador) {
         const spec = validarEspecificadorNpm(especificador);
         if (!spec) {
             return Promise.resolve({ ok: false, salida: "Nombre de paquete npm inválido." });
         }
         return new Promise((resolve) => {
-            const npmBin = process.platform === "win32" ? "npm.cmd" : "npm";
-            const hijo = spawn(npmBin, ["install", "--no-save", spec], {
+            const hijo = crearProcesoNpm(argumentosNpmInstall(["--no-save", spec]), {
                 cwd: PLUGINS_DIR,
-                shell: true,
+                windowsHide: true,
+                timeout: 300000,
             });
             let salida = "";
             hijo.stdout.on("data", (d) => { salida += d.toString(); });
@@ -387,10 +455,10 @@ module.exports = function registrarRutasPlugins(app, db, rutas, invalidacionCach
         const spec = validarEspecificadorNpm(paquete);
         if (!spec) return Promise.resolve(null);
         return new Promise((resolve) => {
-            const npmBin = process.platform === "win32" ? "npm.cmd" : "npm";
-            const hijo = spawn(npmBin, ["view", spec, "--json"], {
+            const hijo = crearProcesoNpm(["view", spec, "--json"], {
                 cwd: PLUGINS_DIR,
-                shell: true,
+                windowsHide: true,
+                timeout: 60000,
             });
             let salida = "";
             hijo.stdout.on("data", (d) => { salida += d.toString(); });
@@ -404,6 +472,53 @@ module.exports = function registrarRutasPlugins(app, db, rutas, invalidacionCach
         });
     }
 
+    // Ejecuta `npm audit` en un directorio con lockfile. El código de salida
+    // 1 significa "hay vulnerabilidades", no "el comando falló": se interpreta
+    // el JSON y sólo se considera error si no trae el bloque metadata.
+    function ejecutarNpmAudit(cwd) {
+        return new Promise((resolve) => {
+            const audit = crearProcesoNpm(["audit", "--json"], {
+                cwd,
+                windowsHide: true,
+                timeout: 120000,
+            });
+            let out = "";
+            let err = "";
+            audit.stdout.on("data", (d) => { out += d.toString(); });
+            audit.stderr.on("data", (d) => { err += d.toString(); });
+            audit.on("close", (code) => {
+                let data;
+                try { data = JSON.parse(out); }
+                catch {
+                    return resolve({
+                        ok: false,
+                        error: "npm audit no devolvió JSON válido" +
+                            (err.trim() ? ": " + err.trim() : ""),
+                    });
+                }
+                if (!data || typeof data !== "object" || !data.metadata?.vulnerabilities) {
+                    return resolve({
+                        ok: false,
+                        error: data?.error?.summary || data?.error?.detail ||
+                            "npm audit no pudo analizar el paquete" +
+                            (err.trim() ? ": " + err.trim() : ""),
+                    });
+                }
+                const vulns = data.metadata.vulnerabilities;
+                resolve({
+                    ok: true,
+                    exitCode: code,
+                    criticas: (vulns.critical || 0) + (vulns.high || 0),
+                    moderadas: vulns.moderate || 0,
+                    bajas: vulns.low || 0,
+                    total: vulns.total || 0,
+                    detalle: data.vulnerabilities || {},
+                });
+            });
+            audit.on("error", (e) => resolve({ ok: false, error: e.message }));
+        });
+    }
+
     function auditarPaquete(paquete) {
         const spec = validarEspecificadorNpm(paquete);
         if (!spec) {
@@ -412,58 +527,79 @@ module.exports = function registrarRutasPlugins(app, db, rutas, invalidacionCach
         return new Promise((resolve) => {
             const tmpDir = path.join(PLUGINS_DIR, ".audit-tmp-" + Date.now());
             fs.mkdirSync(tmpDir, { recursive: true });
-
-            const npmBin = process.platform === "win32" ? "npm.cmd" : "npm";
+            // Sin package.json propio, npm puede resolver hacia arriba y
+            // auditar otro proyecto (o los propios módulos de npm). El archivo
+            // vacío ancla el árbol al paquete que se quiere analizar.
+            fs.writeFileSync(
+                path.join(tmpDir, "package.json"),
+                JSON.stringify({ name: "vexi-audit", version: "1.0.0", private: true }),
+                "utf8"
+            );
 
             const cleanup = () => {
                 try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
             };
 
-            const install = spawn(npmBin, ["install", "--package-lock-only", "--no-audit", "--no-fund", spec], {
+            // --package-lock-only resuelve el árbol completo sin instalar ni
+            // ejecutar scripts; el audit posterior analiza ese mismo árbol.
+            const install = crearProcesoNpm(argumentosNpmInstall([
+                "--package-lock-only", "--no-audit", "--no-fund", spec,
+            ]), {
                 cwd: tmpDir,
-                shell: true,
+                windowsHide: true,
+                timeout: 300000,
             });
             let err = "";
             install.stderr.on("data", (d) => { err += d.toString(); });
-            install.on("close", (code) => {
+            install.on("close", async (code) => {
                 if (code !== 0) {
                     cleanup();
                     return resolve({ ok: false, error: "npm install falló: " + err.trim() });
                 }
-
-                const audit = spawn(npmBin, ["audit", "--json"], {
-                    cwd: tmpDir,
-                    shell: true,
-                });
-                let out = "";
-                audit.stdout.on("data", (d) => { out += d.toString(); });
-                audit.on("close", () => {
-                    cleanup();
-                    try {
-                        const data = JSON.parse(out);
-                        const vulns = data.metadata?.vulnerabilities || {};
-                        resolve({
-                            ok: true,
-                            criticas: (vulns.critical || 0) + (vulns.high || 0),
-                            moderadas: vulns.moderate || 0,
-                            bajas: vulns.low || 0,
-                            total: vulns.total || 0,
-                            detalle: data.vulnerabilities || {},
-                        });
-                    } catch (e) {
-                        resolve({ ok: false, error: "npm audit devolvió JSON inválido" });
-                    }
-                });
-                audit.on("error", (e) => {
-                    cleanup();
-                    resolve({ ok: false, error: e.message });
-                });
+                const resultado = await ejecutarNpmAudit(tmpDir);
+                cleanup();
+                resolve(resultado);
             });
             install.on("error", (e) => {
                 cleanup();
                 resolve({ ok: false, error: e.message });
             });
         });
+    }
+
+    function auditarDirectorio(dir) {
+        if (!fs.existsSync(path.join(dir, "package-lock.json"))) {
+            // Sin lockfile no hay árbol resuelto que auditar. Se rechaza en
+            // lugar de aceptar un paquete que podría traer dependencias
+            // vulnerables sin pasar por la comprobación.
+            return Promise.resolve({
+                ok: false,
+                error: "El paquete no generó package-lock.json; no se puede auditar.",
+            });
+        }
+        return ejecutarNpmAudit(dir);
+    }
+
+    // Mensaje uniforme para las rutas que instalan: sin auditoría fiable no
+    // se instala, y cualquier vulnerabilidad high/critical bloquea el alta.
+    function respuestaAuditoria(auditoria) {
+        if (!auditoria.ok) {
+            return {
+                status: 502,
+                body: { error: "No se pudo auditar el paquete antes de instalarlo: " + auditoria.error },
+            };
+        }
+        if (auditoria.criticas > 0) {
+            return {
+                status: 403,
+                body: {
+                    error: `El paquete tiene ${auditoria.criticas} vulnerabilidad(es) ` +
+                        "alta(s) o crítica(s); la instalación quedó bloqueada.",
+                    audit: auditoria,
+                },
+            };
+        }
+        return null;
     }
 
     function detectarPatronesRiesgo(carpetaPlugin) {
@@ -520,11 +656,16 @@ module.exports = function registrarRutasPlugins(app, db, rutas, invalidacionCach
     // ACTUALIZACIONES — helpers
     // ------------------------------------------------------------
     function obtenerUltimaVersionNpm(paquete) {
+        // El nombre puede venir del package.json de un plugin: se valida
+        // igual que un especificador que llega por la API para que nunca
+        // se cuele en la línea de comandos del fallback con shell.
+        const spec = validarEspecificadorNpm(paquete);
+        if (!spec) return Promise.resolve({ ok: false, error: "Nombre npm inválido" });
         return new Promise((resolve) => {
-            const npmBin = process.platform === "win32" ? "npm.cmd" : "npm";
-            const hijo = spawn(npmBin, ["view", paquete, "version"], {
+            const hijo = crearProcesoNpm(["view", spec, "version"], {
                 cwd: PLUGINS_DIR,
-                shell: true,
+                windowsHide: true,
+                timeout: 60000,
             });
             let salida = "";
             hijo.stdout.on("data", (d) => { salida += d.toString(); });
@@ -691,7 +832,7 @@ module.exports = function registrarRutasPlugins(app, db, rutas, invalidacionCach
         res.json({ updates });
     });
 
-    app.post("/api/plugins/:id/actualizar", async (req, res) => {
+    app.post("/api/plugins/:id/actualizar", exigirTerminos, async (req, res) => {
         const id = req.params.id;
         if (!idCarpetaValido(id)) {
             return res.status(400).json({ error: "ID de plugin inválido" });
@@ -706,13 +847,22 @@ module.exports = function registrarRutasPlugins(app, db, rutas, invalidacionCach
             });
         }
 
-        const nombreNpm = obtenerNombreNpm(id);
-        const npmBin = process.platform === "win32" ? "npm.cmd" : "npm";
+        const nombreNpm = validarEspecificadorNpm(obtenerNombreNpm(id));
+        if (!nombreNpm) {
+            return res.status(400).json({
+                error: "El package.json del plugin tiene un nombre npm inválido.",
+            });
+        }
+
+        const auditoriaPrevia = await auditarPaquete(`${nombreNpm}@latest`);
+        const bloqueo = respuestaAuditoria(auditoriaPrevia);
+        if (bloqueo) return res.status(bloqueo.status).json(bloqueo.body);
 
         const installRes = await new Promise((resolve) => {
-            const hijo = spawn(npmBin, ["install", `${nombreNpm}@latest`, "--no-save"], {
+            const hijo = crearProcesoNpm(argumentosNpmInstall([`${nombreNpm}@latest`, "--no-save"]), {
                 cwd: PLUGINS_DIR,
-                shell: true,
+                windowsHide: true,
+                timeout: 300000,
             });
             let salida = "";
             hijo.stdout.on("data", (d) => { salida += d.toString(); });
@@ -795,7 +945,7 @@ module.exports = function registrarRutasPlugins(app, db, rutas, invalidacionCach
         }
     });
 
-    app.post("/api/plugins/instalar", async (req, res) => {
+    app.post("/api/plugins/instalar", exigirTerminos, async (req, res) => {
         const paquete = (req.body?.paquete || "").toString().trim();
         if (!paquete) return res.status(400).json({ error: "Falta el nombre del paquete" });
 
@@ -810,6 +960,12 @@ module.exports = function registrarRutasPlugins(app, db, rutas, invalidacionCach
         if (!idCarpetaValido(nombreBase)) {
             return res.status(400).json({ error: `Nombre de paquete inválido: "${paquete}"` });
         }
+
+        // Auditar el árbol resuelto ANTES de instalar y registrar. npm audit
+        // bloquea high/critical; si no se puede auditar, no se instala.
+        const auditoriaPrevia = await auditarPaquete(paquete);
+        const bloqueo = respuestaAuditoria(auditoriaPrevia);
+        if (bloqueo) return res.status(bloqueo.status).json(bloqueo.body);
 
         const npmRes = await npmInstall(paquete);
         if (!npmRes.ok) {
@@ -843,7 +999,7 @@ module.exports = function registrarRutasPlugins(app, db, rutas, invalidacionCach
         res.json({ ok: true, id: nombreBase, salida: reg.salida, hallazgos });
     });
 
-    app.post("/api/plugins/subir", uploadZip.single("zip"), async (req, res) => {
+    app.post("/api/plugins/subir", exigirTerminos, uploadZip.single("zip"), async (req, res) => {
         let AdmZip;
         try {
             AdmZip = require("adm-zip");
@@ -871,12 +1027,37 @@ module.exports = function registrarRutasPlugins(app, db, rutas, invalidacionCach
         const hallazgos = detectarPatronesRiesgo(destino);
 
         if (fs.existsSync(path.join(destino, "package.json"))) {
-            const npmBin = process.platform === "win32" ? "npm.cmd" : "npm";
-            await new Promise((resolve) => {
-                const hijo = spawn(npmBin, ["install", "--omit=dev"], { cwd: destino, shell: true });
-                hijo.on("close", resolve);
-                hijo.on("error", resolve);
+            // El árbol de dependencias del .zip también se instala sin scripts
+            // y se audita antes de registrar el plugin.
+            const install = await new Promise((resolve) => {
+                const hijo = crearProcesoNpm(argumentosNpmInstall(["--omit=dev"]), {
+                    cwd: destino,
+                    windowsHide: true,
+                    timeout: 300000,
+                });
+                let err = "";
+                hijo.stderr.on("data", (d) => { err += d.toString(); });
+                hijo.on("close", (code) => resolve({ ok: code === 0, salida: err.trim() }));
+                hijo.on("error", (e) => resolve({ ok: false, salida: e.message }));
             });
+            if (!install.ok) {
+                // Igual que con la auditoría: no dejar una carpeta a medio
+                // instalar que pueda cargarse en el próximo arranque.
+                await fsPromises.rm(destino, { recursive: true, force: true });
+                return res.status(500).json({
+                    error: "Falló la instalación de dependencias del .zip",
+                    salida: install.salida,
+                });
+            }
+
+            const auditoria = await auditarDirectorio(destino);
+            const bloqueo = respuestaAuditoria(auditoria);
+            if (bloqueo) {
+                // No se deja una carpeta a medio validar que pueda cargarse
+                // en el próximo arranque.
+                await fsPromises.rm(destino, { recursive: true, force: true });
+                return res.status(bloqueo.status).json(bloqueo.body);
+            }
         }
 
         const reg = await correrRegistrarPlugin(idCarpeta, { oficial: !!req.body?.oficial });
@@ -970,7 +1151,7 @@ module.exports = function registrarRutasPlugins(app, db, rutas, invalidacionCach
         }
     });
 
-    app.post("/api/plugins/:id/resincronizar", async (req, res) => {
+    app.post("/api/plugins/:id/resincronizar", exigirTerminos, async (req, res) => {
         if (!idCarpetaValido(req.params.id)) {
             return res.status(400).json({ error: "Identificador de plugin inválido." });
         }

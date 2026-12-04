@@ -71,8 +71,12 @@ function registrar(app, { config, ping, processManager }) {
     // ============================================================
     // PROXY /api/chat/* -> chat/server.js
     // ============================================================
-    app.all("/api/chat/*", async (req, res) => {
-        const resto = req.params[0] || "";
+    // Express 5 (path-to-regexp v8) ya no acepta "*" suelto: el comodín debe
+    // llevar nombre y llega como array de segmentos.
+    app.all(["/api/chat", "/api/chat/{*splat}"], async (req, res) => {
+        const resto = Array.isArray(req.params.splat)
+            ? req.params.splat.join("/")
+            : (req.params.splat || "");
         // FIX: preservar el query string. Sin esto, GET /api/chat/chats/buscar?q=x
         // llegaba al chat como /api/chats/buscar sin "?q=x" y la búsqueda era imposible.
         const qs = req.url.includes("?") ? req.url.slice(req.url.indexOf("?")) : "";

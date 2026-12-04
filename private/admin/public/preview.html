@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Vista previa</title>
+  <style>
+    html, body { margin: 0; height: 100%; }
+    iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
+  </style>
+</head>
+
+<body>
+  <iframe id="preview" sandbox="allow-scripts" title="Vista previa"></iframe>
+  <script>
+    // El panel envía el documento generado por postMessage. El iframe interno
+    // hereda la CSP de /preview.html (inline permitido, red cortada) y se
+    // mantiene aislado con sandbox sin allow-same-origin.
+    (function () {
+      var marco = document.getElementById("preview");
+      window.addEventListener("message", function (evento) {
+        if (evento.source !== window.parent) return;
+        var datos = evento.data;
+        if (!datos || datos.tipo !== "vexi:preview" || typeof datos.html !== "string") return;
+        marco.srcdoc = datos.html;
+      });
+    })();
+  </script>
+</body>
+
+</html>

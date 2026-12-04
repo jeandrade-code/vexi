@@ -109,6 +109,45 @@ function crearGestorCsrf() {
     return { emitir, validar };
 }
 
+// El panel sirve su propia SPA y sólo habla con su origen. Los iframes de
+// configuración de plugins y la vista previa de código también son del mismo
+// origen. `script-src 'self'` no lleva 'unsafe-inline': el único script
+// embebido (tema inicial) vive en app/nucleo/theme-init.js. Los estilos
+// inline sí se permiten porque las vistas generan atributos style dinámicos.
+const CSP_PANEL = [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    "media-src 'self' data: blob:",
+    "connect-src 'self'",
+    "frame-src 'self'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+].join("; ");
+
+// La vista previa de código se escribe en un iframe sandbox sin
+// allow-same-origin. Necesita su propia política porque el documento
+// generado hereda la CSP del padre: si el panel no permite scripts inline,
+// la vista previa de JavaScript dejaría de funcionar. Aquí sí se permite
+// inline, pero se corta la red y se mantiene el sandbox.
+const CSP_PREVIEW = [
+    "default-src 'none'",
+    "script-src 'unsafe-inline' https: http:",
+    "style-src 'unsafe-inline' https: http:",
+    "img-src data: blob: https: http:",
+    "font-src data: https: http:",
+    "media-src data: blob: https: http:",
+    "connect-src 'none'",
+    "form-action 'none'",
+    "base-uri 'none'",
+    "sandbox allow-scripts",
+    "frame-ancestors 'self'",
+].join("; ");
+
 /**
  * Middleware global: Host loopback obligatorio y Origin/Fetch-Metadata
  * coherentes para métodos que cambian estado.
@@ -128,11 +167,15 @@ function crearMiddlewareSeguridad({ puerto }) {
             }
 
             const fetchSite = String(req.get("sec-fetch-site") || "").toLowerCase();
-            if (fetchSite === "cross-site") {
+            if (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none") {
                 return res.status(403).json({ error: "Petición cross-site no permitida." });
             }
         }
 
+        res.setHeader(
+            "Content-Security-Policy",
+            req.path === "/preview.html" ? CSP_PREVIEW : CSP_PANEL
+        );
         res.setHeader("X-Content-Type-Options", "nosniff");
         res.setHeader("Referrer-Policy", "no-referrer");
         return next();

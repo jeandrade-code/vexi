@@ -792,7 +792,13 @@ async function subirPluginZip() {
   const btn = document.getElementById("btn-subir-plugin-zip");
   if (btn) btn.disabled = true;
   try {
-    const r = await fetch("/api/plugins/subir", { method: "POST", body: fd });
+    const r = await fetch("/api/plugins/subir", {
+      method: "POST",
+      body: fd,
+      // La subida usa FormData (fetch directo): reenviar el token CSRF que
+      // api() mantiene en memoria. Sin él el middleware de plugins la rechaza.
+      headers: serviciosCsrfToken ? { "X-CSRF-Token": serviciosCsrfToken } : {},
+    });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(data.error || t("err.http", { status: r.status }));
     if (Array.isArray(data.hallazgos) && data.hallazgos.length) {
@@ -1654,7 +1660,16 @@ async function hidratarSelectsDinamicos() {
         }
         if (opciones.length === 1) {
           const hint = document.getElementById(`jvp-hint-${sel.dataset.key}`);
-          if (hint) hint.innerHTML = t("plugins.config.select_hint_proveedores");
+          if (hint) {
+            hint.innerHTML = t("plugins.config.select_hint_proveedores");
+            // La CSP del panel bloquea los handlers inline: el enlace usa un
+            // data-attribute y este listener para navegar a Proveedores.
+            hint.querySelector("[data-vexi-ir]")?.addEventListener("click", (e) => {
+              e.preventDefault();
+              cerrarConfigPlugin();
+              if (typeof irASeccion === "function") irASeccion("proveedores");
+            });
+          }
         }
       }
     } catch (e) { console.error(t("plugins.opciones_error", { err: e.message })); }

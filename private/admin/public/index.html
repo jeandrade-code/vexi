@@ -8,35 +8,10 @@
   <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" id="meta-theme-color" content="#f6f6fa" />
   <link rel="icon" href="/images/logo.svg" type="image/svg+xml" />
-  <script>
-    // Aplica el tema guardado antes del primer render, para no parpadear al cargar.
-    (function () {
-      try {
-        var t = localStorage.getItem("vexi-theme")
-          || localStorage.getItem("Vexi-theme")
-          || localStorage.getItem("VEXI-theme");
-        if (t && !localStorage.getItem("vexi-theme")) {
-          localStorage.setItem("vexi-theme", t);
-          localStorage.removeItem("Vexi-theme");
-          localStorage.removeItem("VEXI-theme");
-        }
-        if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
-        var schemeMeta = document.querySelector('meta[name="color-scheme"]');
-        if (schemeMeta) schemeMeta.setAttribute("content", t === "light" || t === "dark" ? t : "light dark");
-
-        // Estado de la navegación (expandida / compacta).
-        var navState = localStorage.getItem("vexi-nav-state");
-        if (navState === "compact" || navState === "expanded") {
-          document.documentElement.setAttribute("data-nav-state", navState);
-        }
-      } catch (e) { }
-    })();
-
-  </script>
+  <script src="app/nucleo/theme-init.js?v=1"></script>
   <title>Vexi · Panel de control</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="stylesheet" href="css/main.css?v=135">
+  <link rel="stylesheet" href="css/main.css?v=137">
 </head>
 
 <body>
@@ -382,10 +357,10 @@
        3) app.js — carga el resto de los módulos (core, inicio, chat...)
        4) onboarding.js — motor del tour (necesita t() ya cargado)
        ============================================================ -->
-  <script src="app/nucleo/i18n.js?v=135"></script>
+  <script src="app/nucleo/i18n.js?v=137"></script>
   <script src="/lib/marked.min.js"></script>
   <script src="/lib/purify.min.js"></script>
-  <script src="app.js?v=135"></script>
+  <script src="app.js?v=137"></script>
   <script src="/app/nucleo/onboarding.js?v=33"></script>
 </body>
 

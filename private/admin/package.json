@@ -1,14 +1,14 @@
 {
-  "name": "jarvis-admin",
-  "version": "1.0.0",
-  "description": "Panel visual para administrar la base de datos de Jarvis (acciones, prompts, proveedores de IA, configuración, voces)",
+  "name": "vexi-admin",
+  "version": "1.0.3",
+  "description": "Panel visual para administrar la base de datos de Vexi (acciones, prompts, proveedores de IA, configuración, voces)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
   "dependencies": {
     "adm-zip": "^0.6.1",
-    "express": "^4.19.2",
+    "express": "^5.2.1",
     "multer": "^2.4.0"
   },
   "license": "MIT"
