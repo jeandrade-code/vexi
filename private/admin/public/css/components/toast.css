@@ -27,8 +27,22 @@
   pointer-events: none;
 }
 
-.toast.show { opacity: 1; transform: translateY(0); }
+.toast.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
 .toast.err { border-color: var(--brick-border); }
+.toast .toast-msg { min-inline-size: 0; overflow-wrap: anywhere; }
+.toast .toast-close {
+  margin-inline-start: var(--sp-1);
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--r-xs, 4px);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+.toast .toast-close:hover { background: var(--surface-2, var(--card)); color: var(--text); }
+.toast .toast-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .toast .dot {
   width: 7px;
   height: 7px;

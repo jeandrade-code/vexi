@@ -21,9 +21,13 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const crearTraductor = require("../../../database/i18n-db");
+const { updates } = require("../../../config-defaults");
 
 const RAIZ = path.join(__dirname, "..", "..", "..");
 const ARCHIVO_VERSION = path.join(RAIZ, "version.json");
+const REPO_POR_DEFECTO = updates.REPOSITORIO;
+// Valores que apagan el sondeo aunque exista un repositorio por defecto.
+const REPO_DESHABILITADO = new Set(["off", "none", "ninguno", "desactivado"]);
 const REPO_ENV = "VEXI_UPDATES_REPOSITORY";
 const CLAVE_REPO = "VEXI_UPDATES_REPOSITORY";
 const CLAVE_INTERVALO = "VEXI_UPDATES_INTERVALO_MS";
@@ -151,10 +155,20 @@ function crearServicioActualizaciones({ db, config, bandeja, fetchImpl } = {}) {
     }
 
     function repositorio() {
-        const crudo = process.env[REPO_ENV] || (config?.getConfig
-            ? config.getConfig(CLAVE_REPO, "")
-            : "");
-        return normalizarRepositorio(crudo);
+        // Prioridad: entorno > BD > repositorio oficial. Si el valor de la BD
+        // está vacío o es inválido se cae al oficial: el usuario nunca tiene
+        // que escribir el repositorio a mano para recibir actualizaciones.
+        const candidatos = [
+            process.env[REPO_ENV],
+            config?.getConfig ? config.getConfig(CLAVE_REPO, "") : "",
+            REPO_POR_DEFECTO,
+        ];
+        for (const candidato of candidatos) {
+            if (REPO_DESHABILITADO.has(String(candidato ?? "").trim().toLowerCase())) return null;
+            const repo = normalizarRepositorio(candidato);
+            if (repo) return repo;
+        }
+        return null;
     }
 
     function configuracion() {
@@ -344,6 +358,7 @@ module.exports = {
     versionInstalada,
     normalizarRepositorio,
     compararVersiones,
+    REPO_POR_DEFECTO,
     CLAVE_REPO,
     CLAVE_INTERVALO,
     CLAVE_CACHE,

@@ -1803,8 +1803,10 @@ async function copiarMensaje(texto) {
     ta.style.opacity = "0";
     document.body.appendChild(ta);
     ta.select();
-    try { document.execCommand("copy"); toast(t("chat.copied")); }
-    catch { toast(t("chat.copy_error"), true); }
+    try {
+      document.execCommand("copy");
+      toast(t("chat.copied"));
+    } catch { toast(t("chat.copy_error"), true); }
     document.body.removeChild(ta);
   }
 }
@@ -2500,14 +2502,18 @@ document.addEventListener("click", async (e) => {
 });
 
 (function configurarDecoradorCodigo() {
+  // Un único observador para toda la sesión. Sólo trabaja cuando la mutación
+  // ocurre dentro del chat: antes redecoraba el historial completo ante
+  // cualquier cambio del body.
   const observer = new MutationObserver((mutaciones) => {
-    const cont = document.getElementById("chat-messages");
-    if (cont) decorarBloquesCodigo(cont);
     const cambioEnChat = mutaciones.some((mutacion) => {
       const nodo = mutacion.target?.nodeType === 1 ? mutacion.target : mutacion.target?.parentElement;
       return nodo?.closest?.("#chat-messages");
     });
-    if (cambioEnChat) programarChequeoNuevoMensaje();
+    if (!cambioEnChat) return;
+    const cont = document.getElementById("chat-messages");
+    if (cont) decorarBloquesCodigo(cont);
+    programarChequeoNuevoMensaje();
   });
   document.addEventListener("DOMContentLoaded", () => {
     observer.observe(document.body, { childList: true, subtree: true });

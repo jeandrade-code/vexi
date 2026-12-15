@@ -25,7 +25,8 @@ function registrar(app, { db, rutas, config, limpiarTextoParaVoz }) {
 
         const rutaVoz = rutas.resolverRuta(voz.ruta_onnx);
         if (!fs.existsSync(rutaVoz)) {
-            return res.status(400).json({ error: tr("err.no_existe_voz") + ": " + rutaVoz });
+            console.error("[admin/voz] no existe el modelo:", rutaVoz);
+            return res.status(400).json({ error: tr("err.no_existe_voz") });
         }
 
         const wavTmp = path.join(os.tmpdir(), `vexi_admin_${crypto.randomUUID()}.wav`);
@@ -37,7 +38,22 @@ function registrar(app, { db, rutas, config, limpiarTextoParaVoz }) {
         let stderrTexto = "";
         let finalizado = false;
         let temporizador;
-        const limpiarTemporal = () => fsPromises.unlink(wavTmp).catch(() => {});
+
+        // En Windows el WAV puede seguir abierto unos milisegundos después
+        // de matar a Piper. Se reintenta el borrado en vez de rendirse al
+        // primer EBUSY/EPERM (antes quedaban WAV huérfanos en %TEMP%).
+        async function limpiarTemporal() {
+            for (let intento = 0; intento < 6; intento++) {
+                try {
+                    await fsPromises.unlink(wavTmp);
+                    return;
+                } catch (error) {
+                    if (error.code === "ENOENT") return;
+                    await new Promise((r) => setTimeout(r, 100));
+                }
+            }
+        }
+
         const responder = (codigo, cuerpo) => {
             if (finalizado || res.headersSent) return;
             finalizado = true;
@@ -50,33 +66,36 @@ function registrar(app, { db, rutas, config, limpiarTextoParaVoz }) {
         // Un modelo corrupto puede dejar el proceso colgado para siempre.
         temporizador = setTimeout(() => {
             try { piper.kill(); } catch { /* ya terminó */ }
-            limpiarTemporal();
             responder(504, { error: tr("err.piper_timeout") });
+            // El close limpia cuando el proceso suelta el archivo; este
+            // temporizador es la red de seguridad si nunca llega.
+            setTimeout(() => { limpiarTemporal(); }, 2000).unref?.();
         }, 30000);
         temporizador.unref?.();
 
         piper.on("error", (err) => {
+            console.error("[admin/voz] no se pudo lanzar Piper:", err.message);
+            responder(501, { error: tr("err.no_piper") });
             limpiarTemporal();
-            responder(501, { error: tr("err.no_piper") + ": " + err.message });
         });
 
         piper.on("close", async (code) => {
             clearTimeout(temporizador);
-            if (finalizado || res.headersSent) return;
-            finalizado = true;
             try {
+                if (finalizado || res.headersSent) return;
+                finalizado = true;
                 if (code !== 0) {
-                    return res.status(500).json({
-                        error: tr("err.piper_error") + ": " + (stderrTexto.trim().slice(0, 300) || `código ${code}`),
-                    });
+                    console.error("[admin/voz] Piper terminó con error:", stderrTexto.trim().slice(0, 300) || code);
+                    return res.status(500).json({ error: tr("err.piper_error") });
                 }
                 const wav = await fsPromises.readFile(wavTmp);
                 res.set("Content-Type", "audio/wav");
                 res.send(wav);
             } catch (error) {
-                res.status(500).json({ error: tr("err.audio_no_leido") + ": " + error.message });
+                console.error("[admin/voz] no se pudo leer el WAV:", error.message);
+                if (!res.headersSent) res.status(500).json({ error: tr("err.audio_no_leido") });
             } finally {
-                limpiarTemporal();
+                await limpiarTemporal();
             }
         });
 

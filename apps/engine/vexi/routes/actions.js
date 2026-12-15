@@ -986,6 +986,11 @@ function registerActionRoutes(app, {
     // Las órdenes heredadas del catálogo pueden ser destructivas
     // (shutdown, taskkill, borrados). Emitimos un token de un solo uso que
     // cerebro guarda: el posterior "sí, hazlo" debe traerlo para ejecutar.
+    const errorComando = seguridad.validarComandoLegacy(fila.comando);
+    if (errorComando) {
+      return res.status(400).json({ ok: false, error: errorComando });
+    }
+
     const preguntaPeligrosa = seguridad.verificarLegacy(
       fila.comando, confirmado, lang
     );

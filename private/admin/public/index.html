@@ -8,10 +8,10 @@
   <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" id="meta-theme-color" content="#f6f6fa" />
   <link rel="icon" href="/images/logo.svg" type="image/svg+xml" />
-  <script src="app/nucleo/theme-init.js?v=1"></script>
+  <script src="app/nucleo/theme-init.js?v=138"></script>
   <title>Vexi · Panel de control</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="stylesheet" href="css/main.css?v=137">
+  <link rel="stylesheet" href="css/main.css?v=138">
 </head>
 
 <body>
@@ -288,7 +288,7 @@
           </div>
         </div>
         <div class="topbar-end">
-          <span class="status-pill" id="global-status"><span class="d"></span><span id="global-status-text"
+          <span class="status-pill" id="global-status" aria-live="polite" aria-atomic="true"><span class="d" aria-hidden="true"></span><span id="global-status-text"
               data-i18n="status.verificando">Verificando…</span></span>
           <div class="topbar-actions" id="topbar-actions">
             <div class="notif-bell-wrap">
@@ -357,11 +357,11 @@
        3) app.js — carga el resto de los módulos (core, inicio, chat...)
        4) onboarding.js — motor del tour (necesita t() ya cargado)
        ============================================================ -->
-  <script src="app/nucleo/i18n.js?v=137"></script>
+  <script src="app/nucleo/i18n.js?v=138"></script>
   <script src="/lib/marked.min.js"></script>
   <script src="/lib/purify.min.js"></script>
-  <script src="app.js?v=137"></script>
-  <script src="/app/nucleo/onboarding.js?v=33"></script>
+  <script src="app.js?v=138"></script>
+  <script src="/app/nucleo/onboarding.js?v=138"></script>
 </body>
 
 </html>

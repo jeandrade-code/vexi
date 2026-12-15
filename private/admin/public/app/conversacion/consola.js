@@ -19,6 +19,9 @@ var cargaLogAvanzadoEnCurso = false;
 var logAvanzadoCargado = false;
 var envioPruebaEnCurso = false;
 var accionReintentarPanel = null;
+// El feed puede pausarse: los eventos se acumulan en actividadRaw y se
+// pintan al reanudar, así no se pierde actividad mientras se lee.
+var feedPausado = false;
 
 function consolaTraducir(es, en) {
   return currentLang === "en" ? en : es;
@@ -81,6 +84,7 @@ async function vistaConsola() {
           <div class="panel-toolbar-actions">
             <button type="button" class="btn-icon" id="btn-modo-json" aria-label="${esc(t("consola.tooltip_json"))}" aria-pressed="false">${icon("braces")}</button>
             <button type="button" class="btn-icon" id="btn-modo-avanzado" aria-label="${esc(t("consola.tooltip_raw"))}" aria-pressed="false">${icon("code")}</button>
+            <button type="button" class="btn-icon" id="btn-pausar-feed" aria-label="${esc(t("consola.pausar_feed"))}" aria-pressed="false">${icon("pause")}</button>
             <button type="button" class="btn-icon" id="btn-limpiar-actividad" aria-label="${esc(t("ui.limpiar_actividad"))}">${icon("trash")}</button>
           </div>
         </div>
@@ -131,6 +135,14 @@ async function vistaConsola() {
 
   document.getElementById("btn-modo-json").addEventListener("click", toggleModoJson);
   document.getElementById("btn-modo-avanzado").addEventListener("click", toggleModoAvanzado);
+  document.getElementById("btn-pausar-feed").addEventListener("click", (evento) => {
+    feedPausado = !feedPausado;
+    const boton = evento.currentTarget;
+    boton.setAttribute("aria-pressed", String(feedPausado));
+    boton.setAttribute("aria-label", t(feedPausado ? "consola.reanudar_feed" : "consola.pausar_feed"));
+    boton.innerHTML = icon(feedPausado ? "play" : "pause");
+    if (!feedPausado) renderActividadCompleta();
+  });
   document.getElementById("btn-limpiar-actividad").addEventListener("click", limpiarActividad);
   document.getElementById("btn-reintentar-stream").addEventListener("click", reintentarActividad);
   document.getElementById("btn-reintentar-panel").addEventListener("click", reintentarAccionPanel);
@@ -586,7 +598,7 @@ function renderActividadCompleta() {
   if (!cont) return;
   cont.setAttribute("aria-busy", "true");
   cont.innerHTML = actividadRaw.length ? "" : emptyState(t("consola.empty_actividad"));
-  actividadRaw.forEach(pintarEventoActividad);
+  actividadRaw.forEach((evento) => pintarEventoActividad(evento, true));
   cont.setAttribute("aria-busy", "false");
 }
 
@@ -606,8 +618,9 @@ function toggleModoJson() {
   renderActividadCompleta();
 }
 
-function pintarEventoActividad(e) {
+function pintarEventoActividad(e, forzar = false) {
   if (modoVista === "raw") return;
+  if (feedPausado && !forzar) return;
   const cont = document.getElementById("actividad-log");
   if (!cont) return;
   if (cont.querySelector(".empty-state")) cont.innerHTML = "";

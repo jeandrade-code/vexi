@@ -167,14 +167,12 @@ function registrar(app, { db, rutas, config, ping, processManager, gestorCsrf })
     // ============================================================
     app.delete("/api/sistema/log", (req, res) => {
         try {
-            const logPath = require("node:path").join(rutas.LOGS_DIR, "vexi-py.log");
-            if (require("node:fs").existsSync(logPath)) {
-                require("node:fs").writeFileSync(logPath, "", "utf8");
-            }
+            const logPath = path.join(LOGS_DIR, "vexi-py.log");
+            if (fs.existsSync(logPath)) fs.writeFileSync(logPath, "", "utf8");
             res.json({ ok: true });
         } catch (e) {
             console.error("[admin/system] error limpiando log:", e.message);
-            res.status(500).json({ ok: false, error: e.message });
+            res.status(500).json({ ok: false, error: tr("err.limpiar_registro_simple") });
         }
     });
 
@@ -314,19 +312,11 @@ function registrar(app, { db, rutas, config, ping, processManager, gestorCsrf })
             if (inicio > 0) contenido = "… (registro recortado, mostrando el final)\n" + contenido;
             res.json({ contenido, tamano: stat.size });
         } catch (error) {
-            res.status(500).json({ error: tr("err.leer_log", { detalle: error.message }) });
+            console.error("[admin/system] error leyendo log:", error.message);
+            res.status(500).json({ error: tr("err.leer_log_simple") });
         }
     });
 
-    app.delete("/api/sistema/log", (req, res) => {
-        const logPath = path.join(LOGS_DIR, "vexi-py.log");
-        try {
-            fs.writeFileSync(logPath, "");
-            res.json({ ok: true });
-        } catch (error) {
-            res.status(500).json({ error: tr("err.limpiar_registro", { detalle: error.message }) });
-        }
-    });
 }
 
 module.exports = registrar;

@@ -26,6 +26,21 @@ function comandoPeligroso(comando) {
     return PELIGROSOS.test(String(comando || ""));
 }
 
+/**
+ * Valida la forma mínima de un comando heredado antes de pasarlo a `exec`.
+ * El catálogo necesita `start`, rutas `.bat` y secuencias `&` de taskkill,
+ * así que no se prohíbe el shell; sí se rechazan saltos de línea, NUL y
+ * expansiones que permitirían inyectar una orden distinta a la guardada.
+ */
+function validarComandoLegacy(comando) {
+    const texto = String(comando || "");
+    if (!texto.trim()) return "La acción no tiene ningún comando configurado.";
+    if (texto.length > 500) return "El comando es demasiado largo.";
+    if (/[\r\n\0]/.test(texto)) return "El comando contiene caracteres de control.";
+    if (/`|\$\(/.test(texto)) return "El comando contiene una expansión no permitida.";
+    return null;
+}
+
 function verificarLegacy(comando, confirmado, idioma = "es") {
     if (!comandoPeligroso(comando)) return null;
     if (confirmado === true) return null;
@@ -103,6 +118,7 @@ function sanitizarProveedoresParaPlugin(proveedores) {
 
 module.exports = {
     comandoPeligroso,
+    validarComandoLegacy,
     verificarLegacy,
     esConfirmacion,
     esCancelacion,

@@ -204,14 +204,17 @@ async function guardarAdjuntosUsuario(chatId, mensajeId, adjuntos) {
 
 const LIMITE_ARCHIVOS_PREVIOS = 3;
 
-async function obtenerArchivosGeneradosComoAdjuntos(chatId) {
+async function obtenerArchivosGeneradosComoAdjuntos(chatId, hastaMensajeId = null) {
+    // En "rehacer" los archivos posteriores al punto de corte están por
+    // borrarse: no deben viajar como contexto del nuevo intento.
     const filas = db.prepare(`
         SELECT ca.nombre_archivo, ca.ruta, ca.tipo_mime, ca.creado_en
         FROM chat_archivos ca
         JOIN chat_mensajes cm ON cm.id = ca.mensaje_id
         WHERE cm.chat_id = ? AND cm.role = 'assistant'
+          AND (? IS NULL OR cm.id <= ?)
         ORDER BY ca.creado_en DESC
-    `).all(chatId);
+    `).all(chatId, hastaMensajeId, hastaMensajeId);
 
     const vistos = new Set();
     const ultimos = [];
@@ -267,14 +270,16 @@ async function postJSON(url, body, timeoutMs) {
     }
 }
 
-async function generarTituloEnBackground(chatId, textoMensaje) {
+async function generarTituloEnBackground(chatId, textoMensaje, proveedorId = null) {
     try {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 15000);
         const r = await fetch(`${VEXI_AI_URL}/vexi/titulo`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ texto: textoMensaje }),
+            // El título debe usar el proveedor elegido para el chat; si no,
+            // el primero del orden podía ser uno sin visión o sin clave.
+            body: JSON.stringify({ texto: textoMensaje, proveedorId }),
             signal: controller.signal,
         });
         clearTimeout(timer);
@@ -641,7 +646,7 @@ app.post("/api/chats/:id/mensajes", async (req, res) => {
         const defaultTitulo = _t("chat.default_title");
         if (chat.titulo === defaultTitulo) {
             db.prepare(`UPDATE chats SET titulo = ? WHERE id = ?`).run(texto.slice(0, 60), chat.id);
-            generarTituloEnBackground(chat.id, texto).catch(() => {});
+            generarTituloEnBackground(chat.id, texto, chat.proveedor_preferido_id || null).catch(() => {});
         }
         db.prepare(`UPDATE chats SET actualizado_en = ? WHERE id = ?`).run(Date.now(), chat.id);
 
@@ -828,7 +833,10 @@ app.post("/api/chats/:id/mensajes/stream", async (req, res) => {
         }
 
         if (!acumulado.trim()) {
-            const errorMsg = errorFinal || _t("chat.error.todos_proveedores");
+            // Si el motor mandó avisos concretos, mostrarlos; el mensaje
+            // genérico sólo queda para el caso sin ningún detalle.
+            const errorMsg = errorFinal
+                || (avisosFinales.length ? avisosFinales.join(" ") : _t("chat.error.todos_proveedores"));
             const info = db.prepare(`
                 INSERT INTO chat_mensajes (chat_id, role, content, proveedor, creado_en)
                 VALUES (?, 'sistema', ?, NULL, ?)
@@ -837,6 +845,9 @@ app.post("/api/chats/:id/mensajes/stream", async (req, res) => {
             res.end();
             return;
         }
+
+        // Recién acá hay respuesta que guardar: la cola vieja se borra
+        // junto con la edición, en una transacción, y luego se inserta.
 
         if (avisosFinales.length) {
             db.prepare(`
@@ -888,7 +899,7 @@ app.post("/api/chats/:id/mensajes/stream", async (req, res) => {
         const defaultTitulo = _t("chat.default_title");
         if (chat.titulo === defaultTitulo) {
             db.prepare(`UPDATE chats SET titulo = ? WHERE id = ?`).run(texto.slice(0, 60), chat.id);
-            generarTituloEnBackground(chat.id, texto).catch(() => {});
+            generarTituloEnBackground(chat.id, texto, chat.proveedor_preferido_id || null).catch(() => {});
         }
         db.prepare(`UPDATE chats SET actualizado_en = ? WHERE id = ?`).run(Date.now(), chat.id);
 
@@ -920,25 +931,52 @@ app.post("/api/chats/:id/rehacer", async (req, res) => {
     const mensajeBase = db.prepare(`SELECT * FROM chat_mensajes WHERE id = ? AND chat_id = ?`).get(desdeMensajeId, chat.id);
     if (!mensajeBase) return res.status(404).json({ error: _t("chat.error.mensaje_no_existe") });
 
+    // La edición y el borrado de la cola NO se aplican todavía: si el
+    // proveedor falla antes de emitir texto, la conversación original debe
+    // quedar intacta. Se aplican recién al guardar la respuesta nueva.
+    let idContinuar = null;
     if (esContinuar) {
-        db.prepare(`
+        const info = db.prepare(`
             INSERT INTO chat_mensajes (chat_id, role, content, proveedor, creado_en)
             VALUES (?, 'user', ?, NULL, ?)
         `).run(chat.id, _t("chat.system.continuar"), Date.now());
-    } else {
-        if (nuevoContenido !== null) {
-            db.prepare(`UPDATE chat_mensajes SET content = ? WHERE id = ?`).run(nuevoContenido.trim(), desdeMensajeId);
+        idContinuar = info.lastInsertRowid;
+    }
+
+    const archivosPosteriores = esContinuar ? [] : db.prepare(`
+        SELECT ca.ruta FROM chat_archivos ca
+        JOIN chat_mensajes cm ON cm.id = ca.mensaje_id
+        WHERE cm.chat_id = ? AND cm.id > ?
+    `).all(chat.id, desdeMensajeId);
+
+    let rehacerAplicado = false;
+    function aplicarRehacer() {
+        if (rehacerAplicado || esContinuar) return;
+        db.exec("BEGIN");
+        try {
+            if (nuevoContenido !== null) {
+                db.prepare(`UPDATE chat_mensajes SET content = ? WHERE id = ?`)
+                    .run(nuevoContenido.trim(), desdeMensajeId);
+            }
+            db.prepare(`DELETE FROM chat_archivos WHERE mensaje_id IN (SELECT id FROM chat_mensajes WHERE chat_id = ? AND id > ?)`)
+                .run(chat.id, desdeMensajeId);
+            db.prepare(`DELETE FROM chat_mensajes WHERE chat_id = ? AND id > ?`)
+                .run(chat.id, desdeMensajeId);
+            db.exec("COMMIT");
+        } catch (error) {
+            db.exec("ROLLBACK");
+            throw error;
         }
-        const archivosPosteriores = db.prepare(`
-            SELECT ca.ruta FROM chat_archivos ca
-            JOIN chat_mensajes cm ON cm.id = ca.mensaje_id
-            WHERE cm.chat_id = ? AND cm.id > ?
-        `).all(chat.id, desdeMensajeId);
+        rehacerAplicado = true;
         for (const a of archivosPosteriores) {
             try { fs.unlinkSync(rutas.resolverRuta(a.ruta)); } catch { /* ya no estaba */ }
         }
-        db.prepare(`DELETE FROM chat_archivos WHERE mensaje_id IN (SELECT id FROM chat_mensajes WHERE chat_id = ? AND id > ?)`).run(chat.id, desdeMensajeId);
-        db.prepare(`DELETE FROM chat_mensajes WHERE chat_id = ? AND id > ?`).run(chat.id, desdeMensajeId);
+    }
+
+    function descartarContinuar() {
+        if (!idContinuar) return;
+        try { db.prepare(`DELETE FROM chat_mensajes WHERE id = ?`).run(idContinuar); } catch { /* nada */ }
+        idContinuar = null;
     }
 
     res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
@@ -952,16 +990,28 @@ app.post("/api/chats/:id/rehacer", async (req, res) => {
         try { res.write(`data: ${JSON.stringify(obj)}\n\n`); } catch { /* cerrada */ }
     };
 
-    const historial = db.prepare(`
-        SELECT role, content FROM chat_mensajes
+    const historialFilas = db.prepare(`
+        SELECT id, role, content FROM chat_mensajes
         WHERE chat_id = ? AND role IN ('user','assistant') AND id <= ?
         ORDER BY id ASC
     `).all(chat.id, esContinuar ? 99999999 : desdeMensajeId);
 
+    // El historial se lee antes de aplicar la edición: el mensaje editado
+    // debe viajar al motor con su contenido nuevo, no con el viejo.
+    const historial = historialFilas.map((fila) => ({
+        role: fila.role,
+        content: !esContinuar && fila.id === desdeMensajeId && nuevoContenido !== null
+            ? nuevoContenido.trim()
+            : fila.content,
+    }));
+
     const ultimoUser = [...historial].reverse().find((m) => m.role === "user");
     const pregunta = ultimoUser?.content || "";
 
-    const adjuntosPrevios = await obtenerArchivosGeneradosComoAdjuntos(chat.id);
+    const adjuntosPrevios = await obtenerArchivosGeneradosComoAdjuntos(
+        chat.id,
+        esContinuar ? null : desdeMensajeId,
+    );
     const proveedorId = chat.proveedor_preferido_id || null;
 
     enviar({
@@ -1045,6 +1095,7 @@ app.post("/api/chats/:id/rehacer", async (req, res) => {
 
     try {
         if (errorFinal && !acumulado.trim()) {
+            descartarContinuar();
             const info = db.prepare(`
                 INSERT INTO chat_mensajes (chat_id, role, content, proveedor, creado_en)
                 VALUES (?, 'sistema', ?, NULL, ?)
@@ -1056,6 +1107,7 @@ app.post("/api/chats/:id/rehacer", async (req, res) => {
         }
 
         if (!llegoAlFin && acumulado.trim()) {
+            aplicarRehacer();
             const info = db.prepare(`
                 INSERT INTO chat_mensajes (chat_id, role, content, proveedor, creado_en)
                 VALUES (?, 'assistant', ?, ?, ?)
@@ -1073,7 +1125,11 @@ app.post("/api/chats/:id/rehacer", async (req, res) => {
         }
 
         if (!acumulado.trim()) {
-            const errorMsg = errorFinal || _t("chat.error.todos_proveedores");
+            descartarContinuar();
+            // Si el motor mandó avisos concretos, mostrarlos; el mensaje
+            // genérico sólo queda para el caso sin ningún detalle.
+            const errorMsg = errorFinal
+                || (avisosFinales.length ? avisosFinales.join(" ") : _t("chat.error.todos_proveedores"));
             const info = db.prepare(`
                 INSERT INTO chat_mensajes (chat_id, role, content, proveedor, creado_en)
                 VALUES (?, 'sistema', ?, NULL, ?)
@@ -1082,6 +1138,10 @@ app.post("/api/chats/:id/rehacer", async (req, res) => {
             res.end();
             return;
         }
+
+        // Recién acá hay respuesta que guardar: la cola vieja se borra
+        // junto con la edición, en una transacción, y luego se inserta.
+        aplicarRehacer();
 
         if (avisosFinales.length) {
             db.prepare(`
@@ -1192,10 +1252,17 @@ app.get("/api/chats/:id/exportar", (req, res) => {
 
     const fecha = new Date(chat.creado_en).toLocaleString();
     const nombreAsistente = getConfig("WAKEWORD_ACTIVA", "vexi");
-    // En el export, el nombre del asistente sale de WAKEWORD_ACTIVA.
-    // Es lo más cercano a "Vexi" sin consultar wakewords (que requeriría
-    // un JOIN). Para un export informal es aceptable.
-    const nombreMostrar = "Vexi";
+    // El nombre mostrado debe ser el configurado, no un "Vexi" fijo: el
+    // usuario puede renombrar el asistente desde los ajustes de wakeword.
+    let nombreMostrar = "Vexi";
+    try {
+        const fila = db.prepare("SELECT nombre FROM wakewords WHERE frase_config = ?").get(nombreAsistente);
+        if (fila?.nombre?.trim()) nombreMostrar = fila.nombre.trim();
+        else if (nombreAsistente) {
+            nombreMostrar = String(nombreAsistente).replace(/_/g, " ")
+                .replace(/\b\w/g, (c) => c.toUpperCase());
+        }
+    } catch { /* tabla wakewords ausente */ }
 
     let md = `# ${chat.titulo}\n\n`;
     md += `_Exportado el ${new Date().toLocaleString()} — conversación del ${fecha}_\n\n`;
@@ -1221,13 +1288,19 @@ app.get("/api/chats/:id/exportar", (req, res) => {
         md += `---\n\n`;
     }
 
-    const nombreArchivo = (chat.titulo || "conversacion")
-        .replace(/[\\/:*?"<>|]/g, "_")
+    const nombreBase = ((chat.titulo || "conversacion")
+        .replace(/[\\/:*?"<>|\r\n]/g, "_")
         .slice(0, 60)
-        .trim() + ".md";
+        .trim() || "conversacion") + ".md";
 
+    // filename* conserva UTF-8; el ASCII evita que acentos o comillas
+    // rompan la cabecera en clientes viejos.
+    const nombreAscii = nombreBase.replace(/[^\x20-\x7E]/g, "_");
     res.setHeader("Content-Type", "text/markdown; charset=utf-8");
-    res.setHeader("Content-Disposition", `attachment; filename="${nombreArchivo}"`);
+    res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="${nombreAscii}"; filename*=UTF-8''${encodeURIComponent(nombreBase)}`,
+    );
     res.send(md);
 });
 

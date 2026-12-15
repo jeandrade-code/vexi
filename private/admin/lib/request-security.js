@@ -25,6 +25,8 @@ function esHostnameLocal(hostname) {
 
 function esHostLocal(host) {
     if (!host) return false;
+    const limpio = String(host).trim().toLowerCase();
+    if (HOSTS_LOCALES.has(limpio)) return true;
     try {
         const url = new URL(`http://${host}`);
         return esHostnameLocal(url.hostname);

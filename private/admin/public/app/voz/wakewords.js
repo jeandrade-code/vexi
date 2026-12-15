@@ -583,7 +583,16 @@ function vistaWakewords() {
       peligro: false,
       icono: "pause",
     }))) return;
-    await fetch(`/api/wakewords/train/cancel/${encodeURIComponent(nombre)}`, { method: 'POST' });
+    try {
+      const res = await fetch(`/api/wakewords/train/cancel/${encodeURIComponent(nombre)}`, { method: 'POST' });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || `HTTP ${res.status}`);
+      }
+    } catch (e) {
+      toast(t("ww.cancel_error", { err: tError(e.message) }), true);
+      return;
+    }
     detenerPollingEntrenamiento();
     const cancelButton = document.getElementById('btn-cancel-wakeword');
     if (cancelButton) cancelButton.hidden = true;
@@ -605,6 +614,16 @@ function vistaWakewords() {
     }
 
     try { sessionStorage.removeItem(`vexi_error_${word}`); } catch (e) {}
+
+    // Una petición de entrenamiento no debe dispararse dos veces por doble
+    // clic: el backend rechaza la segunda, pero la UI mentiría con el toast.
+    const btnTrain = document.getElementById('btn-train-wakeword');
+    const etiquetaTrain = btnTrain?.innerHTML;
+    if (btnTrain) {
+      btnTrain.disabled = true;
+      btnTrain.setAttribute('aria-busy', 'true');
+      btnTrain.textContent = t("ww.train_starting");
+    }
 
     const trainBar = document.getElementById('train-bar');
     const trainTrack = document.getElementById('train-progress')?.querySelector('[role="progressbar"]');
@@ -630,6 +649,12 @@ function vistaWakewords() {
       cargarLista();
     } catch (e) {
       toast(tError(e.message), true);
+    } finally {
+      if (btnTrain) {
+        btnTrain.disabled = false;
+        btnTrain.removeAttribute('aria-busy');
+        if (etiquetaTrain != null) btnTrain.innerHTML = etiquetaTrain;
+      }
     }
   });
 
@@ -777,11 +802,17 @@ function vistaWakewords() {
         const data = await res.json();
         mostrarModalError(nombre, data.logs || [data.detalle || t("ww.no_error_log")]);
       } else {
+        // La caché sólo vale unos segundos: un error viejo no debe pasar
+        // por el último entrenamiento fallido de esta sesión.
         const cached = sessionStorage.getItem(`vexi_error_${nombre}`);
-        if (cached) {
-          const parsed = JSON.parse(cached);
+        const TTL_CACHE_ERROR = 30 * 1000;
+        let parsed = null;
+        try { parsed = cached ? JSON.parse(cached) : null; } catch { parsed = null; }
+        if (parsed && Number.isFinite(parsed.timestamp) &&
+            Date.now() - parsed.timestamp <= TTL_CACHE_ERROR) {
           mostrarModalError(nombre, parsed.logs || []);
         } else {
+          try { sessionStorage.removeItem(`vexi_error_${nombre}`); } catch { /* sin storage */ }
           toast(t("ww.no_log_cached"), true);
         }
       }
@@ -796,7 +827,16 @@ function vistaWakewords() {
       peligro: false,
       icono: "pause",
     }))) return;
-    await fetch(`/api/wakewords/train/cancel/${encodeURIComponent(nombre)}`, { method: 'POST' });
+    try {
+      const res = await fetch(`/api/wakewords/train/cancel/${encodeURIComponent(nombre)}`, { method: 'POST' });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || `HTTP ${res.status}`);
+      }
+    } catch (e) {
+      toast(t("ww.cancel_error", { err: tError(e.message) }), true);
+      return;
+    }
     if (window._jarvisWakewordEnProceso === nombre) {
       detenerPollingEntrenamiento();
     }

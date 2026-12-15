@@ -467,7 +467,7 @@ async function restablecerPromptAdmin(nombre, idioma) {
   });
   if (!ok) return;
   try {
-    const r = await api(`/prompts/${nombre}/restablecer`, { method: "POST", body: JSON.stringify({ idioma }) });
+    const r = await api(`/prompts/${nombre}/restablecer`, { method: "POST", body: JSON.stringify({ idioma, confirmar: true }) });
     const ta = _findPromptTextarea(nombre, idioma);
     if (ta && r && typeof r.contenido === "string") ta.value = r.contenido;
     toast(t("prompts.toast_restablecido"));
@@ -493,7 +493,7 @@ async function restablecerFraseAdmin(clave, idioma) {
   });
   if (!ok) return;
   try {
-    const r = await api(`/frases-contexto-visual/${clave}/restablecer`, { method: "POST", body: JSON.stringify({ idioma }) });
+    const r = await api(`/frases-contexto-visual/${clave}/restablecer`, { method: "POST", body: JSON.stringify({ idioma, confirmar: true }) });
     const ta = _findPhraseTextarea(clave, idioma);
     if (ta && r && typeof r.contenido === "string") ta.value = r.contenido;
     toast(t("prompts.toast_restablecido"));

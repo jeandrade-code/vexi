@@ -19,6 +19,7 @@ function _express() {
 
 const express = _express();
 const rutas = require(path.join(__dirname, "..", "..", "rutas"));
+const defaults = require(path.join(__dirname, "..", "..", "config-defaults"));
 const db = require(path.join(rutas.DB_DIR, "db"));
 const { crearRegistro } = require("./registro");
 const { crearOrquestador } = require("./orquestador");
@@ -34,7 +35,9 @@ function puertoAgentes() {
     const configurado = db.prepare(
         "SELECT valor FROM configuracion WHERE clave = 'AGENTES_PORT'"
     ).get()?.valor;
-    return Number(process.env.AGENTES_PORT || configurado || 4030);
+    return Number(
+        process.env.AGENTES_PORT || configurado || defaults.ports.AGENTES_PORT
+    );
 }
 
 const registro = crearRegistro({ db, rutas });

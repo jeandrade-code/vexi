@@ -171,7 +171,7 @@ async function _agentesIniciarServicio() {
     await api("/agentes/servicio/iniciar", { method: "POST" });
     toast(t("agentes.servicio.iniciado"));
   } catch (e) {
-    toast(e.message, true);
+    toast(tError(e.message), true);
   }
   await _agentesRefresh();
 }
@@ -188,7 +188,7 @@ async function _agentesDetenerServicio() {
     await api("/agentes/servicio/detener", { method: "POST" });
     toast(t("agentes.servicio.detenido"));
   } catch (e) {
-    toast(e.message, true);
+    toast(tError(e.message), true);
   }
   await _agentesRefresh();
 }
@@ -282,7 +282,7 @@ async function _agentesVistaAgentes(body) {
         agentesPlantilla = null;
         agentesFormularioAbierto = true;
         _agentesFormulario(agentesEditar, { workspaces, herramientas, proveedores });
-      } catch (e) { toast(e.message, true); }
+      } catch (e) { toast(tError(e.message), true); }
     };
   });
   body.querySelectorAll("[data-agente-borrar]").forEach((btn) => {
@@ -300,7 +300,7 @@ async function _agentesVistaAgentes(body) {
         await api(`/agentes/agentes/${btn.getAttribute("data-agente-borrar")}`, { method: "DELETE" });
         toast(t("agentes.borrado"));
         _agentesRefresh();
-      } catch (e) { toast(e.message, true); }
+      } catch (e) { toast(tError(e.message), true); }
     };
   });
 
@@ -431,19 +431,37 @@ async function _agentesGuardar(id) {
     const modelo = document.querySelector(`[data-prov-modelo="${pid}"]`)?.value || null;
     return { proveedor_id: Number(pid), modelo, rol: "principal", orden: 0 };
   });
+  // El parser no debe adivinar: una línea mal formada se descarta y se
+  // avisa. El nivel 0..3 se respeta tal cual (antes 0/1 se convertían en 2).
+  let comandosIgnorados = 0;
   const comandos = val("agente-comandos").split(/\r?\n/).map((linea) => {
+    if (!linea.trim()) return null;
     const [ejecutable, patron_args, nivel] = linea.split("|").map((s) => s?.trim());
-    return ejecutable ? { ejecutable, patron_args: patron_args || "*", nivel: Number(nivel) === 3 ? 3 : 2 } : null;
+    const n = Number(nivel);
+    if (!ejecutable || !Number.isInteger(n) || n < 0 || n > 3) {
+      comandosIgnorados += 1;
+      return null;
+    }
+    return { ejecutable, patron_args: patron_args || "*", nivel: n };
   }).filter(Boolean);
+  if (comandosIgnorados) {
+    toast(t("agentes.comandos_ignorados", { n: comandosIgnorados }), true);
+  }
+
+  // `Number(x) || defecto` convertía un 0 válido en el valor por defecto.
+  const numeroO = (selector, defecto) => {
+    const n = Number(val(selector));
+    return Number.isFinite(n) ? n : defecto;
+  };
 
   const body = {
     nombre: val("agente-nombre").trim(),
     descripcion: val("agente-descripcion").trim(),
     modo: val("agente-modo"),
     workspace_id: val("agente-workspace") ? Number(val("agente-workspace")) : null,
-    max_pasos: Number(val("agente-max-pasos")) || 25,
-    max_preguntas: Number(val("agente-max-preguntas")) || 5,
-    requiere_aprobacion_nivel: Number(val("agente-aprobacion")) || 0,
+    max_pasos: numeroO("agente-max-pasos", 25),
+    max_preguntas: numeroO("agente-max-preguntas", 5),
+    requiere_aprobacion_nivel: numeroO("agente-aprobacion", 0),
     plan_obligatorio: chk("agente-plan") ? 1 : 0,
     permite_datos_sensibles: chk("agente-sensibles") ? 1 : 0,
     iniciable_por_voz: chk("agente-voz") ? 1 : 0,
@@ -463,7 +481,7 @@ async function _agentesGuardar(id) {
     agentesFormularioAbierto = false;
     _agentesRefresh();
   } catch (e) {
-    toast(e.message, true);
+    toast(tError(e.message), true);
   }
 }
 
@@ -544,7 +562,7 @@ async function _agentesVistaTareas(body) {
       });
       toast(t("agentes.tareas.lanzada"));
       _agentesRefresh();
-    } catch (e) { toast(e.message, true); }
+    } catch (e) { toast(tError(e.message), true); }
   });
 
   body.querySelectorAll("[data-tarea-ver]").forEach((btn) => {
@@ -556,7 +574,7 @@ async function _agentesVistaTareas(body) {
         await api(`/agentes/tareas/${btn.getAttribute("data-tarea-cancelar")}/cancelar`, { method: "POST" });
         toast(t("agentes.tareas.cancelada"));
         _agentesRefresh();
-      } catch (e) { toast(e.message, true); }
+      } catch (e) { toast(tError(e.message), true); }
     };
   });
 
@@ -640,7 +658,7 @@ async function _agentesVistaAprobaciones(body) {
       });
       toast(t(decision === "aprobada" ? "agentes.aprobaciones.aprobada" : "agentes.aprobaciones.rechazada"));
       _agentesRefresh();
-    } catch (e) { toast(e.message, true); }
+    } catch (e) { toast(tError(e.message), true); }
   };
   body.querySelectorAll("[data-aprobar]").forEach((b) => b.onclick = () => decidir(b.getAttribute("data-aprobar"), "aprobada"));
   body.querySelectorAll("[data-rechazar]").forEach((b) => b.onclick = () => decidir(b.getAttribute("data-rechazar"), "rechazada"));
@@ -669,7 +687,7 @@ async function _agentesVistaWorkspaces(body) {
       <form class="agentes-create-form" id="workspace-form" aria-label="${esc(t("agentes.workspaces.title"))}">
         <div class="field-row agentes-task-fields">
           <div class="field"><label for="ws-nombre">${esc(t("agentes.workspaces.nombre"))}</label><input class="input" id="ws-nombre" name="nombre" placeholder="mi-proyecto" autocomplete="off"></div>
-          <div class="field"><label for="ws-ruta">${esc(t("agentes.workspaces.ruta"))}</label><input class="input mono" id="ws-ruta" name="ruta_absoluta" placeholder="C:\\VexiWorkspaces\\mi-proyecto" autocomplete="off" spellcheck="false"></div>
+          <div class="field"><label for="ws-ruta">${esc(t("agentes.workspaces.ruta"))}</label><input class="input mono" id="ws-ruta" name="ruta_absoluta" placeholder="${esc(t("agentes.workspaces.ruta_ph"))}" autocomplete="off" spellcheck="false"></div>
           <div class="field"><label for="ws-rama">${esc(t("agentes.workspaces.rama"))}</label><input class="input" id="ws-rama" name="rama_base" value="main" autocomplete="off" spellcheck="false"></div>
         </div>
         <button type="submit" class="btn btn-primary" id="ws-crear">${icon("plus")}${esc(t("agentes.workspaces.crear"))}</button>
@@ -697,7 +715,7 @@ async function _agentesVistaWorkspaces(body) {
       });
       toast(t("agentes.workspaces.creado"));
       _agentesRefresh();
-    } catch (e) { toast(e.message, true); }
+    } catch (e) { toast(tError(e.message), true); }
   });
   body.querySelectorAll("[data-ws-borrar]").forEach((b) => {
     b.onclick = async () => {
@@ -714,7 +732,7 @@ async function _agentesVistaWorkspaces(body) {
         await api(`/agentes/workspaces/${b.getAttribute("data-ws-borrar")}`, { method: "DELETE" });
         toast(t("agentes.borrado"));
         _agentesRefresh();
-      } catch (e) { toast(e.message, true); }
+      } catch (e) { toast(tError(e.message), true); }
     };
   });
 }

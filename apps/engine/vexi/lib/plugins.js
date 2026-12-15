@@ -23,6 +23,18 @@ const { crearApiNotificacionesParaPlugin } = require(path.join(
   __dirname, "..", "..", "..", "..", "private", "organizacion", "api-plugins"
 ));
 
+// `main` viene del package.json del plugin: nunca debe poder escapar de su
+// carpeta. Es la misma regla que aplica registrar_plugin.js al registrarlo.
+function resolverMainDentroDelPlugin(path, carpeta, main) {
+  const declarado = typeof main === "string" && main.trim() ? main.trim() : "index.js";
+  if (path.isAbsolute(declarado)) return null;
+  const base = path.resolve(carpeta);
+  const candidato = path.resolve(base, declarado);
+  const relativa = path.relative(base, candidato);
+  if (!relativa || relativa.startsWith("..") || path.isAbsolute(relativa)) return null;
+  return candidato;
+}
+
 function createPluginService({ db, rutas, fs, path, bandeja = null }) {
   const pluginsCache = new Map();
 
@@ -105,7 +117,13 @@ function createPluginService({ db, rutas, fs, path, bandeja = null }) {
     let modulo;
     try {
       pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
-      modulo = require(path.join(carpeta, pkg.main || "index.js"));
+      const mainPath = resolverMainDentroDelPlugin(path, carpeta, pkg.main);
+      if (!mainPath || !fs.existsSync(mainPath) || !fs.statSync(mainPath).isFile()) {
+        return registrar({
+          error: `El campo "main" de "${idPlugin}" debe apuntar a un archivo dentro de su carpeta`,
+        });
+      }
+      modulo = require(mainPath);
     } catch (e) {
       return registrar({ error: `No se pudo cargar el plugin "${idPlugin}": ${e.message}` });
     }

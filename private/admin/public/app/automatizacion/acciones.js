@@ -28,6 +28,10 @@ function actualizarBotonToggleGrupos() {
 function _accionesVincularFormularios(root) {
   const scope = root || document;
   scope.querySelectorAll("[data-accion-form]").forEach(form => {
+    // Marca de cambios sin guardar: cerrar el formulario o cambiar de
+    // acción pierde la edición, así que hay que preguntar antes.
+    form.addEventListener("input", () => { form.dataset.dirty = "1"; });
+    form.addEventListener("change", () => { form.dataset.dirty = "1"; });
     form.addEventListener("submit", event => {
       event.preventDefault();
       const guardar = form.querySelector("[data-accion-guardar]");
@@ -51,6 +55,19 @@ function _accionesVincularNuevaApp(root) {
     event.preventDefault();
     continuarNuevaApp();
   });
+}
+
+async function _accionesConfirmarDescarte(form) {
+  if (!form || form.dataset.dirty !== "1") return true;
+  const ok = await confirmarAccion({
+    titulo: t("acciones.descartar_titulo"),
+    mensaje: t("acciones.confirmar_descartar"),
+    confirmar: t("acciones.descartar"),
+    peligro: true,
+    icono: "triangleAlert",
+  });
+  if (ok) delete form.dataset.dirty;
+  return ok;
 }
 
 /* Mantiene sincronizados el texto visible y el nombre accesible del
@@ -166,29 +183,47 @@ async function vistaAcciones() {
 
   const filterBtn = document.getElementById("ac-filter-btn");
   const filterPop = document.getElementById("ac-filter-popover");
+  function cerrarFiltro({ devolverFoco = false } = {}) {
+    filterPop.classList.remove("open");
+    filterBtn.setAttribute("aria-expanded", "false");
+    if (devolverFoco) filterBtn.focus();
+  }
+
   filterBtn.onclick = (e) => {
     e.stopPropagation();
     const abierto = filterPop.classList.toggle("open");
     filterBtn.setAttribute("aria-expanded", abierto ? "true" : "false");
+    if (abierto) {
+      const primero = filterPop.querySelector(
+        "button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])"
+      );
+      primero?.focus();
+    }
   };
   filterBtn.onkeydown = (e) => {
-    if (e.key !== "Escape" || filterPop.classList.contains("open") === false) return;
+    if (e.key !== "Escape" || !filterPop.classList.contains("open")) return;
     e.preventDefault();
-    filterPop.classList.remove("open");
-    filterBtn.setAttribute("aria-expanded", "false");
+    cerrarFiltro();
   };
   filterPop.onclick = (e) => e.stopPropagation();
   filterPop.onkeydown = (e) => {
     if (e.key !== "Escape") return;
     e.preventDefault();
-    filterPop.classList.remove("open");
-    filterBtn.setAttribute("aria-expanded", "false");
-    filterBtn.focus();
+    cerrarFiltro({ devolverFoco: true });
   };
-  document.onclick = () => {
-    filterPop.classList.remove("open");
-    filterBtn.setAttribute("aria-expanded", "false");
-  };
+
+  // Nunca `document.onclick = …`: eso pisa el handler de cualquier otro
+  // módulo. Se usa addEventListener con un AbortController reutilizable
+  // para que una reinicialización de la vista no acumule listeners.
+  window.__accDocAbort?.abort();
+  window.__accDocAbort = new AbortController();
+  const { signal } = window.__accDocAbort;
+  document.addEventListener("click", () => cerrarFiltro(), { signal });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && filterPop.classList.contains("open")) {
+      cerrarFiltro({ devolverFoco: true });
+    }
+  }, { signal });
 
   renderAcciones();
 }
@@ -416,10 +451,14 @@ function renderAcciones() {
   }
 
   grupos.querySelectorAll("[data-toggle]").forEach(el => {
-    el.onclick = () => {
+    el.onclick = async () => {
       const id = el.getAttribute("data-toggle");
       const body = document.getElementById("body-" + id);
       const abierta = body.classList.contains("open");
+
+      const dirty = [...grupos.querySelectorAll(".action-group-body.open [data-accion-form]")]
+        .find((form) => form.dataset.dirty === "1");
+      if (dirty && !(await _accionesConfirmarDescarte(dirty))) return;
 
       grupos.querySelectorAll("[data-toggle]").forEach(other => {
         const otherId = other.getAttribute("data-toggle");
@@ -459,7 +498,11 @@ function formNuevaApp() {
   `;
 }
 
-function continuarNuevaApp() {
+async function continuarNuevaApp() {
+  // Volver a pulsar "Continuar" reemplaza los subformularios: si ya se
+  // editaron, se pide confirmación antes de descartarlos.
+  const subformExistente = document.querySelector("#app-subformularios [data-accion-form]");
+  if (subformExistente && !(await _accionesConfirmarDescarte(subformExistente))) return;
   const nombreApp = document.getElementById("app-nombre").value.trim();
   if (!nombreApp) return toast(t("acciones.falta_nombre_app"), true);
 

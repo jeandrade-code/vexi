@@ -147,7 +147,7 @@ function registrar(app, { db, rutas, gestorCsrf, actualizaciones }) {
 
         try {
             asegurarPreferenciasRequeridas(db);
-            const fila = db.prepare("SELECT clave FROM configuracion WHERE clave = ?").get(clave);
+            const fila = db.prepare("SELECT clave, tipo FROM configuracion WHERE clave = ?").get(clave);
             if (!fila) {
                 return res.status(404).json({ error: t("err.clave_no_existe", { clave }) });
             }
@@ -174,9 +174,45 @@ function registrar(app, { db, rutas, gestorCsrf, actualizaciones }) {
                 }
             }
 
+            // Validación por el tipo declarado en la tabla: antes cualquier
+            // valor se guardaba como string y `"false"` podía leerse como
+            // verdadero en los consumidores que comparan con `"1"`.
+            let textoFinal = texto;
+            if (texto !== "" && fila.tipo) {
+                if (fila.tipo === "int" || fila.tipo === "float") {
+                    const numero = Number(texto);
+                    if (!Number.isFinite(numero) || (fila.tipo === "int" && !Number.isInteger(numero))) {
+                        return res.status(400).json({ error: t("cfg.invalid.numero") });
+                    }
+                } else if (fila.tipo === "bool") {
+                    const normalizado = texto.toLowerCase();
+                    if (!["0", "1", "true", "false"].includes(normalizado)) {
+                        return res.status(400).json({ error: t("cfg.invalid.opcion") });
+                    }
+                    textoFinal = ["1", "true"].includes(normalizado) ? "1" : "0";
+                } else if (texto.length > 20000) {
+                    return res.status(400).json({ error: t("backend.err.config_texto_largo") });
+                }
+            }
+
+            if (clave.endsWith("_PORT")) {
+                const puerto = Number(textoFinal);
+                if (!Number.isInteger(puerto) || puerto < 1 || puerto > 65535) {
+                    return res.status(400).json({ error: t("backend.err.puerto_rango") });
+                }
+            }
+            if ((clave.endsWith("_URL") || clave.endsWith("_URL_BASE")) && textoFinal) {
+                try {
+                    const url = new URL(textoFinal);
+                    if (!["http:", "https:"].includes(url.protocol)) throw new Error("protocolo");
+                } catch {
+                    return res.status(400).json({ error: t("cfg.invalid.url") });
+                }
+            }
+
             db.exec("BEGIN");
 
-            db.prepare("UPDATE configuracion SET valor = ? WHERE clave = ?").run(texto, clave);
+            db.prepare("UPDATE configuracion SET valor = ? WHERE clave = ?").run(textoFinal, clave);
 
             // El inicio con Windows no es sólo una preferencia: se aplica al
             // registro HKCU\Run en la misma transacción. Si falla, se revierte
@@ -204,8 +240,8 @@ function registrar(app, { db, rutas, gestorCsrf, actualizaciones }) {
             // existe, para no romper BDs antiguas.
             if (clave === "IDIOMA") {
                 const derivadas = [
-                    ["WHISPER_LANGUAGE", texto],
-                    ["ACCION_CONFIRMACION_DEFAULT", texto === "en" ? "Done." : "Listo."],
+                    ["WHISPER_LANGUAGE", textoFinal],
+                    ["ACCION_CONFIRMACION_DEFAULT", textoFinal === "en" ? "Done." : "Listo."],
                 ];
                 for (const [claveDerivada, valorDerivado] of derivadas) {
                     if (db.prepare("SELECT clave FROM configuracion WHERE clave = ?").get(claveDerivada)) {
@@ -219,33 +255,36 @@ function registrar(app, { db, rutas, gestorCsrf, actualizaciones }) {
                 // columnas *_i18n conservan todas las traducciones, así que el
                 // cambio es reversible y no se pierde nada. El nombre canónico
                 // y el comando jamás se tocan.
-                accionesActualizadas = i18nAcciones.sincronizarAccionesConIdioma(db, texto);
+                accionesActualizadas = i18nAcciones.sincronizarAccionesConIdioma(db, textoFinal);
                 sincronizadas.push("ACCIONES_INSTALADAS");
             }
 
-            if (clave.endsWith("_PORT") && /^\d+$/.test(String(valor))) {
+            if (clave.endsWith("_PORT") && /^\d+$/.test(String(textoFinal))) {
                 const urlClave = clave.slice(0, -"_PORT".length) + "_URL";
                 const fila = db.prepare("SELECT valor FROM configuracion WHERE clave = ?").get(urlClave);
                 if (fila && /:\/\/[^/:]+:\d+/.test(fila.valor)) {
-                    const nuevaUrl = fila.valor.replace(/(:\/\/[^/:]+):\d+/, "$1:" + valor);
+                    const nuevaUrl = fila.valor.replace(/(:\/\/[^/:]+):\d+/, "$1:" + textoFinal);
                     db.prepare("UPDATE configuracion SET valor = ? WHERE clave = ?").run(nuevaUrl, urlClave);
                     sincronizadas.push(urlClave);
                 }
             }
 
             db.exec("COMMIT");
+            const requiereReinicio = /(?:_PORT|_URL|_URL_BASE)$/.test(clave);
             if (CLAVES_ACTUALIZACIONES.has(clave)) actualizaciones?.invalidar?.();
-            if (clave === "ZONA_HORARIA") fechas.configurarZona(texto);
+            if (clave === "ZONA_HORARIA") fechas.configurarZona(textoFinal);
             res.json({
                 ok: true,
                 sincronizadas,
                 accionesActualizadas,
+                requiere_reinicio: requiereReinicio,
                 ...(advertenciaInicio ? { advertencia: advertenciaInicio } : {}),
                 ...(inicioWindows ? { inicioWindows } : {}),
             });
         } catch (error) {
             try { db.exec("ROLLBACK"); } catch {}
-            res.status(500).json({ error: t("err.guardar_detalle", { detalle: error.message }) });
+            console.error("[admin/configuracion] guardar:", error.message);
+            res.status(500).json({ error: t("err.no_guardar") });
         }
     });
 
@@ -254,6 +293,17 @@ function registrar(app, { db, rutas, gestorCsrf, actualizaciones }) {
         if (!existe) {
             return res.status(400).json({ error: t("err.tabla_config_defecto_falta") });
         }
+
+        // La UI ya pide confirmación; el backend también la exige para que
+        // una petición directa no pueda borrar toda la configuración.
+        if (req.body?.confirmar !== true) {
+            return res.status(400).json({ error: t("err.confirmar_restablecer") });
+        }
+
+        // Una BD creada después del arranque puede no tener aún las claves
+        // requeridas (Ollama, tareas, micrófono…). Se siembran también sus
+        // defaults para que "Restablecer" no las deje fuera del catálogo.
+        asegurarPreferenciasRequeridas(db);
 
         const defectos = db.prepare("SELECT clave, valor, tipo, categoria, descripcion FROM configuracion_defecto").all();
         if (!defectos.length) {
@@ -278,10 +328,11 @@ function registrar(app, { db, rutas, gestorCsrf, actualizaciones }) {
             db.exec("COMMIT");
             const zonaRestaurada = defectos.find((f) => f.clave === "ZONA_HORARIA");
             if (zonaRestaurada) fechas.configurarZona(zonaRestaurada.valor);
-            res.json({ ok: true, restauradas: defectos.length });
+            res.json({ ok: true, restauradas: defectos.length, requiere_reinicio: true });
         } catch (error) {
             try { db.exec("ROLLBACK"); } catch {}
-            res.status(500).json({ error: t("err.restablecer_detalle", { detalle: error.message }) });
+            console.error("[admin/configuracion] restablecer:", error.message);
+            res.status(500).json({ error: t("err.no_restablecer") });
         }
     });
 }

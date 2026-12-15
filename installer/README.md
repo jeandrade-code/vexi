@@ -3,7 +3,8 @@
 Aplicación gráfica (PowerShell + WPF) que prepara Windows para correr Vexi:
 instala Node.js 24.10.0, Python 3.13.15, Ollama, WebView2 Runtime, las
 dependencias npm/pip de cada carpeta, los modelos de openWakeWord, la voz Piper
-`es_MX-claude-high` y un modelo chico de IA (`qwen2.5:0.5b-instruct`). El MSI de
+`es_MX-claude-high` (artefacto de bootstrap con hash fijado) y un modelo chico
+de IA (`qwen2.5:0.5b-instruct`, cambiable con `VEXI_OLLAMA_MODELO`). El MSI de
 Node se verifica con el SHA-256 publicado en `SHASUMS256.txt` y las descargas se
 reintentan hasta 3 veces.
 
@@ -79,6 +80,11 @@ heredada que apunte a **otra instalación** (por ejemplo `OTRA_RAIZ\data\...`)
 se ignora sin borrar archivos: el instalador no persiste rutas ajenas a esta
 copia.
 
+El modelo de bootstrap se puede cambiar con `VEXI_OLLAMA_MODELO` antes de
+ejecutar el instalador. En runtime manda `OLLAMA_MODELO` guardado en
+`configuracion` (editable en el panel); si la clave no existe todavía, los
+consumidores usan `config-defaults.js` (`models.OLLAMA_MODELO`).
+
 ## Wakeword Trainer (opcional)
 
 Este instalador **no** instala PyTorch ni crea el venv de entrenamiento
@@ -94,9 +100,12 @@ El código del entrenador está en `apps\wakeword-trainer\`. Usa
 El wakeword `resources\wakewords\hey_vexi.onnx` **sí se versiona** y funciona sin
 instalar el entrenador. La voz Piper (`resources\voice\es_MX-claude-high.onnx`)
 **no se versiona** por su licencia y tamaño (~63 MB): el instalador la descarga
-del repositorio oficial de Piper en esa misma ruta. Podés reemplazarla por la
-tuya; verificá la licencia del dataset antes de redistribuirla. Ver
-`THIRD_PARTY_NOTICES.md`.
+del repositorio oficial de Piper en esa misma ruta y verifica el hash remoto.
+Es un artefacto de bootstrap fijo; después de la instalación, las voces se
+administran desde **Panel → Configuración → Voces** (tabla `voces`). El seed
+registra el `.onnx` que realmente encuentre en `resources\voice` y no reactiva
+una voz existente si ya hay filas. Podés reemplazarla o sumar otras; verificá la
+licencia del dataset antes de redistribuirla. Ver `THIRD_PARTY_NOTICES.md`.
 
 ## Si no abre
 

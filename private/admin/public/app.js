@@ -52,7 +52,7 @@
   // (index.html). Así no hay dos números distintos que se desincronicen.
   const VERSION = (() => {
     const url = actual ? new URL(actual.src) : null;
-    return url?.searchParams.get("v") || "137";
+    return url?.searchParams.get("v") || "138";
   })();
 
   function cargarScript(nombre) {
@@ -72,9 +72,11 @@
 
   (async () => {
     try {
-      // 1. Cargar los módulos en orden. i18n.js ya está cargado
-      //    desde index.html, así que NO va en esta lista.
-      for (const modulo of modulos) await cargarScript(modulo);
+      // 2. Descargar los módulos en paralelo. `async = false` conserva el
+      //    orden de ejecución (los scripts dinámicos sin async se ejecutan
+      //    en el orden en que se insertan), así que las dependencias entre
+      //    módulos siguen intactas sin pagar 35 descargas en serie.
+      await Promise.all(modulos.map((modulo) => cargarScript(modulo)));
       // i18n.js arranca en DOMContentLoaded, que puede ocurrir antes de
       // que terminen estos scripts. El evento le avisa cuándo ya existen
       // vistaInicio(), render_nav() y el resto de la interfaz.

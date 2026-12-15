@@ -19,6 +19,17 @@ const { validarCodigoProveedor, CODIGO_EJEMPLO } = require("../lib/provider-code
 const crearTraductor = require(require("node:path").join(__dirname, "..", "..", "..", "database", "i18n-db"));
 
 const ROLES_VALIDOS = ["acciones", "intencion"];
+const TIMEOUT_MIN_MS = 1000;
+const TIMEOUT_MAX_MS = 600000;
+
+// Un timeout fuera de rango congela el panel 10 minutos o hace fallar la
+// llamada antes de salir a la red. Se acota siempre al rango útil.
+function normalizarTimeout(valor, defecto) {
+    if (valor === undefined || valor === null || valor === "") return defecto;
+    const numero = Number(valor);
+    if (!Number.isFinite(numero)) return defecto;
+    return Math.min(Math.max(Math.trunc(numero), TIMEOUT_MIN_MS), TIMEOUT_MAX_MS);
+}
 
 function registrar(app, { db, config, invalidacionCaches }) {
     const tr = crearTraductor(db);
@@ -59,11 +70,11 @@ function registrar(app, { db, config, invalidacionCaches }) {
             return res.status(400).json({ error: tr("err.falta_url_proveedor") });
         }
 
-        const existente = db.prepare("SELECT id FROM proveedores_ia WHERE nombre = ?").get(nombre.trim());
-        if (existente) return res.status(409).json({ error: tr("err.proveedor_existe", { nombre: nombre.trim() }) });
-
         const ordenMax = db.prepare("SELECT COALESCE(MAX(orden), 0) AS m FROM proveedores_ia").get().m;
 
+        // Sin SELECT previo: el UNIQUE de la tabla es la única fuente de
+        // verdad. Un check-then-insert deja una ventana de carrera entre dos
+        // pestañas que crean el mismo nombre a la vez.
         try {
             const info = db.prepare(`
                 INSERT INTO proveedores_ia (nombre, tipo, formato, modelo, url, api_key, codigo, orden, activo, timeout_ms)
@@ -72,19 +83,23 @@ function registrar(app, { db, config, invalidacionCaches }) {
                 nombre.trim(),
                 tipo,
                 formato,
-                (modelo || "").trim() || (esCustom ? "personalizado" : ""),
-                esCustom ? (url || "").trim() : url.trim(),
-                api_key && api_key.trim() ? api_key.trim() : null,
+                (typeof modelo === "string" ? modelo.trim() : "") || (esCustom ? "personalizado" : ""),
+                esCustom ? (typeof url === "string" ? url.trim() : "") : url.trim(),
+                typeof api_key === "string" && api_key.trim() ? api_key.trim() : null,
                 esCustom ? codigo : null,
                 ordenMax + 1,
-                parseInt(timeout_ms, 10) || 10000,
+                normalizarTimeout(timeout_ms, 10000),
             );
 
             invalidacionCaches?.invalidar("proveedor:crear");
 
             res.json({ ok: true, id: info.lastInsertRowid });
         } catch (error) {
-            res.status(500).json({ error: tr("err.no_guardar_proveedor_detalle", { detalle: error.message }) });
+            if (String(error?.message || "").includes("UNIQUE")) {
+                return res.status(409).json({ error: tr("err.proveedor_existe", { nombre: nombre.trim() }) });
+            }
+            console.error("[admin/proveedores] crear:", error.message);
+            res.status(500).json({ error: tr("err.no_guardar_proveedor") });
         }
     });
 
@@ -118,7 +133,8 @@ function registrar(app, { db, config, invalidacionCaches }) {
             res.json({ ok: true, proveedor: actual.nombre, rol });
         } catch (error) {
             db.exec("ROLLBACK");
-            res.status(500).json({ error: tr("err.no_asignar_rol", { detalle: error.message }) });
+            console.error("[admin/proveedores] asignar rol:", error.message);
+            res.status(500).json({ error: tr("err.no_asignar_rol_simple") });
         }
     });
 
@@ -167,7 +183,8 @@ function registrar(app, { db, config, invalidacionCaches }) {
             db.exec("COMMIT");
         } catch (error) {
             db.exec("ROLLBACK");
-            return res.status(500).json({ error: tr("err.no_reordenar", { detalle: error.message }) });
+            console.error("[admin/proveedores] reordenar:", error.message);
+            return res.status(500).json({ error: tr("err.no_reordenar_simple") });
         }
 
         invalidacionCaches?.invalidar("proveedor:reordenar");
@@ -182,11 +199,11 @@ function registrar(app, { db, config, invalidacionCaches }) {
             const actual = db.prepare("SELECT * FROM proveedores_ia WHERE id = ?").get(req.params.id);
             if (!actual) return res.status(404).json({ error: tr("err.proveedor_no_existe") });
 
-            const nuevoOrden = Number.isInteger(orden) ? orden : actual.orden;
+            const nuevoOrden = Number.isInteger(orden) ? Math.max(0, orden) : actual.orden;
             const nuevoModelo = typeof modelo === "string" ? modelo : actual.modelo;
             const nuevaUrl = typeof url === "string" ? url : actual.url;
             const nuevoActivo = typeof activo === "boolean" ? (activo ? 1 : 0) : actual.activo;
-            const nuevoTimeout = Number.isInteger(timeout_ms) ? timeout_ms : actual.timeout_ms;
+            const nuevoTimeout = normalizarTimeout(timeout_ms, actual.timeout_ms);
 
             let nuevaKey;
             if (api_key === null) nuevaKey = null;
@@ -206,26 +223,36 @@ function registrar(app, { db, config, invalidacionCaches }) {
                 nuevoCodigo = null;
             }
 
-            // Si se desactiva un proveedor, se le quitan sus roles
-            // (evita que un rol quede apuntando a un inactivo).
-            if (nuevoActivo === 0 && actual.activo === 1) {
-                db.prepare("DELETE FROM proveedores_roles WHERE proveedor_id = ?").run(req.params.id);
-            }
+            // Desactivar y quitar roles van juntos: si el UPDATE falla, el
+            // proveedor no puede quedar activo pero sin roles (o al revés).
+            db.exec("BEGIN");
+            try {
+                // Si se desactiva un proveedor, se le quitan sus roles
+                // (evita que un rol quede apuntando a un inactivo).
+                if (nuevoActivo === 0 && actual.activo === 1) {
+                    db.prepare("DELETE FROM proveedores_roles WHERE proveedor_id = ?").run(req.params.id);
+                }
 
-            db.prepare(`
-                UPDATE proveedores_ia
-                SET modelo = ?, url = ?, orden = ?, activo = ?, timeout_ms = ?, api_key = ?, codigo = ?
-                WHERE id = ?
-            `).run(
-                nuevoModelo, nuevaUrl, nuevoOrden, nuevoActivo,
-                nuevoTimeout, nuevaKey, nuevoCodigo, req.params.id,
-            );
+                db.prepare(`
+                    UPDATE proveedores_ia
+                    SET modelo = ?, url = ?, orden = ?, activo = ?, timeout_ms = ?, api_key = ?, codigo = ?
+                    WHERE id = ?
+                `).run(
+                    nuevoModelo, nuevaUrl, nuevoOrden, nuevoActivo,
+                    nuevoTimeout, nuevaKey, nuevoCodigo, req.params.id,
+                );
+                db.exec("COMMIT");
+            } catch (error) {
+                db.exec("ROLLBACK");
+                throw error;
+            }
 
             invalidacionCaches?.invalidar("proveedor:editar");
 
             res.json({ ok: true });
         } catch (error) {
-            res.status(500).json({ error: tr("err.no_guardar_proveedor_detalle", { detalle: error.message }) });
+            console.error("[admin/proveedores] editar:", error.message);
+            res.status(500).json({ error: tr("err.no_guardar_proveedor") });
         }
     });
 
@@ -254,23 +281,24 @@ function registrar(app, { db, config, invalidacionCaches }) {
 
     // ---------- Probar ----------
     app.post("/api/proveedores/:id/probar", async (req, res) => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 30000);
         try {
-            const controller = new AbortController();
-            const timer = setTimeout(() => controller.abort(), 30000);
             const r = await fetch(`${config.VEXI_AI_URL}/config/proveedores/${req.params.id}/probar`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ pregunta: req.body?.pregunta || "" }),
                 signal: controller.signal,
             });
-            clearTimeout(timer);
             const data = await r.json().catch(() => ({}));
             res.status(r.status).json(data);
         } catch (error) {
-            res.status(502).json({
-                ok: false,
-                error: tr("err.no_contactar_vexia_detalle", { url: config.VEXI_AI_URL, detalle: error.message }),
-            });
+            console.error("[admin/proveedores] probar:", error.message);
+            res.status(502).json({ ok: false, error: tr("err.no_probar_proveedor") });
+        } finally {
+            // También debe limpiarse si fetch lanzó: el timer no puede quedar
+            // vivo reteniendo el AbortController hasta el timeout.
+            clearTimeout(timer);
         }
     });
 }
@@ -294,7 +322,8 @@ function registrar_rol_acciones_impl(app, db, req, res, invalidacionCaches, tr) 
         res.json({ ok: true, clasificador: actual.nombre });
     } catch (error) {
         db.exec("ROLLBACK");
-        res.status(500).json({ error: tr("err.no_marcar_clasificador", { detalle: error.message }) });
+        console.error("[admin/proveedores] clasificador:", error.message);
+        res.status(500).json({ error: tr("err.no_marcar_clasificador_simple") });
     }
 }
 

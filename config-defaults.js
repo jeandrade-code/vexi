@@ -33,6 +33,19 @@ const ports = {
   OLLAMA_PORT:       puerto("VEXI_OLLAMA_PORT", puerto("OLLAMA_PORT", 11434)),
 };
 
+const updates = {
+  // Repositorio oficial de releases. El buscador de actualizaciones lo usa
+  // cuando la BD o el entorno no definen uno válido.
+  REPOSITORIO: "jeandrade-code/vexi",
+};
+
+const models = {
+  // Modelo chico que descarga el instalador. En runtime el panel y los
+  // consumidores usan OLLAMA_MODELO de la BD (editable en Configuración);
+  // esto es sólo el valor de fábrica y el fallback cuando todavía no hay BD.
+  OLLAMA_MODELO: process.env.VEXI_OLLAMA_MODELO || "qwen2.5:0.5b-instruct",
+};
+
 const urls = {
   VEXI_AI_URL:      url("VEXI_AI_URL", ports.VEXI_AI_PORT),
   CEREBRO_URL:      url("CEREBRO_URL", ports.CEREBRO_PORT, "orden"),
@@ -47,4 +60,4 @@ const urls = {
   OLLAMA_GENERATE_URL: url("VEXI_OLLAMA_GENERATE_URL", ports.OLLAMA_PORT, "api/generate"),
 };
 
-module.exports = { ports, urls };
+module.exports = { ports, urls, models, updates };

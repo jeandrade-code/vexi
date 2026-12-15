@@ -271,6 +271,38 @@ function createChatService({ db, obtenerPromptChatCompleto, obtenerPromptODefaul
   //   { type: "fin", respuesta, proveedor, archivos, avisos, uso }
   //   { type: "error", avisos }
 
+  // El streaming no puede colgarse para siempre: si el proveedor no manda
+  // headers o deja de mandar chunks, se aborta. El temporizador se reinicia
+  // con cada chunk, así que una generación larga pero viva no se corta.
+  const TIMEOUT_STREAM_INACTIVIDAD_MS = 60000;
+  function timeoutStream(proveedor) {
+    const configurado = Number(proveedor.timeout_ms) || 0;
+    return Math.min(Math.max(configurado, TIMEOUT_STREAM_INACTIVIDAD_MS), 600000);
+  }
+
+  function crearGuardiaStream(controller, ms) {
+    let temporizador = setTimeout(() => controller.abort(), ms);
+    temporizador.unref?.();
+    return {
+      tocar() {
+        clearTimeout(temporizador);
+        temporizador = setTimeout(() => controller.abort(), ms);
+        temporizador.unref?.();
+      },
+      detener() {
+        clearTimeout(temporizador);
+      },
+    };
+  }
+
+  function textoConAdjuntos(user, adjuntos) {
+    const documentos = adjuntos.filter((a) => !a.esImagen && a.contenidoTexto);
+    if (!documentos.length) return user;
+    return user + "\n\n" + documentos
+      .map((a) => `[${a.nombre}]\n${a.contenidoTexto}`)
+      .join("\n\n");
+  }
+
   async function* llamarProveedorStream(proveedor, system, user, historial, adjuntos) {
     const formato = (proveedor.formato || "ollama").toLowerCase();
     const headersJson = { "Content-Type": "application/json" };
@@ -299,65 +331,79 @@ function createChatService({ db, obtenerPromptChatCompleto, obtenerPromptODefaul
       const soloTexto = partesUsuario.length === 1 && partesUsuario[0].type === "text";
       messages.push({ role: "user", content: soloTexto ? partesUsuario[0].text : partesUsuario });
 
-      const resp = await fetch(proveedor.url, {
-        method: "POST",
-        headers: { ...headersJson, "Authorization": `Bearer ${proveedor.api_key || ""}` },
-        body: JSON.stringify({
-          model: proveedor.modelo,
-          messages,
-          temperature: 0.7,
-          stream: true,
-          stream_options: { include_usage: true }
-        })
-      });
-      if (!resp.ok) {
-        const err = await resp.text().catch(() => "");
-        throw new Error(`${proveedor.nombre} HTTP ${resp.status}: ${err.slice(0, 200)}`);
-      }
-
-      const reader = resp.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const lineas = buffer.split("\n");
-        buffer = lineas.pop();
-        for (const linea of lineas) {
-          const limpia = linea.trim();
-          if (!limpia.startsWith("data:")) continue;
-          const payload = limpia.slice(5).trim();
-          if (payload === "[DONE]") return uso;
-          try {
-            const json = JSON.parse(payload);
-            const delta = json.choices?.[0]?.delta?.content;
-            if (delta) yield delta;
-            if (json.usage) {
-              uso = {
-                prompt_tokens: json.usage.prompt_tokens ?? null,
-                completion_tokens: json.usage.completion_tokens ?? null,
-                total_tokens: json.usage.total_tokens ?? null,
-                modelo: proveedor.modelo,
-              };
-            }
-          } catch { /* chunk parcial */ }
+      const controller = new AbortController();
+      const guardia = crearGuardiaStream(controller, timeoutStream(proveedor));
+      try {
+        const resp = await fetch(proveedor.url, {
+          method: "POST",
+          headers: { ...headersJson, "Authorization": `Bearer ${proveedor.api_key || ""}` },
+          body: JSON.stringify({
+            model: proveedor.modelo,
+            messages,
+            temperature: 0.7,
+            stream: true,
+            stream_options: { include_usage: true }
+          }),
+          signal: controller.signal,
+        });
+        if (!resp.ok) {
+          const err = await resp.text().catch(() => "");
+          throw new Error(`${proveedor.nombre} HTTP ${resp.status}: ${err.slice(0, 200)}`);
         }
+
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        while (true) {
+          const { done, value } = await reader.read();
+          guardia.tocar();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lineas = buffer.split("\n");
+          buffer = lineas.pop();
+          for (const linea of lineas) {
+            const limpia = linea.trim();
+            if (!limpia.startsWith("data:")) continue;
+            const payload = limpia.slice(5).trim();
+            if (payload === "[DONE]") return uso;
+            try {
+              const json = JSON.parse(payload);
+              const delta = json.choices?.[0]?.delta?.content;
+              if (delta) yield delta;
+              if (json.usage) {
+                uso = {
+                  prompt_tokens: json.usage.prompt_tokens ?? null,
+                  completion_tokens: json.usage.completion_tokens ?? null,
+                  total_tokens: json.usage.total_tokens ?? null,
+                  modelo: proveedor.modelo,
+                };
+              }
+            } catch { /* chunk parcial */ }
+          }
+        }
+        return uso;
+      } finally {
+        guardia.detener();
       }
-      return uso;
     }
 
     // -------- Ollama --------
     if (formato === "ollama") {
       const keepAlive = keepAliveOllama();
       const usaChat = /\/api\/chat\b/.test(proveedor.url);
+      const imagenes = adjuntos.filter((a) => a.esImagen && a.contenidoBase64);
+      const preguntaConAdjuntos = textoConAdjuntos(user, adjuntos);
       const body = usaChat
         ? {
             model: proveedor.modelo,
             messages: [
               { role: "system", content: system },
               ...historial.filter((h) => h.role === "user" || h.role === "assistant"),
-              { role: "user", content: user }
+              {
+                role: "user",
+                content: preguntaConAdjuntos,
+                ...(imagenes.length ? { images: imagenes.map((img) => img.contenidoBase64) } : {}),
+              }
             ],
             stream: true,
             keep_alive: keepAlive,
@@ -366,58 +412,67 @@ function createChatService({ db, obtenerPromptChatCompleto, obtenerPromptODefaul
         : {
             model: proveedor.modelo,
             system,
-            prompt: user,
+            prompt: preguntaConAdjuntos,
             stream: true,
             keep_alive: keepAlive,
-            options: { temperature: 0.7 }
+            options: { temperature: 0.7 },
+            ...(imagenes.length ? { images: imagenes.map((img) => img.contenidoBase64) } : {}),
           };
 
-      const resp = await fetch(proveedor.url, {
-        method: "POST",
-        headers: headersJson,
-        body: JSON.stringify(body)
-      });
-      if (!resp.ok) {
-        const err = await resp.text().catch(() => "");
-        throw new Error(`Ollama HTTP ${resp.status}: ${err.slice(0, 200)}`);
-      }
-
-      const reader = resp.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const lineas = buffer.split("\n");
-        buffer = lineas.pop();
-        for (const linea of lineas) {
-          const limpia = linea.trim();
-          if (!limpia) continue;
-          try {
-            const json = JSON.parse(limpia);
-            const txt = json.response || json.message?.content;
-            if (txt) yield txt;
-            if (json.prompt_eval_count != null || json.eval_count != null) {
-              uso = {
-                prompt_tokens: json.prompt_eval_count ?? null,
-                completion_tokens: json.eval_count ?? null,
-                total_tokens: (json.prompt_eval_count ?? 0) + (json.eval_count ?? 0),
-                modelo: proveedor.modelo,
-              };
-            }
-            if (json.done) return uso;
-          } catch { /* ignorar */ }
+      const controller = new AbortController();
+      const guardia = crearGuardiaStream(controller, timeoutStream(proveedor));
+      try {
+        const resp = await fetch(proveedor.url, {
+          method: "POST",
+          headers: headersJson,
+          body: JSON.stringify(body),
+          signal: controller.signal,
+        });
+        if (!resp.ok) {
+          const err = await resp.text().catch(() => "");
+          throw new Error(`Ollama HTTP ${resp.status}: ${err.slice(0, 200)}`);
         }
+
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        while (true) {
+          const { done, value } = await reader.read();
+          guardia.tocar();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lineas = buffer.split("\n");
+          buffer = lineas.pop();
+          for (const linea of lineas) {
+            const limpia = linea.trim();
+            if (!limpia) continue;
+            try {
+              const json = JSON.parse(limpia);
+              const txt = json.response || json.message?.content;
+              if (txt) yield txt;
+              if (json.prompt_eval_count != null || json.eval_count != null) {
+                uso = {
+                  prompt_tokens: json.prompt_eval_count ?? null,
+                  completion_tokens: json.eval_count ?? null,
+                  total_tokens: (json.prompt_eval_count ?? 0) + (json.eval_count ?? 0),
+                  modelo: proveedor.modelo,
+                };
+              }
+              if (json.done) return uso;
+            } catch { /* ignorar */ }
+          }
+        }
+        return uso;
+      } finally {
+        guardia.detener();
       }
-      return uso;
     }
 
     // -------- Gemini --------
     if (formato === "gemini") {
       let baseUrl = proveedor.url.replace(/\/$/, "");
       baseUrl = baseUrl.replace(/:generateContent.*$/, "");
-      const url = `${baseUrl}:streamGenerateContent?alt=sse&key=${proveedor.api_key || ""}`;
+      const url = `${baseUrl}:streamGenerateContent?alt=sse&key=${encodeURIComponent(proveedor.api_key || "")}`;
 
       const contents = [];
       for (const h of historial) {
@@ -430,9 +485,11 @@ function createChatService({ db, obtenerPromptChatCompleto, obtenerPromptODefaul
       }
       const partesUsuario = [{ text: user }];
       for (const a of adjuntos) {
-        if (a.esImagen && a.contenidoBase64) {
+        // La API de Gemini usa camelCase (inlineData/mimeType). Con
+        // inline_data el proveedor ignoraba la imagen en silencio.
+        if (a.contenidoBase64 && (a.esImagen || a.tipoMime === "application/pdf")) {
           partesUsuario.push({
-            inline_data: { mime_type: a.tipoMime, data: a.contenidoBase64 }
+            inlineData: { mimeType: a.tipoMime, data: a.contenidoBase64 }
           });
         } else if (a.contenidoTexto) {
           partesUsuario.push({ text: `[${a.nombre}]\n${a.contenidoTexto}` });
@@ -440,51 +497,59 @@ function createChatService({ db, obtenerPromptChatCompleto, obtenerPromptODefaul
       }
       contents.push({ role: "user", parts: partesUsuario });
 
-      const resp = await fetch(url, {
-        method: "POST",
-        headers: headersJson,
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: system }] },
-          contents,
-          generationConfig: { temperature: 0.7 }
-        })
-      });
-      if (!resp.ok) {
-        const err = await resp.text().catch(() => "");
-        throw new Error(`Gemini HTTP ${resp.status}: ${err.slice(0, 200)}`);
-      }
-
-      const reader = resp.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const lineas = buffer.split("\n");
-        buffer = lineas.pop();
-        for (const linea of lineas) {
-          const limpia = linea.trim();
-          if (!limpia.startsWith("data:")) continue;
-          const payload = limpia.slice(5).trim();
-          try {
-            const json = JSON.parse(payload);
-            const partes = json.candidates?.[0]?.content?.parts || [];
-            for (const p of partes) {
-              if (p.text) yield p.text;
-            }
-            if (json.usageMetadata) {
-              uso = {
-                prompt_tokens: json.usageMetadata.promptTokenCount ?? null,
-                completion_tokens: json.usageMetadata.candidatesTokenCount ?? null,
-                total_tokens: json.usageMetadata.totalTokenCount ?? null,
-                modelo: proveedor.modelo,
-              };
-            }
-          } catch { /* ignorar */ }
+      const controller = new AbortController();
+      const guardia = crearGuardiaStream(controller, timeoutStream(proveedor));
+      try {
+        const resp = await fetch(url, {
+          method: "POST",
+          headers: headersJson,
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: system }] },
+            contents,
+            generationConfig: { temperature: 0.7 }
+          }),
+          signal: controller.signal,
+        });
+        if (!resp.ok) {
+          const err = await resp.text().catch(() => "");
+          throw new Error(`Gemini HTTP ${resp.status}: ${err.slice(0, 200)}`);
         }
+
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        while (true) {
+          const { done, value } = await reader.read();
+          guardia.tocar();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lineas = buffer.split("\n");
+          buffer = lineas.pop();
+          for (const linea of lineas) {
+            const limpia = linea.trim();
+            if (!limpia.startsWith("data:")) continue;
+            const payload = limpia.slice(5).trim();
+            try {
+              const json = JSON.parse(payload);
+              const partes = json.candidates?.[0]?.content?.parts || [];
+              for (const p of partes) {
+                if (p.text) yield p.text;
+              }
+              if (json.usageMetadata) {
+                uso = {
+                  prompt_tokens: json.usageMetadata.promptTokenCount ?? null,
+                  completion_tokens: json.usageMetadata.candidatesTokenCount ?? null,
+                  total_tokens: json.usageMetadata.totalTokenCount ?? null,
+                  modelo: proveedor.modelo,
+                };
+              }
+            } catch { /* ignorar */ }
+          }
+        }
+        return uso;
+      } finally {
+        guardia.detener();
       }
-      return uso;
     }
 
     throw new Error(`Formato de streaming no soportado: ${formato}`);

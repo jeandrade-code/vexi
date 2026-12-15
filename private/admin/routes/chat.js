@@ -16,6 +16,29 @@
 const path = require("node:path");
 const i18nServicio = require(path.join(__dirname, "..", "..", "..", "database", "i18n-servicio"));
 
+// Un stream SSE puede ser largo, pero no infinito. El motor ya aborta tras
+// 60 s sin chunks; esta guardia cubre además un chat colgado y una duración
+// total anormal sin cortar generaciones normales.
+const STREAM_INACTIVIDAD_MS = 5 * 60 * 1000;
+const STREAM_MAX_MS = 30 * 60 * 1000;
+
+function crearGuardiaStream(controller) {
+    let inactividad = null;
+    const total = setTimeout(() => controller.abort(), STREAM_MAX_MS);
+    total.unref?.();
+    const tocar = () => {
+        if (inactividad) clearTimeout(inactividad);
+        inactividad = setTimeout(() => controller.abort(), STREAM_INACTIVIDAD_MS);
+        inactividad.unref?.();
+    };
+    const detener = () => {
+        if (inactividad) clearTimeout(inactividad);
+        clearTimeout(total);
+    };
+    tocar();
+    return { tocar, detener };
+}
+
 function registrar(app, { config, ping, processManager }) {
     app.post("/api/chatia/iniciar", async (req, res) => {
         const [vexIACorre, cerebroCorre] = await Promise.all([
@@ -73,7 +96,25 @@ function registrar(app, { config, ping, processManager }) {
     // ============================================================
     // Express 5 (path-to-regexp v8) ya no acepta "*" suelto: el comodín debe
     // llevar nombre y llega como array de segmentos.
+    const METODOS_PROXY = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);
     app.all(["/api/chat", "/api/chat/{*splat}"], async (req, res) => {
+        // app.all deja pasar cualquier verbo (TRACE, CONNECT...). El proxy
+        // sólo reenvía los que el chat entiende.
+        if (!METODOS_PROXY.has(req.method)) {
+            res.setHeader("Allow", [...METODOS_PROXY].join(", "));
+            return res.status(405).json({ error: "Método no permitido." });
+        }
+
+        // Contrato explícito: este proxy sólo transporta JSON. Un multipart
+        // o un binario se rechaza aquí en vez de reenviarse con un
+        // Content-Type mentiroso y llegar al chat como cuerpo vacío.
+        if (["POST", "PUT", "PATCH"].includes(req.method)) {
+            const tipo = String(req.headers?.["content-type"] || "").toLowerCase();
+            if (!tipo.includes("application/json")) {
+                return res.status(415).json({ error: i18nServicio.t("err.chat_solo_json") });
+            }
+        }
+
         const resto = Array.isArray(req.params.splat)
             ? req.params.splat.join("/")
             : (req.params.splat || "");
@@ -116,8 +157,9 @@ function registrar(app, { config, ping, processManager }) {
                 return res.status(504).json({ error: i18nServicio.t("err.chat_timeout") });
             }
             if (error.name === "AbortError") return;
+            console.error("[proxy chat] no responde:", error.message);
             return res.status(502).json({
-                error: i18nServicio.t("backend.err.chat_no_responde", { url: config.CHAT_URL, err: error.message }),
+                error: i18nServicio.t("backend.err.chat_no_responde_simple"),
             });
         } finally {
             clearTimeout(temporizadorConexion);
@@ -127,6 +169,10 @@ function registrar(app, { config, ping, processManager }) {
 
         // ---- Caso 1: SSE (streaming) ----
         if (contentType.includes("text/event-stream")) {
+            // El status debe copiarse ANTES de flushHeaders: una vez enviadas
+            // las cabeceras, Express ya no puede cambiarlo y un 4xx/5xx del
+            // chat llegaría al navegador como 200.
+            res.status(resp.status);
             res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
             res.setHeader("Cache-Control", "no-cache, no-transform");
             res.setHeader("Connection", "keep-alive");
@@ -134,11 +180,13 @@ function registrar(app, { config, ping, processManager }) {
             if (res.socket) res.socket.setNoDelay(true);
             if (typeof res.flushHeaders === "function") res.flushHeaders();
 
+            const guardia = crearGuardiaStream(controller);
             try {
                 const reader = resp.body.getReader();
                 while (true) {
                     const { done, value } = await reader.read();
                     if (done) break;
+                    guardia.tocar();
                     res.write(Buffer.from(value));
                 }
             } catch (error) {
@@ -146,6 +194,7 @@ function registrar(app, { config, ping, processManager }) {
                     console.error("[proxy chat SSE]", error.message);
                 }
             } finally {
+                guardia.detener();
                 try { res.end(); } catch { /* ya cerrada */ }
             }
             return;
@@ -158,8 +207,9 @@ function registrar(app, { config, ping, processManager }) {
                 res.status(resp.status).json(data);
             } catch (error) {
                 if (error.name === "AbortError") return;
+                console.error("[proxy chat] leer respuesta:", error.message);
                 res.status(502).json({
-                    error: i18nServicio.t("backend.err.chat_leer_respuesta", { err: error.message }),
+                    error: i18nServicio.t("backend.err.chat_leer_respuesta_simple"),
                 });
             }
             return;
@@ -173,11 +223,13 @@ function registrar(app, { config, ping, processManager }) {
         res.status(resp.status);
         res.setHeader("Content-Type", contentType || "application/octet-stream");
 
+        const guardia = crearGuardiaStream(controller);
         try {
             const reader = resp.body.getReader();
             while (true) {
                 const { done, value } = await reader.read();
                 if (done) break;
+                guardia.tocar();
                 res.write(Buffer.from(value));
             }
         } catch (error) {
@@ -185,6 +237,7 @@ function registrar(app, { config, ping, processManager }) {
                 console.error("[proxy chat passthrough]", error.message);
             }
         } finally {
+            guardia.detener();
             try { res.end(); } catch { /* ya cerrada */ }
         }
     });

@@ -372,7 +372,10 @@ async function vistaRutinas() {
       </section>
 
       <section class="dash-block">
-        <header class="dash-block-head"><h2>${t("rt.ejecuciones")}</h2></header>
+        <header class="dash-block-head">
+          <h2>${t("rt.ejecuciones")}</h2>
+          <button type="button" class="btn btn-ghost btn-xs" id="rt-auto-pausa" aria-pressed="false">${icon("pause")}${t("rt.auto_pausar")}</button>
+        </header>
         <div class="dash-block-body"><div id="rt-ejecuciones" class="rt-item-list" role="list" aria-busy="true">${skeletonLista(3)}</div></div>
       </section>
     </div>`,
@@ -481,6 +484,12 @@ async function vistaRutinas() {
   }
 
   function renderDisparadores() {
+    // Repintar todo el bloque (al cambiar la frecuencia, por ejemplo)
+    // destruye el control que tenía el foco. Se recuerda su id y se
+    // restaura cuando el nuevo marcado ya está en el DOM.
+    const focoPrevio = holderDisparadores.contains(document.activeElement)
+      ? document.activeElement?.id || null
+      : null;
     if (!disparadores.length) {
       holderDisparadores.innerHTML = `<p class="hint">${t("rt.disparador.vacio")}</p>`;
       renderResumen();
@@ -541,6 +550,10 @@ async function vistaRutinas() {
         </div>`;
     }).join("");
 
+    if (focoPrevio) {
+      const destino = document.getElementById(focoPrevio);
+      if (destino) destino.focus({ preventScroll: true });
+    }
     holderDisparadores.querySelectorAll("[data-rt-quitar]").forEach(btn => {
       btn.addEventListener("click", () => {
         disparadores = disparadores.filter(d => d.uid !== btn.dataset.rtQuitar);
@@ -668,7 +681,15 @@ async function vistaRutinas() {
   function sincronizarJson(uid) {
     const seleccionada = seleccion.find(s => s.uid === uid);
     const area = holderSeleccion.querySelector(`[data-rt-param-json="${uid}"]`);
-    if (seleccionada && area) area.value = JSON.stringify(seleccionada.parametros || {}, null, 2);
+    if (!seleccionada || !area) return;
+    // No pisar un JSON inválido que el usuario está escribiendo: perdería
+    // su edición sin aviso. Queda marcado y el submit lo vuelve a validar.
+    if (area.getAttribute("aria-invalid") === "true" && area.value.trim()) {
+      marcarAviso(t("rt.parametros.json_sin_pisar"), "warn");
+      return;
+    }
+    area.value = JSON.stringify(seleccionada.parametros || {}, null, 2);
+    marcarParametro(area, true);
   }
 
   function renderResultados() {
@@ -934,14 +955,18 @@ async function vistaRutinas() {
     });
   }
 
+  let ejecucionesTodas = false;
+  let ultimasEjecuciones = [];
+
   function pintarEjecuciones(filas) {
+    ultimasEjecuciones = Array.isArray(filas) ? filas : [];
     if (!filas?.length) {
       ejecuciones.removeAttribute("role");
       ejecuciones.innerHTML = `<p class="hint">${t("rt.sin_ejecuciones")}</p>`;
       return;
     }
     ejecuciones.setAttribute("role", "list");
-    ejecuciones.innerHTML = filas.slice(0, 20).map((e) => {
+    ejecuciones.innerHTML = filas.slice(0, ejecucionesTodas ? filas.length : 20).map((e) => {
       const estado = rutinaEstadoSemantico(e.estado);
       const estadoTexto = rutinaEstadoEjecucionTexto(e.estado);
       const fecha = new Date(e.ocurrencia_epoch_ms).toLocaleString(currentLang === "en" ? "en-US" : "es-ES");
@@ -954,7 +979,9 @@ async function vistaRutinas() {
         </div>
         <span class="rt-state" data-state="${estado}">${esc(estadoTexto)}</span>
       </article>`;
-    }).join("");
+    }).join("") + (filas.length > 20
+      ? `<div class="prod-load-more"><button type="button" class="btn btn-outline btn-xs" data-rt-ver-ejecuciones="1" aria-expanded="${ejecucionesTodas}">${icon(ejecucionesTodas ? "chevronUp" : "chevronDown")}${t(ejecucionesTodas ? "rt.ejecuciones.ver_menos" : "rt.ejecuciones.ver_todas", { n: filas.length })}</button></div>`
+      : "");
   }
 
   async function cargarCatalogo() {
@@ -1087,6 +1114,9 @@ async function vistaRutinas() {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (guardando) return;
+    // La validación nativa pinta el globo sobre el campo (por ejemplo el
+    // nombre obligatorio) en vez de fallar en silencio.
+    if (typeof form.reportValidity === "function" && !form.reportValidity()) return;
     marcarAviso("");
     if (!seleccion.length) {
       marcarAviso(t("rt.validacion.acciones"), "error");
@@ -1162,10 +1192,27 @@ async function vistaRutinas() {
   botonCancelar.addEventListener("click", () => limpiarForm());
   botonRefrescar.addEventListener("click", () => cargar());
   botonReintentar.addEventListener("click", () => cargar());
+  ejecuciones.addEventListener("click", (evento) => {
+    const boton = evento.target.closest("[data-rt-ver-ejecuciones]");
+    if (!boton) return;
+    ejecucionesTodas = !ejecucionesTodas;
+    pintarEjecuciones(ultimasEjecuciones);
+  });
+  // El refresco automático mantiene la lista al día, pero debe poder
+  // pausarse mientras se revisa una ejecución concreta.
+  let autoPausado = false;
+  const botonAuto = document.getElementById("rt-auto-pausa");
+  botonAuto?.addEventListener("click", () => {
+    autoPausado = !autoPausado;
+    botonAuto.setAttribute("aria-pressed", String(autoPausado));
+    botonAuto.innerHTML = `${icon(autoPausado ? "play" : "pause")}${t(autoPausado ? "rt.auto_reanudar" : "rt.auto_pausar")}`;
+    if (!autoPausado) cargar();
+  });
   form.addEventListener("input", () => {
     if (aviso.dataset.state === "success") marcarAviso("");
   });
   intervaloRutinasPanel = setInterval(() => {
+    if (autoPausado) return;
     if (typeof seccionActual !== "undefined" && seccionActual === "rutinas") cargar();
   }, 15000);
 

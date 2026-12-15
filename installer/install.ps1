@@ -104,12 +104,13 @@ function Get-T-ES {
         WebViewAlreadyOk     = "WebView2 Runtime ya estaba instalado"
         WebViewInstalled     = "WebView2 Runtime instalado"
         WebViewNotDetected   = "WebView2 Runtime: no se detecto tras la instalacion"
-        VoiceModelInstalling = "Descargando voz Piper es_MX-claude-high (63 MB)..."
+        VoiceModelInstalling = "Descargando voz Piper (63 MB)..."
         VoiceModelDownloading = "Descargando modelos de voz..."
         VoiceModelAlreadyOk  = "La voz Piper ya estaba instalada"
         VoiceModelInstalled  = "Voz Piper instalada"
         VoiceModelSkip       = "Voz Piper no descargada. La voz no funcionara hasta instalarla."
         HashMismatch         = "Descarga de {0} rechazada: el SHA-256 no coincide."
+        FirmaInvalida        = "Descarga de {0} rechazada: la firma digital no es válida."
         PythonAlreadyOk      = "Python ya estaba instalado"
         OllamaAlreadyOk      = "Ollama ya estaba instalado"
         NodeInstalled        = "Node.js {0} instalado"
@@ -161,7 +162,7 @@ function Get-T-ES {
         ConfirmOllamaMsg     = "Ollama no esta instalado.`n`nEs el fallback local de IA.`n`nInstalarlo ahora?"
         ConfirmNpmMsg        = "Correr 'npm install' en cada carpeta del proyecto?"
         ConfirmPipMsg        = "Correr 'pip install' de las librerias Python?"
-        ConfirmModelMsg      = "Descargar el modelo qwen2.5:0.5b-instruct (~400 MB)?"
+        ConfirmModelMsg      = "Descargar el modelo {0} (~400 MB)?"
         VexiExeMissing       = "Falta Vexi.exe"
         VexiExeMissingMsg    = "No encontre Vexi.exe.`n`nPodes abrir el panel con:`n  cd {0}\private\admin`n  node server.js"
         ConfirmExitTitle     = "Salir"
@@ -229,12 +230,13 @@ function Get-T-EN {
         WebViewAlreadyOk     = "WebView2 Runtime already installed"
         WebViewInstalled     = "WebView2 Runtime installed"
         WebViewNotDetected   = "WebView2 Runtime: not detected after installation"
-        VoiceModelInstalling = "Downloading Piper voice es_MX-claude-high (63 MB)..."
+        VoiceModelInstalling = "Downloading Piper voice (63 MB)..."
         VoiceModelDownloading = "Downloading voice models..."
         VoiceModelAlreadyOk  = "Piper voice already installed"
         VoiceModelInstalled  = "Piper voice installed"
         VoiceModelSkip       = "Piper voice not downloaded. Voice will not work until it is installed."
         HashMismatch         = "Download of {0} rejected: SHA-256 mismatch."
+        FirmaInvalida        = "Download of {0} rejected: the digital signature is not valid."
         PythonAlreadyOk      = "Python already installed"
         OllamaAlreadyOk      = "Ollama already installed"
         NodeInstalled        = "Node.js {0} installed"
@@ -286,7 +288,7 @@ function Get-T-EN {
         ConfirmOllamaMsg     = "Ollama is not installed.`n`nLocal AI fallback.`n`nInstall it now?"
         ConfirmNpmMsg        = "Run 'npm install' in each project folder?"
         ConfirmPipMsg        = "Run 'pip install' for the Python libraries?"
-        ConfirmModelMsg      = "Download model qwen2.5:0.5b-instruct (~400 MB)?"
+        ConfirmModelMsg      = "Download model {0} (~400 MB)?"
         VexiExeMissing       = "Vexi.exe not found"
         VexiExeMissingMsg    = "Couldn't find Vexi.exe.`n`nYou can open the panel with:`n  cd {0}\private\admin`n  node server.js"
         ConfirmExitTitle     = "Exit"
@@ -319,6 +321,17 @@ $INSTALLER_DIR = Join-Path $VEXI_ROOT "installer"
 $LOG_DIR = Join-Path $INSTALLER_DIR "logs"
 $LOG_FILE = Join-Path $LOG_DIR "installer.log"
 $TEMP_DIR = Join-Path $env:TEMP "vexi-installer"
+
+# Modelo chico que descarga el instalador. Todavía no existe la BD, así que
+# este valor es el bootstrap; en runtime el panel usa OLLAMA_MODELO de la BD.
+# VEXI_OLLAMA_MODELO permite cambiarlo sin editar el script.
+$script:ModeloOllama = if ($env:VEXI_OLLAMA_MODELO) { $env:VEXI_OLLAMA_MODELO } else { "qwen2.5:0.5b-instruct" }
+
+# Voz Piper de bootstrap: el instalador descarga este artefacto fijo y lo
+# verifica contra el hash remoto de HuggingFace. Todavía no existe la BD; en
+# runtime las voces se administran desde el panel y la tabla `voces`.
+$script:VozPiperArchivo = "es_MX-claude-high.onnx"
+$script:VozPiperBase = "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_MX/claude/high"
 
 if (-not (Test-Path $LOG_DIR)) { New-Item -ItemType Directory -Path $LOG_DIR -Force | Out-Null }
 if (-not (Test-Path $TEMP_DIR)) { New-Item -ItemType Directory -Path $TEMP_DIR -Force | Out-Null }
@@ -1157,8 +1170,49 @@ function Obtener-Hash-Archivo {
     catch { return $null }
 }
 
+# SHA-1 del objeto git (`blob <tamaño>\0<contenido>`). HuggingFace publica
+# ese valor en ETag para los archivos que no usan LFS.
+function Obtener-GitBlobSha1 {
+    param([string]$Ruta)
+    try {
+        $bytes = [IO.File]::ReadAllBytes($Ruta)
+        $cabecera = [Text.Encoding]::ASCII.GetBytes("blob $($bytes.Length)`0")
+        $sha = [Security.Cryptography.SHA1]::Create()
+        try {
+            $buffer = New-Object byte[] $cabecera.Length
+            $sha.TransformBlock($cabecera, 0, $cabecera.Length, $buffer, 0) | Out-Null
+            $sha.TransformFinalBlock($bytes, 0, $bytes.Length) | Out-Null
+            return ([BitConverter]::ToString($sha.Hash) -replace '-', '').ToLowerInvariant()
+        } finally { $sha.Dispose() }
+    } catch { return $null }
+}
+
+# HuggingFace responde en ETag el SHA-256 de los archivos LFS y el SHA-1
+# del blob git para el resto. Se usa para verificar la descarga sin fijar
+# hashes que cambian cuando el repositorio publica una revisión nueva.
+function Obtener-HashRemoto {
+    param([string]$Url)
+    $prev = $ProgressPreference; $ProgressPreference = 'SilentlyContinue'
+    try {
+        $r = Invoke-WebRequest -Uri $Url -Method Head -UseBasicParsing -MaximumRedirection 5 -TimeoutSec 60
+        $etag = ([string]$r.Headers['ETag']).Trim('"')
+        if ($etag -match '^[0-9a-fA-F]{64}$') {
+            return @{ Algoritmo = 'SHA256'; Hash = $etag.ToLowerInvariant() }
+        }
+        if ($etag -match '^[0-9a-fA-F]{40}$') {
+            return @{ Algoritmo = 'GITBLOB'; Hash = $etag.ToLowerInvariant() }
+        }
+    } catch { }
+    finally { $ProgressPreference = $prev }
+    return $null
+}
+
 function Descargar-Archivo {
-    param([string]$Url, [string]$Destino, [string]$Nombre, [string]$Sha256 = $null)
+    param(
+        [string]$Url, [string]$Destino, [string]$Nombre,
+        [string]$Sha256 = $null, [string]$GitSha1 = $null,
+        [switch]$VerificarFirma
+    )
     Add-LogLine "Downloading $Nombre..." "step"
     $prev = $ProgressPreference; $ProgressPreference = 'SilentlyContinue'
     try {
@@ -1170,6 +1224,19 @@ function Descargar-Archivo {
                         Remove-Item $Destino -Force -ErrorAction SilentlyContinue
                         Add-LogLine ($script:T.HashMismatch -f $Nombre) "err"
                         return $false
+                    }
+                    if ($GitSha1 -and ((Obtener-GitBlobSha1 $Destino) -ne $GitSha1.ToLowerInvariant())) {
+                        Remove-Item $Destino -Force -ErrorAction SilentlyContinue
+                        Add-LogLine ($script:T.HashMismatch -f $Nombre) "err"
+                        return $false
+                    }
+                    if ($VerificarFirma) {
+                        $firma = Get-AuthenticodeSignature -LiteralPath $Destino
+                        if ($firma.Status -ne 'Valid') {
+                            Remove-Item $Destino -Force -ErrorAction SilentlyContinue
+                            Add-LogLine ($script:T.FirmaInvalida -f $Nombre) "err"
+                            return $false
+                        }
                     }
                     return $true
                 }
@@ -1198,7 +1265,7 @@ function Instalar-Node {
             if ($linea -and $linea -match '^([0-9a-fA-F]{64})\s') { $hash = $Matches[1] }
         }
     } catch { }
-    if (-not (Descargar-Archivo $url $msi "Node.js" $hash)) { Add-LogLine $script:T.NodeDownloadFail "err"; $Estado.Errores += "Node.js"; return $false }
+    if (-not (Descargar-Archivo $url $msi "Node.js" $hash -VerificarFirma)) { Add-LogLine $script:T.NodeDownloadFail "err"; $Estado.Errores += "Node.js"; return $false }
     Set-Paso-Clave "NodeInstalling" "NodeRunning"
     $code = Ejecutar-Proceso "msiexec.exe" @("/i", $msi, "/qn", "/norestart")
     if ($code -ne 0 -and $code -ne 3010) { Add-LogLine ($script:T.InstallerCode -f "Node.js", $code) "err"; $Estado.Errores += "Node.js"; return $false }
@@ -1212,7 +1279,7 @@ function Instalar-Python {
     Add-LogLine "Installing Python 3.13..." "step"
     $v = "3.13.15"; $arch = if ([Environment]::Is64BitOperatingSystem) { "amd64" } else { "exe" }
     $exe = Join-Path $TEMP_DIR "python-$v-$arch.exe"; $url = "https://www.python.org/ftp/python/$v/python-$v-$arch.exe"
-    if (-not (Descargar-Archivo $url $exe "Python")) { Add-LogLine $script:T.PythonDownloadFail "err"; $Estado.Errores += "Python"; return $false }
+    if (-not (Descargar-Archivo $url $exe "Python" -VerificarFirma)) { Add-LogLine $script:T.PythonDownloadFail "err"; $Estado.Errores += "Python"; return $false }
     Set-Paso-Clave "PythonInstalling" "PythonRunning"
     $argumentos = @("/quiet", "InstallAllUsers=0", "PrependPath=1", "Include_pip=1", "Include_test=0", "Include_doc=0", "Include_launcher=1")
     $code = Ejecutar-Proceso $exe $argumentos
@@ -1226,7 +1293,7 @@ function Instalar-Ollama {
     Set-Paso-Clave "OllamaInstalling" "NodeDownloading"
     Add-LogLine "Installing Ollama..." "step"
     $exe = Join-Path $TEMP_DIR "OllamaSetup.exe"; $url = "https://ollama.com/download/OllamaSetup.exe"
-    if (-not (Descargar-Archivo $url $exe "Ollama")) { Add-LogLine $script:T.OllamaDownloadFail "err"; $Estado.Errores += "Ollama"; return $false }
+    if (-not (Descargar-Archivo $url $exe "Ollama" -VerificarFirma)) { Add-LogLine $script:T.OllamaDownloadFail "err"; $Estado.Errores += "Ollama"; return $false }
     Set-Paso-Clave "OllamaInstalling" "OllamaRunning"
     $code = Ejecutar-Proceso $exe @("/VERYSILENT", "/NORESTART", "/SP-")
     if ($code -ne 0) { Add-LogLine ($script:T.InstallerCode -f "Ollama", $code) "warn" }
@@ -1243,7 +1310,7 @@ function Instalar-WebView2 {
     Set-Paso-Clave "WebViewInstalling" "WebViewDownloading"
     $exe = Join-Path $TEMP_DIR "WebView2Bootstrap.exe"
     $url = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
-    if (-not (Descargar-Archivo $url $exe "WebView2")) { Add-LogLine $script:T.WebViewNotDetected "err"; return $false }
+    if (-not (Descargar-Archivo $url $exe "WebView2" -VerificarFirma)) { Add-LogLine $script:T.WebViewNotDetected "err"; return $false }
     $code = Ejecutar-Proceso $exe @("/silent", "/install")
     if ($code -ne 0 -and $code -ne 3010) { Add-LogLine ($script:T.InstallerCode -f "WebView2", $code) "err" }
     Start-Sleep -Seconds 2
@@ -1255,12 +1322,18 @@ function Instalar-VozPiper {
     Set-Paso-Clave "VoiceModelInstalling" "VoiceModelDownloading"
     $destino = Join-Path $VEXI_ROOT "resources\voice"
     New-Item -ItemType Directory -Force -Path $destino | Out-Null
-    $base = "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_MX/claude/high"
+    $base = $script:VozPiperBase
     $fallos = 0
-    foreach ($nombre in @("es_MX-claude-high.onnx", "es_MX-claude-high.onnx.json")) {
+    foreach ($nombre in @($script:VozPiperArchivo, "$($script:VozPiperArchivo).json")) {
         $archivo = Join-Path $destino $nombre
         if ((Test-Path $archivo) -and ((Get-Item $archivo).Length -gt 0)) { continue }
-        if (-not (Descargar-Archivo "$base/$nombre" $archivo "Voz Piper ($nombre)")) { $fallos++ }
+        $remoto = Obtener-HashRemoto "$base/$nombre"
+        $sha256 = if ($remoto -and $remoto.Algoritmo -eq 'SHA256') { $remoto.Hash } else { $null }
+        $gitSha1 = if ($remoto -and $remoto.Algoritmo -eq 'GITBLOB') { $remoto.Hash } else { $null }
+        if (-not $remoto) {
+            Add-LogLine "No se pudo obtener el hash remoto de $nombre; se verifica solo el HTTPS." "warn"
+        }
+        if (-not (Descargar-Archivo "$base/$nombre" $archivo "Voz Piper ($nombre)" -Sha256 $sha256 -GitSha1 $gitSha1)) { $fallos++ }
     }
     if ($fallos -eq 0) { Add-LogLine $script:T.VoiceModelInstalled "ok"; return $true }
     Add-LogLine $script:T.VoiceModelSkip "warn"; return $false
@@ -1330,11 +1403,11 @@ function Instalar-PipDeps {
 }
 
 function Instalar-ModeloOllama {
-    Set-Paso-Clave "OllamaModelStep" "qwen2.5:0.5b-instruct..."
+    Set-Paso-Clave "OllamaModelStep" "$($script:ModeloOllama)..."
     Add-LogLine $script:T.OllamaModelDownloadingMsg "step"
     if (-not $Estado.OllamaPath) { Add-LogLine $script:T.OllamaNotAvailable "err"; return $false }
     try { if (-not (Get-Process ollama -ErrorAction SilentlyContinue)) { Start-Process $Estado.OllamaPath -ArgumentList "serve" -WindowStyle Hidden; Start-Sleep -Seconds 3 } } catch { }
-    $modelo = "qwen2.5:0.5b-instruct"; Set-Progreso 20
+    $modelo = $script:ModeloOllama; Set-Progreso 20
     try {
         $code = Ejecutar-Proceso $Estado.OllamaPath @("pull", $modelo); Set-Progreso 100
         if ($code -eq 0) { Add-LogLine ($script:T.OllamaModelOk -f $modelo) "ok"; $Estado.ModeloOllamaDescargado = $true; return $true }
@@ -1353,7 +1426,7 @@ function Correr-Automatico {
         if (-not $Estado.PythonPath) { Instalar-Python | Out-Null } else { Add-LogLine $script:T.PythonAlreadyOk "ok" }
         if (-not $Estado.OllamaPath) { Instalar-Ollama | Out-Null } else { Add-LogLine $script:T.OllamaAlreadyOk "ok" }
         if (Detectar-WebView2) { Add-LogLine $script:T.WebViewAlreadyOk "ok" } else { Instalar-WebView2 | Out-Null }
-        $voz = Join-Path $VEXI_ROOT "resources\voice\es_MX-claude-high.onnx"
+        $voz = Join-Path $VEXI_ROOT "resources\voice\$($script:VozPiperArchivo)"
         if ((Test-Path $voz) -and ((Get-Item $voz).Length -gt 0)) { Add-LogLine $script:T.VoiceModelAlreadyOk "ok" } else { Instalar-VozPiper | Out-Null }
         Instalar-NpmDeps | Out-Null
         Instalar-PipDeps | Out-Null
@@ -1387,14 +1460,14 @@ function Correr-Personalizado {
             if ($r) { Instalar-Ollama | Out-Null } else { Add-LogLine $script:T.OllamaSkipped "warn" }
         } else { Add-LogLine $script:T.OllamaAlreadyOk "ok" }
         if (Detectar-WebView2) { Add-LogLine $script:T.WebViewAlreadyOk "ok" } else { Instalar-WebView2 | Out-Null }
-        $voz = Join-Path $VEXI_ROOT "resources\voice\es_MX-claude-high.onnx"
+        $voz = Join-Path $VEXI_ROOT "resources\voice\$($script:VozPiperArchivo)"
         if ((Test-Path $voz) -and ((Get-Item $voz).Length -gt 0)) { Add-LogLine $script:T.VoiceModelAlreadyOk "ok" } else { Instalar-VozPiper | Out-Null }
         $r = Preguntar-SN "npm" $script:T.ConfirmNpmMsg
         if ($r) { Instalar-NpmDeps | Out-Null } else { Add-LogLine $script:T.NpmSkipped "warn" }
         $r = Preguntar-SN "pip" $script:T.ConfirmPipMsg
         if ($r) { Instalar-PipDeps | Out-Null } else { Add-LogLine $script:T.PipSkipped "warn" }
         if ($Estado.OllamaPath) {
-            $r = Preguntar-SN "Ollama" $script:T.ConfirmModelMsg
+            $r = Preguntar-SN "Ollama" ($script:T.ConfirmModelMsg -f $script:ModeloOllama)
             if ($r) { Instalar-ModeloOllama | Out-Null } else { Add-LogLine $script:T.ModelSkipped "warn" }
         }
     } catch { Add-LogLine ($script:T.UnexpectedError -f $_.Exception.Message) "err" }
@@ -1415,13 +1488,14 @@ function Mostrar-Resumen {
     }
     Add-LogLine "" "info"
     Add-LogLine $script:T.SummaryHeader "info"
+    $vozResumen = Join-Path $VEXI_ROOT "resources\voice\$($script:VozPiperArchivo)"
     $checks = @(
         @{ Ok = ($Estado.NodePath -ne $null);       Texto = "Node.js $($Estado.NodeVersion)" }
         @{ Ok = ($Estado.PythonPath -ne $null);     Texto = "$($Estado.PythonVersion)" }
         @{ Ok = ($Estado.OllamaPath -ne $null);     Texto = "Ollama $($Estado.OllamaVersion)" }
         @{ Ok = (Detectar-WebView2);                Texto = "WebView2 Runtime" }
-        @{ Ok = ((Test-Path (Join-Path $VEXI_ROOT "resources\voice\es_MX-claude-high.onnx")) -and
-                 ((Get-Item (Join-Path $VEXI_ROOT "resources\voice\es_MX-claude-high.onnx")).Length -gt 0)); Texto = "Voz Piper" }
+        @{ Ok = ((Test-Path $vozResumen) -and
+                 ((Get-Item $vozResumen).Length -gt 0)); Texto = "Voz Piper" }
         @{ Ok = $Estado.NpmDepsInstaladas;          Texto = $script:T.DepsNode }
         @{ Ok = $Estado.PipDepsInstaladas;          Texto = $script:T.DepsPython }
         @{ Ok = $Estado.ModeloOllamaDescargado;     Texto = $script:T.OllamaModel }

@@ -609,6 +609,8 @@ INSERT OR IGNORE INTO configuracion (clave, valor, tipo, categoria, descripcion)
 ('AGENTES_TIMEOUT_TAREA_MS', '900000', 'int', 'agentes', 'Timeout total de una tarea'),
 ('AGENTES_TIMEOUT_PASO_MS', '90000', 'int', 'agentes', 'Timeout de cada llamada al modelo'),
 ('AGENTES_TIMEOUT_APROBACION_MS', '300000', 'int', 'agentes', 'Timeout de una aprobación pendiente'),
+('AGENTES_HEALTH_TIMEOUT_MS', '1200', 'int', 'agentes', 'Timeout al consultar el estado del servicio'),
+('AGENTES_PROXY_TIMEOUT_MS', '30000', 'int', 'agentes', 'Timeout de las peticiones al servicio de agentes'),
 ('AGENTES_MAX_BYTES_LECTURA', '200000', 'int', 'agentes', 'Máximo de bytes leídos por archivo'),
 ('AGENTES_MAX_RESULTADO_CHARS', '12000', 'int', 'agentes', 'Máximo de caracteres devueltos al modelo'),
 ('AGENTES_PRESUPUESTO_LLAMADAS', '150', 'int', 'agentes', 'Llamadas al modelo compartidas por tarea raíz y subagentes'),
@@ -769,6 +771,9 @@ CREATE TABLE IF NOT EXISTS recordatorios_entregas (
                          CHECK (estado IN ('pendiente','entregado','fallido')),
     creado_en            INTEGER NOT NULL DEFAULT (CAST(strftime('%s','now') AS INTEGER) * 1000),
     entregado_en         INTEGER,
+    -- Marca de reclamo: dos procesos no pueden entregar la misma fila a la
+    -- vez. Si el proceso muere, el lease expira y la fila vuelve a la cola.
+    reclamado_en         INTEGER,
     error                TEXT,
     UNIQUE (recordatorio_id, ocurrencia_epoch_ms, canal)
 ) STRICT;
@@ -838,6 +843,7 @@ CREATE TABLE IF NOT EXISTS rutina_ejecuciones (
     resultado            TEXT,
     error                TEXT,
     creado_en            INTEGER NOT NULL DEFAULT (CAST(strftime('%s','now') AS INTEGER) * 1000),
+    iniciado_en          INTEGER,
     ejecutado_en         INTEGER,
     UNIQUE (rutina_id, disparador_id, ocurrencia_epoch_ms)
 ) STRICT;

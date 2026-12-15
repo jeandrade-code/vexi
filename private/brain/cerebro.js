@@ -22,6 +22,10 @@ const { asegurarAccionesEmbebidas } = require(path.join(rutas.DB_DIR, "asegurar-
 const { detectarCrearNota } = require("./deteccion-notas");
 const { detectarAccionOrganizacion } = require("./deteccion-organizacion");
 const accionesDinamicas = require(path.join(__dirname, "..", "automatizacion", "acciones-dinamicas"));
+const notificaciones = require(path.join(__dirname, "..", "organizacion", "notificaciones"));
+const enlacesNotificaciones = require(path.join(__dirname, "..", "organizacion", "enlaces-notificaciones"));
+const { leerFlag } = require(path.join(__dirname, "..", "organizacion", "config-notificaciones"));
+const { crearAvisosVoz } = require("./avisos-voz");
 
 // El clasificador ya conoce estas acciones del núcleo; una BD anterior a
 // ellas debe recibirlas aunque no se abra el panel.
@@ -106,6 +110,19 @@ const TIMEOUT_CLASIFICADOR = getConfig("TIMEOUT_CLASIFICADOR", 10000);
 const TIMEOUT_VEXI_AI = getConfig("TIMEOUT_VEXI_AI", 20000);
 const TIEMPO_MEMORIA_MS = getConfig("MINUTOS_MEMORIA", 2) * 60 * 1000;
 const CONTEXTO_VISUAL_MS = getConfig("CONTEXTO_VISUAL_SEGUNDOS", 60) * 1000;
+
+// Aviso nativo de las escrituras hechas por voz. La respuesta hablada sale
+// igual: el toast es un refuerzo visual, nunca un requisito de la orden.
+const avisosVoz = crearAvisosVoz({
+    db,
+    notificar: notificaciones.notificar,
+    traducir: (clave) => tVoz(clave),
+    habilitado: () => leerFlag(db, "NOTIFICACIONES_WINDOWS", true),
+    urlPara: (destino) => enlacesNotificaciones.urlNotificacion(ADMIN_URL, { destino }),
+    etiquetaAbrir: (destino) => enlacesNotificaciones.etiquetaAccion(
+        { destino }, (clave) => tVoz(clave),
+    ),
+});
 
 // ============================================================
 // MEMORIA CONTEXTUAL
@@ -673,6 +690,9 @@ app.post("/orden", async (req, res) => {
         console.log(`(memoria por voz) ${respTexto}`);
         console.log(`[PERF] cerebro total (memoria por voz): ${Date.now() - tInicio}ms`);
         console.log("================================\n");
+        if (respuestaPendiente.ok) {
+            avisosVoz.avisar("recordar_dato", respuestaPendiente, respTexto, origenTurno);
+        }
         notificarAdmin(texto, "recordar_dato", respTexto, "memoria", respuestaPendiente.ok);
         return res.status(respuestaPendiente.ok ? 200 : 502).json({
             ok: respuestaPendiente.ok,
@@ -692,6 +712,9 @@ app.post("/orden", async (req, res) => {
         console.log(`(contacto por voz) ${respTexto}`);
         console.log(`[PERF] cerebro total (contacto por voz): ${Date.now() - tInicio}ms`);
         console.log("================================\n");
+        if (respuestaContacto.ok) {
+            avisosVoz.avisar("guardar_contacto", respuestaContacto, respTexto, origenTurno);
+        }
         notificarAdmin(texto, "guardar_contacto", respTexto, "contactos", respuestaContacto.ok);
         return res.status(respuestaContacto.ok ? 200 : 502).json({
             ok: respuestaContacto.ok,
@@ -709,6 +732,9 @@ app.post("/orden", async (req, res) => {
         console.log(`(acción dinámica) ${payload.respuesta}`);
         console.log(`[PERF] cerebro total (acción dinámica): ${Date.now() - tInicio}ms`);
         console.log("================================\n");
+        if (payload.ok) {
+            avisosVoz.avisar("crear_accion_dinamica", payload, payload.respuesta, origenTurno);
+        }
         notificarAdmin(texto, payload.accion || "crear_accion_dinamica", payload.respuesta, "accion-dinamica", payload.ok);
         return res.status(payload.ok ? 200 : 502).json(payload);
     }
@@ -1055,6 +1081,10 @@ app.post("/orden", async (req, res) => {
 
         if (ok && ACCIONES_VISUALES.has(accion)) {
             ultimoTurnoVisual = { accion, ts: Date.now() };
+        }
+
+        if (ok) {
+            avisosVoz.avisar(accion, data, respTexto, origen);
         }
 
         notificarAdmin(texto, accion, respTexto, proveedorClasificador, ok);

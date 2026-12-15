@@ -45,7 +45,7 @@ function createChatProcessManager({ rutas, getConfig }) {
         cwd: path.dirname(scriptChat),
         stdio: ["ignore", logFd, logFd],
         windowsHide: true,
-        env: { ...process.env, CHAT_PORT: String(getConfig("CHAT_PORT", 4500)) },
+        env: { ...process.env, CHAT_PORT: String(puertoChat) },
     });
 
     procesoChat.on("error", (err) => {

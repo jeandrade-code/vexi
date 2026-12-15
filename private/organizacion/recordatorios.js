@@ -18,6 +18,11 @@ function t(clave, params, idioma) {
 const CANALES = ["windows", "voz", "panel"];
 const ORIGENES = ["panel", "voz", "texto", "sistema"];
 
+// Una entrega reclamada por un proceso que murió a mitad se libera pasado
+// este plazo. Es mayor que cualquier notificación normal (toast + SAPI),
+// pero suficientemente corto para reintentar tras un cierre inesperado.
+const LEASE_ENTREGA_MS = 5 * 60 * 1000;
+
 function leerConfig(db, clave, defecto) {
   try {
     const fila = db.prepare("SELECT valor FROM configuracion WHERE clave = ?").get(clave);
@@ -209,7 +214,7 @@ function encolarVencidos(db, referencia) {
   const reintentoMs = configEntero(db, "RECORDATORIO_REINTENTO_MS", 60000);
   const reencolar = db.prepare(`
     UPDATE recordatorios_entregas
-    SET estado = 'pendiente', error = ?, entregado_en = NULL
+    SET estado = 'pendiente', error = ?, entregado_en = NULL, reclamado_en = NULL
     WHERE id = ? AND estado = 'fallido' AND error LIKE 'reintento:%'
       AND entregado_en IS NOT NULL AND entregado_en <= ?
   `);
@@ -255,7 +260,17 @@ async function entregarPendientes(db, referencia, funcionNotificar, bandeja) {
   }
 
   const marcar = db.prepare(`
-    UPDATE recordatorios_entregas SET estado = ?, entregado_en = ?, error = ? WHERE id = ?
+    UPDATE recordatorios_entregas
+    SET estado = ?, entregado_en = ?, error = ?, reclamado_en = NULL
+    WHERE id = ?
+  `);
+  // Claim atómico: sólo el proceso que cambia la fila de `pendiente` a
+  // reclamada la notifica. El lease evita que un cierre a mitad de entrega
+  // deje la ocurrencia bloqueada para siempre.
+  const reclamar = db.prepare(`
+    UPDATE recordatorios_entregas SET reclamado_en = ?
+    WHERE id = ? AND estado = 'pendiente'
+      AND (reclamado_en IS NULL OR reclamado_en <= ?)
   `);
   const avanzar = db.prepare(`
     UPDATE recordatorios
@@ -276,7 +291,14 @@ async function entregarPendientes(db, referencia, funcionNotificar, bandeja) {
   // sólo se usa como reserva cuando la fila no tiene título.
   const tituloGenerico = t("notif.recordatorio.titulo", {}, idioma);
 
-  for (const grupo of grupos.values()) {
+  for (const seleccionadas of grupos.values()) {
+    const grupo = [];
+    for (const fila of seleccionadas) {
+      if (reclamar.run(ahora, fila.id, ahora - LEASE_ENTREGA_MS).changes === 1) {
+        grupo.push(fila);
+      }
+    }
+    if (!grupo.length) continue;
     const primera = grupo[0];
     const conVoz = grupo.some((f) => f.canal === "voz");
     const conWindows = grupo.some((f) => f.canal === "windows");

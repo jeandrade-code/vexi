@@ -1,5 +1,53 @@
 const { requestJSON } = require("./http");
 
+const MAX_IMAGEN_BYTES = 20 * 1024 * 1024;
+
+// Descarga acotada: timeout real, tipo de contenido de imagen y tope de
+// bytes. Antes un `url` malicioso o gigante podía colgar o agotar la
+// memoria del motor.
+async function descargarImagenGenerada(url, timeoutMs) {
+  const controller = new AbortController();
+  const temporizador = setTimeout(() => controller.abort(), timeoutMs);
+  temporizador.unref?.();
+  try {
+    const resp = await fetch(url, { signal: controller.signal });
+    if (!resp.ok) {
+      throw new Error(`no se pudo descargar la imagen generada (HTTP ${resp.status})`);
+    }
+    const tipoMime = (resp.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    if (!tipoMime.startsWith("image/")) {
+      throw new Error("la URL de la imagen devolvió contenido que no es una imagen");
+    }
+    const declarado = Number(resp.headers.get("content-length") || 0);
+    if (declarado > MAX_IMAGEN_BYTES) {
+      throw new Error("la imagen generada supera el tamaño máximo permitido");
+    }
+    if (!resp.body) throw new Error("la imagen generada llegó sin cuerpo");
+
+    const lector = resp.body.getReader();
+    const trozos = [];
+    let total = 0;
+    while (true) {
+      const { done, value } = await lector.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_IMAGEN_BYTES) {
+        try { await lector.cancel(); } catch { /* ya cerrado */ }
+        throw new Error("la imagen generada supera el tamaño máximo permitido");
+      }
+      trozos.push(Buffer.from(value));
+    }
+    return { buffer: Buffer.concat(trozos), tipoMime };
+  } catch (error) {
+    if (error.name === "AbortError") {
+      throw new Error(`la descarga de la imagen superó ${Math.round(timeoutMs / 1000)}s`);
+    }
+    throw error;
+  } finally {
+    clearTimeout(temporizador);
+  }
+}
+
 function createImageService({ requestTimeout = null, TIMEOUT_CLOUD, getConfig = null }) {
   // ------------------------------------------------------------
   // Config con fallback (inyección opcional para tests / standalone)
@@ -70,14 +118,11 @@ function createImageService({ requestTimeout = null, TIMEOUT_CLOUD, getConfig = 
       if (item?.b64_json) return { contenidoBase64: item.b64_json, tipoMime: "image/png" };
 
       if (item?.url) {
-        const descarga = await fetch(item.url);
-        if (!descarga.ok) {
-          throw new Error(`no se pudo descargar la imagen generada (HTTP ${descarga.status})`);
-        }
-        const buffer = Buffer.from(await descarga.arrayBuffer());
+        const timeoutDescarga = Math.min(Math.max(Number(timeout) || 0, 30000), 120000);
+        const { buffer, tipoMime } = await descargarImagenGenerada(item.url, timeoutDescarga);
         return {
           contenidoBase64: buffer.toString("base64"),
-          tipoMime: descarga.headers.get("content-type") || "image/png",
+          tipoMime,
         };
       }
 

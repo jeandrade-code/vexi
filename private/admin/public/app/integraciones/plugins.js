@@ -1107,7 +1107,18 @@ async function mostrarHallazgos(hallazgos, idPlugin) {
       `<button type="button" class="btn btn-ghost" id="jvp-hall-ver">${t("plugins.btn_abrir_carpeta")}</button>
        <button type="button" class="btn btn-primary" id="jvp-hall-ok">${t("plugins.btn_entendido")}</button>`
     );
-    document.getElementById("jvp-hall-ver")?.addEventListener("click", () => toast(t("plugins.ruta_carpeta", { id: idPlugin })));
+    document.getElementById("jvp-hall-ver")?.addEventListener("click", async (evento) => {
+      const boton = evento.currentTarget;
+      if (boton.disabled) return;
+      boton.disabled = true;
+      try {
+        await api(`/plugins/${encodeURIComponent(idPlugin)}/abrir-carpeta`, { method: "POST", body: "{}" });
+      } catch (error) {
+        toast(tError(error.message), true);
+      } finally {
+        boton.disabled = false;
+      }
+    });
     document.getElementById("jvp-hall-ok")?.addEventListener("click", () => {
       const r = jvpResolutor;
       jvpResolutor = null;

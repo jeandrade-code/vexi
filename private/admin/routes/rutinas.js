@@ -24,16 +24,25 @@ function registrar(app, { db, ejecutarAccion }) {
   });
 
   app.get("/api/rutinas/estado", (_req, res) => {
+    const intervalo = Number(configuracion("RUTINAS_INTERVALO_MS", 60000));
     res.json({
       ok: true,
       activas: String(configuracion("RUTINAS_ACTIVAS", "1")) !== "0",
-      intervalo_ms: Number(configuracion("RUTINAS_INTERVALO_MS", 60000)),
+      // Mismo rango que el scheduler: el panel muestra el valor efectivo.
+      intervalo_ms: Number.isFinite(intervalo)
+        ? Math.min(Math.max(Math.trunc(intervalo), 5000), 3600000)
+        : 60000,
       max_ejecuciones: Number(configuracion("RUTINAS_MAX_EJECUCIONES", 50)),
     });
   });
 
   app.get("/api/rutinas/ejecuciones", (req, res) => {
-    const limite = Math.min(Number(req.query?.limite) || 50, 200);
+    // SQLite interpreta LIMIT -1 como "sin límite". El parámetro sólo
+    // puede reducir la ventana, nunca abrirla entera ni ser negativo.
+    const pedido = Number.parseInt(req.query?.limite, 10);
+    const limite = Number.isInteger(pedido) && pedido > 0
+      ? Math.min(pedido, 200)
+      : 50;
     res.json({ ok: true, ejecuciones: motor.listarEjecuciones(db, limite) });
   });
 

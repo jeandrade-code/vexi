@@ -387,7 +387,7 @@ async function vistaContactos() {
           <tbody>
             ${contactos.map((c) => `
               <tr data-id="${c.id}">
-                <th scope="row">${esc(c.nombre)}${c.favorito ? ` <span class="pill pill-sage"><span aria-hidden="true">★</span><span class="visually-hidden">${esc(t("org.nota.fijada"))}</span></span>` : ""}</th>
+                <th scope="row">${esc(c.nombre)}${c.favorito ? ` <span class="pill pill-sage"><span aria-hidden="true">★</span><span class="visually-hidden">${esc(t("int.contactos.favorito"))}</span></span>` : ""}</th>
                 <td data-label="${esc(t("int.contactos.telefono"))}">${esc(c.telefono || "—")}</td>
                 <td data-label="${esc(t("int.contactos.email"))}">${esc(c.email || "—")}</td>
                 <td data-label="${esc(t("int.contactos.relacion"))}">${esc(c.relacion || "—")}</td>
@@ -512,6 +512,34 @@ async function vistaContactos() {
 // -------------------------------------------------------------------
 // HISTORIAL
 // -------------------------------------------------------------------
+let intHisDialogo = null;
+
+// La tabla recorta a 240 caracteres; el detalle muestra el turno completo
+// en un diálogo nativo, también accesible desde táctil y teclado.
+function obtenerDialogoHistorial() {
+  if (intHisDialogo?.isConnected) return intHisDialogo;
+  const dialog = document.createElement("dialog");
+  dialog.id = "int-his-detalle-dialog";
+  dialog.className = "ui-dialog ui-dialog-wide";
+  dialog.setAttribute("closedby", "any");
+  dialog.setAttribute("aria-labelledby", "int-his-detalle-title");
+  dialog.innerHTML = `
+    <div class="ui-dialog-card">
+      <div class="ui-dialog-head">
+        <div class="ui-dialog-copy">
+          <h2 class="ui-dialog-title" id="int-his-detalle-title">${esc(t("int.historial.detalle_titulo"))}</h2>
+        </div>
+        <button type="button" class="btn-icon" data-int-his-cerrar aria-label="${esc(t("ui.cerrar"))}">${icon("close")}</button>
+      </div>
+      <div class="ui-dialog-body" id="int-his-detalle-body"></div>
+    </div>`;
+  document.body.appendChild(dialog);
+  dialog.querySelector("[data-int-his-cerrar]")?.addEventListener("click", () => dialog.close());
+  activarCierreExteriorDialogo(dialog);
+  intHisDialogo = dialog;
+  return dialog;
+}
+
 async function vistaHistorial() {
   setView(
     t("nav.historial"),
@@ -582,6 +610,10 @@ async function vistaHistorial() {
   let turnos = [];
   let seleccion = new Set();
   let temporizadorBusqueda;
+  // El endpoint pagina por cursor (`antes`): 200 turnos por tanda y el
+  // botón "Cargar más" pide los anteriores sin recargar la tabla.
+  const LIMITE_HISTORIAL = 200;
+  let hayMasTurnos = false;
   const etiquetaRespuesta = etiquetaInteligenciaNueva(
     "int.historial.respuesta", "Respuesta", "Response"
   );
@@ -589,8 +621,27 @@ async function vistaHistorial() {
     "int.historial.ejecucion", "Ejecución", "Execution"
   );
 
+  const abrirDetalleTurno = (turno, fecha) => {
+    const dialog = obtenerDialogoHistorial();
+    const cuerpo = dialog.querySelector("#int-his-detalle-body");
+    if (!cuerpo) return;
+    cuerpo.innerHTML = `
+      <dl class="int-his-detalle">
+        <div><dt>${t("int.historial.fecha")}</dt><dd>${esc(fecha)}</dd></div>
+        <div><dt>${t("int.historial.canal")}</dt><dd>${esc(etiquetaInteligencia("int.historial", turno.canal))}</dd></div>
+        <div><dt>${t("int.historial.rol")}</dt><dd>${esc(etiquetaInteligencia("int.rol", turno.rol))}</dd></div>
+        ${turno.ejecucion ? `<div><dt>${esc(etiquetaEjecucion)}</dt><dd>${esc(turno.ejecucion)}</dd></div>` : ""}
+      </dl>
+      <h3>${t("int.historial.contenido")}</h3>
+      <p class="int-his-detalle-texto">${esc(turno.contenido || "—")}</p>
+      <h3>${esc(etiquetaRespuesta)}</h3>
+      <p class="int-his-detalle-texto">${esc(turno.respuesta || "—")}</p>`;
+    if (!dialog.open) dialog.showModal();
+    requestAnimationFrame(() => dialog.querySelector("[data-int-his-cerrar]")?.focus({ preventScroll: true }));
+  };
+
   const queryString = () => {
-    const params = new URLSearchParams({ limite: "200", agrupar: "1" });
+    const params = new URLSearchParams({ limite: String(LIMITE_HISTORIAL), agrupar: "1" });
     if (selCanal.value) params.set("canal", selCanal.value);
     if (selRol.value) params.set("rol", selRol.value);
     if (inputQ.value.trim()) params.set("q", inputQ.value.trim());
@@ -636,13 +687,17 @@ async function vistaHistorial() {
                 <td data-label="${esc(etiquetaRespuesta)}">${esc(x.respuesta ? utilCortar(x.respuesta, 240) : "—")}</td>
                 <td data-label="${esc(etiquetaEjecucion)}">${x.ejecucion ? `<span class="pill">${esc(x.ejecucion)}</span>` : "—"}</td>
                 <td data-label="${esc(t("int.acciones"))}">
+                  <button type="button" class="btn btn-ghost btn-xs" data-accion="ver-turno"
+                    aria-label="${esc(t("int.historial.ver"))} ${esc(fecha)}">${icon("eye")}<span>${esc(t("int.historial.ver"))}</span></button>
                   <button type="button" class="btn btn-ghost btn-xs int-his-borrar-turno" data-accion="borrar-turno"
                     aria-label="${esc(t("org.nota.borrar"))} ${esc(fecha)}">${icon("trash")}<span>${esc(t("org.nota.borrar"))}</span></button>
                 </td>
               </tr>`;
           }).join("")}</tbody>
         </table>
-      </div>` : emptyState(t("int.historial.vacio"));
+      </div>${hayMasTurnos ? `<div class="prod-load-more">
+        <button type="button" class="btn btn-outline" data-accion="cargar-mas-historial">${icon("chevronDown")}${t("int.historial.cargar_mas")}</button>
+      </div>` : ""}` : emptyState(t("int.historial.vacio"));
     actualizarControles();
   };
 
@@ -650,19 +705,28 @@ async function vistaHistorial() {
     contenedor.setAttribute("aria-busy", "true");
     contenedor.innerHTML = `<span class="sk-sr">${esc(t("ui.cargando"))}</span>${skeletonTabla(6, 8)}`;
     try {
-      const [turnosRes, resumenRes] = await Promise.all([
+      // El resumen es complementario: si falla, la tabla de turnos debe
+      // seguir visible igualmente.
+      const [turnosRes, resumenRes] = await Promise.allSettled([
         api("/historial?" + queryString()),
         api("/historial/resumen?turnos=1"),
       ]);
       if (typeof seccionActual !== "undefined" && seccionActual !== "historial") return;
-      turnos = Array.isArray(turnosRes) ? turnosRes : [];
+      if (turnosRes.status !== "fulfilled") throw turnosRes.reason;
+      turnos = Array.isArray(turnosRes.value) ? turnosRes.value : [];
+      hayMasTurnos = turnos.length >= LIMITE_HISTORIAL;
       const validos = new Set(turnos.map((x) => x.id));
       seleccion = new Set([...seleccion].filter((id) => validos.has(id)));
-      resumen.innerHTML = [
-        ["total", t("int.historial.total")],
-        ["voz", t("int.historial.voz")], ["texto", t("int.historial.texto")],
-        ["panel", t("int.historial.panel")], ["sistema", t("int.historial.sistema")],
-      ].map(([clave, etiqueta]) => `<span class="pill">${esc(etiqueta)}: ${resumenRes[clave] || 0}</span>`).join("");
+      if (resumenRes.status === "fulfilled") {
+        const datosResumen = resumenRes.value || {};
+        resumen.innerHTML = [
+          ["total", t("int.historial.total")],
+          ["voz", t("int.historial.voz")], ["texto", t("int.historial.texto")],
+          ["panel", t("int.historial.panel")], ["sistema", t("int.historial.sistema")],
+        ].map(([clave, etiqueta]) => `<span class="pill">${esc(etiqueta)}: ${datosResumen[clave] || 0}</span>`).join("");
+      } else {
+        resumen.innerHTML = `<span class="pill" role="status">${esc(t("int.historial.resumen_error"))}</span>`;
+      }
       contenedor.setAttribute("aria-busy", "false");
       render();
     } catch {
@@ -739,7 +803,38 @@ async function vistaHistorial() {
     actualizarControles();
     ev.target.closest("tr")?.classList.toggle("is-selected", item.checked);
   });
-  contenedor.addEventListener("click", (ev) => {
+  contenedor.addEventListener("click", async (ev) => {
+    const ver = ev.target.closest('[data-accion="ver-turno"]');
+    if (ver) {
+      const idVer = Number(ver.closest("[data-turno-id]")?.dataset.turnoId);
+      const turnoVer = turnos.find((x) => x.id === idVer);
+      if (turnoVer) abrirDetalleTurno(turnoVer, fechaInteligencia(turnoVer.fecha_epoch_ms));
+      return;
+    }
+    const mas = ev.target.closest('[data-accion="cargar-mas-historial"]');
+    if (mas) {
+      const ultimo = turnos[turnos.length - 1];
+      if (!ultimo || !hayMasTurnos || mas.disabled) return;
+      mas.disabled = true;
+      mas.setAttribute("aria-busy", "true");
+      try {
+        const params = new URLSearchParams(queryString());
+        params.set("antes", String(ultimo.fecha_epoch_ms));
+        const nuevos = await api("/historial?" + params.toString());
+        if (typeof seccionActual !== "undefined" && seccionActual !== "historial") return;
+        const lista = Array.isArray(nuevos) ? nuevos : [];
+        const vistos = new Set(turnos.map((x) => x.id));
+        turnos.push(...lista.filter((x) => !vistos.has(x.id)));
+        hayMasTurnos = lista.length >= LIMITE_HISTORIAL;
+        render();
+      } catch (e) {
+        toast(tError(e.message), true);
+      } finally {
+        mas.disabled = false;
+        mas.removeAttribute("aria-busy");
+      }
+      return;
+    }
     const boton = ev.target.closest('[data-accion="borrar-turno"]');
     if (!boton) return;
     const id = Number(boton.closest("[data-turno-id]")?.dataset.turnoId);
@@ -779,7 +874,7 @@ async function vistaBuscador() {
       <section class="dash-block">
         <header class="dash-block-head"><h3>${t("int.buscar.titulo")}</h3></header>
         <div class="dash-block-body">
-          <form id="int-bus-form" role="search" class="int-search-form">
+          <form id="int-bus-form" role="search" class="int-search-form" novalidate>
             <label for="int-bus-q" class="visually-hidden">${t("int.buscar.campo")}</label>
             <input id="int-bus-q" type="search" minlength="2" required autocomplete="off"
               placeholder="${esc(t("int.buscar.placeholder"))}" data-error="int-bus-q-error">
@@ -876,7 +971,11 @@ async function vistaBuscador() {
     const seccion = btn.closest("[data-seccion]")?.getAttribute("data-seccion");
     const mapa = { notas: "notas", recordatorios: "recordatorios", calendario: "calendario",
       memoria: "memoria", contactos: "contactos", historial: "historial", chat: "chat", rutinas: "rutinas" };
-    if (seccion && mapa[seccion] && typeof irASeccion === "function") irASeccion(mapa[seccion]);
+    if (seccion && mapa[seccion] && typeof irASeccion === "function") {
+      // La vista destino recibe la consulta y filtra con ella.
+      window.__vexiConsultaPendiente = { seccion: null, q: ultimaConsulta };
+      irASeccion(mapa[seccion]);
+    }
   });
 
   renderFiltros();

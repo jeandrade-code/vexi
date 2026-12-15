@@ -85,12 +85,26 @@ function cerrar() {
     _existe = false;
 }
 
+// Sin BD no se inventan lecturas vacías ni escrituras "exitosas": eso
+// ocultaba fallos y hacía creer que una operación se había guardado. El
+// panel bloquea /api hasta que exista la BD; si algo interno intenta usarla
+// antes, recibe un error explícito y el manejador central responde 503.
+function _errorSinDb(operacion) {
+    const error = new Error(
+        `La base de datos no está disponible (${operacion}). Completá el setup o revisá data/vexi.db.`
+    );
+    error.code = "DB_NO_DISPONIBLE";
+    error.status = 503;
+    return error;
+}
+
 function _stubPrepare() {
+    const fallar = () => { throw _errorSinDb("prepare"); };
     return {
-        get: () => undefined,
-        all: () => [],
-        run: () => ({ changes: 0, lastInsertRowid: 0 }),
-        iterate: () => [][Symbol.iterator](),
+        get: fallar,
+        all: fallar,
+        run: fallar,
+        iterate: fallar,
         sourceSQL: "",
     };
 }
@@ -101,6 +115,7 @@ const EXTRAS = {
     dbExiste: dbExiste,
     reconectar: reconectar,
     cerrar: cerrar,
+    requerir: requerir,
 };
 
 // Proxy: primero chequea EXTRAS, después la BD real, después stubs.
@@ -117,9 +132,9 @@ const dbProxy = new Proxy({}, {
             return typeof val === "function" ? val.bind(_db) : val;
         }
 
-        // 3. Sin BD: stubs silenciosos
+        // 3. Sin BD: cualquier uso real falla con un código estable.
         if (prop === "prepare") return _stubPrepare;
-        if (prop === "exec") return () => {};
+        if (prop === "exec") return () => { throw _errorSinDb("exec"); };
         if (prop === "close") return () => {};
         if (prop === "open") return () => {};
         if (prop === "function") return () => {};
@@ -135,8 +150,16 @@ const dbProxy = new Proxy({}, {
     },
 });
 
+/** Devuelve la conexión o lanza DB_NO_DISPONIBLE. Para código nuevo que no
+ *  quiera depender de los stubs del Proxy. */
+function requerir() {
+    if (!_existe || !_db) throw _errorSinDb("requerir");
+    return dbProxy;
+}
+
 module.exports = dbProxy;
 module.exports.DB_PATH = DB_PATH;
 module.exports.dbExiste = dbExiste;
 module.exports.reconectar = reconectar;
 module.exports.cerrar = cerrar;
+module.exports.requerir = requerir;

@@ -457,7 +457,7 @@ async function restablecerConfig() {
   });
   if (!ok) return;
   try {
-    const r = await api("/configuracion/restablecer", { method: "POST" });
+    const r = await api("/configuracion/restablecer", { method: "POST", body: JSON.stringify({ confirmar: true }) });
     toast(t("cfg.reset_ok", { n: r.restauradas, nombre: nombreAsistente }));
     await vistaConfiguracion();
   } catch (e) { toast(tError(e.message), true); }

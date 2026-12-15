@@ -443,6 +443,30 @@ function borrarCache(item) {
     };
 }
 
+function borrarArchivo(item) {
+    const stat = lstatSeguro(item.destino);
+    if (!stat) {
+        throw new LimpiezaError("El archivo ya no existe.", {
+            status: 404,
+            codigo: "ID_NO_EXISTENTE",
+        });
+    }
+    if (!stat.isFile() || stat.isSymbolicLink()) {
+        throw new LimpiezaError("El archivo cambió o dejó de ser un archivo real.", {
+            status: 409,
+            codigo: "ELEMENTO_CAMBIADO",
+        });
+    }
+
+    asegurarContencion(item.base, item.destino);
+    fs.unlinkSync(item.destino);
+    return {
+        eliminados: 1,
+        bytes: stat.size,
+        archivos: 1,
+    };
+}
+
 function borrarRecurso(item) {
     const stat = lstatSeguro(item.destino);
     if (!stat) {
@@ -723,6 +747,7 @@ function ejecutarOptimize(db) {
 
 function ejecutarElemento(db, item) {
     if (item.accion === "cache") return borrarCache(item);
+    if (item.accion === "archivo") return borrarArchivo(item);
     if (item.accion === "resource") return borrarRecurso(item);
     if (item.accion === "history") return borrarHistorial(db);
     if (item.accion === "database-wal") return ejecutarCheckpointWal(db, item);
@@ -778,6 +803,24 @@ function inventariarCache(rutas, registrar) {
             destino: path.join(rutas.DATA_DIR, "agentes", "indice"),
             base: rutas.DATA_DIR,
             modo: "contenido",
+        },
+        {
+            // Restos de subidas de voces canceladas o interrumpidas.
+            id: "cache:voice-tmp",
+            nombre: "Subidas temporales de voces",
+            destino: path.join(rutas.VOICES_DIR || path.join(rutas.DATA_DIR, "voice"), ".tmp"),
+            base: rutas.DATA_DIR,
+            modo: "contenido",
+        },
+        {
+            // Entorno pesado del entrenador de wakewords. Se regenera con
+            // "Instalar entorno" en Wakewords; borrarlo no toca los .onnx ya
+            // entrenados ni la configuración del entrenador.
+            id: "cache:trainer-venv",
+            nombre: "Entorno del entrenador de wakewords (venv)",
+            destino: path.join(rutas.ROOT, "apps", "wakeword-trainer", "venv"),
+            base: path.join(rutas.ROOT, "apps", "wakeword-trainer"),
+            modo: "arbol",
         },
     ];
 
@@ -856,6 +899,97 @@ function inventariarCache(rutas, registrar) {
             ));
             return false;
         });
+    }
+
+    // El entrenador de wakewords guarda una matriz de características grande
+    // que se reconstruye al volver a entrenar. Es un archivo suelto, no un
+    // directorio: se limpia con la acción "archivo".
+    const trainerNpy = path.join(rutas.ROOT, "apps", "wakeword-trainer", "validation_set_features.npy");
+    const statNpy = lstatSeguro(trainerNpy);
+    if (statNpy && statNpy.isFile() && !statNpy.isSymbolicLink()) {
+        registrar(crearElemento(
+            "cache",
+            "cache:wakeword-validation",
+            "Matriz de validación del entrenador de wakewords",
+            statNpy.size,
+            1,
+            true,
+            {
+                accion: "archivo",
+                destino: trainerNpy,
+                base: path.join(rutas.ROOT, "apps", "wakeword-trainer"),
+            },
+        ));
+    }
+
+    // Restos de auditorías o instalaciones de plugins interrumpidas. Sólo se
+    // consideran directorios reales con el prefijo que crea plugins-routes.js.
+    const pluginsDir = path.join(rutas.ROOT, "plugins");
+    if (esDirectorioReal(pluginsDir)) {
+        let entradas = [];
+        try {
+            entradas = fs.readdirSync(pluginsDir, { withFileTypes: true });
+        } catch { /* sin permisos: se omite */ }
+        for (const entrada of entradas) {
+            if (!entrada.isDirectory() || entrada.isSymbolicLink()) continue;
+            if (!/^\.(audit|subir)-tmp-/.test(entrada.name)) continue;
+            const destino = path.join(pluginsDir, entrada.name);
+            if (!esDirectorioReal(destino)) continue;
+            const { bytes, archivos } = medirArbol(destino);
+            registrar(crearElemento(
+                "cache",
+                idOpaque("cache-plugin-tmp", entrada.name),
+                `Restos temporales de plugins: ${entrada.name}`,
+                bytes,
+                archivos,
+                true,
+                {
+                    accion: "cache",
+                    destino,
+                    base: pluginsDir,
+                    modo: "arbol",
+                },
+            ));
+        }
+    }
+}
+
+/**
+ * Respaldos de la base de datos previos a una migración. Son archivos
+ * individuales sin fila en SQLite: se exponen como recursos irreversibles
+ * para que sólo se borren con el desafío de cinco segundos.
+ */
+function inventariarRespaldos(rutas, registrar) {
+    const base = rutas.RESPALDOS_DIR || path.join(rutas.DATA_DIR, "respaldos");
+    if (!esDirectorioReal(base)) return;
+
+    let entradas = [];
+    try {
+        entradas = fs.readdirSync(base, { withFileTypes: true });
+    } catch (error) {
+        if (error?.code === "ENOENT") return;
+        throw error;
+    }
+
+    for (const entrada of entradas) {
+        if (!entrada.isFile()) continue;
+        if (!/^vexi-pre-migracion-.*\.db$/.test(entrada.name)) continue;
+        const destino = path.join(base, entrada.name);
+        const stat = lstatSeguro(destino);
+        if (!stat || !stat.isFile() || stat.isSymbolicLink()) continue;
+        registrar(crearElemento(
+            "resource",
+            idOpaque("resource", `respaldos/${entrada.name}`),
+            `Respaldos/${entrada.name}`,
+            stat.size,
+            1,
+            false,
+            {
+                accion: "resource",
+                destino,
+                base,
+            },
+        ));
     }
 }
 
@@ -1023,6 +1157,7 @@ function construirInventario(db, rutas) {
     inventariarHistorial(db, registrar);
     inventariarBaseDatos(db, rutas, registrar);
     inventariarRecursos(rutas, registrar);
+    inventariarRespaldos(rutas, registrar);
 
     const elementos = [...grupos.cache.elementos, ...grupos.history.elementos,
         ...grupos.database.elementos, ...grupos.resource.elementos];

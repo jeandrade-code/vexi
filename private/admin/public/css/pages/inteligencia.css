@@ -284,5 +284,25 @@
 .int-his-celda-check,
 .int-table tbody th + td.int-his-celda-check { position: static; white-space: nowrap; }
 
+/* ---------- Historial: detalle completo del turno ---------- */
+.int-his-detalle {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--sp-3);
+  margin: 0 0 var(--sp-4);
+}
+.int-his-detalle dt {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.int-his-detalle dd { margin: 0; }
+.int-his-detalle-texto {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ui-dialog-body h3 { margin-block: var(--sp-4) var(--sp-2); }
+
 /* ---------- Buscador: chips de tipo ---------- */
 .int-bus-filtros { margin-block-start: var(--sp-3); }

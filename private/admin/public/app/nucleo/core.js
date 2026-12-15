@@ -706,10 +706,50 @@ function activarCierreExteriorDialogo(dialog) {
 
 function toast(msg, esError) {
   const t_el = document.getElementById("toast");
-  t_el.innerHTML = `<span class="dot"></span><span>${esc(msg)}</span>`;
-  t_el.className = "toast show" + (esError ? " err" : "");
+  if (!t_el) return;
   clearTimeout(toast._t);
-  toast._t = setTimeout(() => { t_el.className = "toast"; }, 2600);
+  toast._abort?.abort();
+  toast._abort = new AbortController();
+  const { signal } = toast._abort;
+
+  // Los errores se anuncian de inmediato (assertive). Los avisos normales
+  // esperan a que el lector termine la frase actual (polite).
+  t_el.setAttribute("role", esError ? "alert" : "status");
+  t_el.setAttribute("aria-live", esError ? "assertive" : "polite");
+  t_el.setAttribute("aria-atomic", "true");
+  t_el.innerHTML = `<span class="dot" aria-hidden="true"></span><span class="toast-msg">${esc(msg)}</span>` +
+    `<button type="button" class="toast-close" aria-label="${esc(t("ui.cerrar"))}">×</button>`;
+  t_el.className = "toast show" + (esError ? " err" : "");
+
+  const DURACION = 2600;
+  let restante = DURACION;
+  let inicio = Date.now();
+  const cerrar = () => {
+    clearTimeout(toast._t);
+    toast._t = null;
+    t_el.className = "toast";
+  };
+  const pausar = () => {
+    if (!toast._t) return;
+    clearTimeout(toast._t);
+    toast._t = null;
+    restante = Math.max(0, restante - (Date.now() - inicio));
+  };
+  const reanudar = () => {
+    if (!t_el.classList.contains("show") || toast._t) return;
+    inicio = Date.now();
+    toast._t = setTimeout(cerrar, restante);
+  };
+
+  t_el.querySelector(".toast-close")?.addEventListener("click", cerrar, { once: true, signal });
+  // Pausa mientras el usuario lee o interactúa; reanuda al salir.
+  t_el.addEventListener("mouseenter", pausar, { signal });
+  t_el.addEventListener("mouseleave", reanudar, { signal });
+  t_el.addEventListener("focusin", pausar, { signal });
+  t_el.addEventListener("focusout", reanudar, { signal });
+
+  inicio = Date.now();
+  toast._t = setTimeout(cerrar, restante);
 }
 
 // ============================================================
@@ -1132,12 +1172,72 @@ function cargandoSkeleton(texto) {
 
 iniciarTooltips();
 
-// Token CSRF de doble envío. GET /api/sistema/servicios lo emite en
-// X-CSRF-Token; las mutaciones lo reenvían en la cabecera. La cookie
-// HttpOnly correspondiente viaja sola con credentials: same-origin.
+// Token CSRF de doble envío. GET /api/csrf lo emite en X-CSRF-Token; las
+// mutaciones lo reenvían en la cabecera. La cookie HttpOnly correspondiente
+// viaja sola con credentials: same-origin.
 var serviciosCsrfToken = null;
+var csrfEnCurso = null;
+var fetchSinCsrf = typeof window.fetch === "function" ? window.fetch.bind(window) : null;
+
+function pedirTokenCsrf() {
+  if (serviciosCsrfToken) return Promise.resolve(serviciosCsrfToken);
+  if (!csrfEnCurso && fetchSinCsrf) {
+    csrfEnCurso = fetchSinCsrf("/api/csrf", {
+      cache: "no-store",
+      credentials: "same-origin",
+    }).then((respuesta) => {
+      const emitido = respuesta.headers.get("X-CSRF-Token");
+      if (emitido) serviciosCsrfToken = emitido;
+      return serviciosCsrfToken;
+    }).catch(() => null).finally(() => { csrfEnCurso = null; });
+  }
+  return csrfEnCurso || Promise.resolve(null);
+}
+
+// Cualquier fetch directo del panel (chat en streaming, wakewords, consola)
+// también debe llevar el token CSRF en las mutaciones. En vez de repetir el
+// encabezado en cada módulo, se envuelve fetch una sola vez.
+if (!window.__vexiFetchConCsrf && fetchSinCsrf) {
+  window.__vexiFetchConCsrf = true;
+  window.fetch = function fetchConCsrf(recurso, opciones) {
+    const init = { ...(opciones || {}) };
+    const metodo = String(init.method || recurso?.method || "GET").toUpperCase();
+    let url = null;
+    try {
+      url = new URL(typeof recurso === "string" ? recurso : recurso?.url, location.href);
+    } catch { /* recurso no convertible: se deja pasar */ }
+    const esApiLocal = url && url.origin === location.origin && url.pathname.startsWith("/api/");
+
+    const ejecutar = () => fetchSinCsrf(recurso, init).then((respuesta) => {
+      const emitido = respuesta.headers.get("X-CSRF-Token");
+      if (emitido) serviciosCsrfToken = emitido;
+      return respuesta;
+    });
+
+    if (!esApiLocal || ["GET", "HEAD", "OPTIONS"].includes(metodo)) return ejecutar();
+
+    const conToken = (token) => {
+      if (!token) return ejecutar();
+      const headers = new Headers(
+        recurso instanceof Request ? recurso.headers : (init.headers || {})
+      );
+      if (!headers.has("X-CSRF-Token")) headers.set("X-CSRF-Token", token);
+      init.headers = headers;
+      return ejecutar();
+    };
+
+    return serviciosCsrfToken
+      ? conToken(serviciosCsrfToken)
+      : pedirTokenCsrf().then(conToken);
+  };
+}
 
 async function api(path, options = {}) {
+  const metodo = String(options.method || "GET").toUpperCase();
+  if (!["GET", "HEAD", "OPTIONS"].includes(metodo) && !serviciosCsrfToken) {
+    await pedirTokenCsrf();
+  }
+
   const headers = new Headers(options.headers || {});
   if (!headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   if (serviciosCsrfToken) headers.set("X-CSRF-Token", serviciosCsrfToken);
@@ -1442,6 +1542,23 @@ function enfocarRegion() {
   } catch { /* navegadores sin preventScroll */ }
 }
 
+// Al abrir un resultado del buscador en otra sección, la consulta viaja con
+// la navegación: si la vista destino tiene un campo de búsqueda, se rellena
+// y se dispara su filtro en vez de obligar a escribirla otra vez.
+function aplicarConsultaPendiente() {
+  const pendiente = window.__vexiConsultaPendiente;
+  if (!pendiente || !pendiente.q) return;
+  if (pendiente.seccion && pendiente.seccion !== seccionActual) return;
+  window.__vexiConsultaPendiente = null;
+  const input = document.querySelector(
+    '#view-region input[type="search"], #view-region input[type="text"][id*="buscar"]'
+  );
+  if (!input) return;
+  input.value = pendiente.q;
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  input.focus({ preventScroll: true });
+}
+
 function cargarSeccion() {
   if (seccionAnterior === "consola" && seccionActual !== "consola") {
     if (streamActividad) { streamActividad.close(); streamActividad = null; }
@@ -1519,9 +1636,20 @@ function cargarSeccion() {
   }
   const resultado = fns[seccionActual]();
   if (resultado && typeof resultado.then === "function") {
-    Promise.resolve(resultado).finally(enfocarRegion);
+    // Sin catch, un fallo al montar la vista quedaba como rechazo sin
+    // manejar y el foco no siempre volvía a la región correcta.
+    Promise.resolve(resultado)
+      .catch((error) => {
+        console.error("[vista]", error);
+        toast(tError(error?.message || error), true);
+      })
+      .finally(() => {
+        enfocarRegion();
+        aplicarConsultaPendiente();
+      });
   } else {
     enfocarRegion();
+    aplicarConsultaPendiente();
   }
 }
 

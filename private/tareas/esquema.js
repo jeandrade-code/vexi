@@ -130,6 +130,11 @@ function asegurarAccionesTareas(db) {
 
 function asegurarEsquemaTareas(db) {
   if (!db || typeof db.exec !== "function") return { aplicado: false, motivo: "sin_db" };
+  // Con el proxy de db.js, `exec` existe aunque la base no esté abierta y
+  // lanza DB_NO_DISPONIBLE. El setup arranca sin BD: no debe caerse aquí.
+  if (typeof db.dbExiste === "function" && !db.dbExiste()) {
+    return { aplicado: false, motivo: "sin_db" };
+  }
   const antes = new Set(db.prepare(
     "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'tareas_%'"
   ).all().map((f) => f.name));

@@ -205,16 +205,29 @@ function registrar(app, { db, bandeja } = {}) {
   // --------------------------------------------------------
   // ADJUNTOS
   // --------------------------------------------------------
-  const subirAdjuntos = multer({
-    storage: multer.memoryStorage(),
-    limits: { fileSize: 500 * 1024 * 1024, files: 20 },
-  }).array("archivos", 20);
+  // El límite real lo define TAREAS_ADJUNTO_MAX_MB y puede cambiar desde
+  // Configuración. multer se configura con ese mismo valor para no aceptar
+  // en memoria archivos que luego el servicio va a rechazar.
+  const MAX_ADJUNTOS = 20;
+  const subidoresAdjuntos = new Map();
+
+  function subidorAdjuntos() {
+    const maxMb = svc.limiteAdjuntoMb();
+    if (!subidoresAdjuntos.has(maxMb)) {
+      subidoresAdjuntos.set(maxMb, multer({
+        storage: multer.memoryStorage(),
+        limits: { fileSize: maxMb * 1024 * 1024, files: MAX_ADJUNTOS },
+      }).array("archivos", MAX_ADJUNTOS));
+    }
+    return subidoresAdjuntos.get(maxMb);
+  }
 
   function conAdjuntos(req, res, next) {
-    subirAdjuntos(req, res, (error) => {
+    subidorAdjuntos()(req, res, (error) => {
       if (error) {
+        const maxMb = svc.limiteAdjuntoMb();
         const mensaje = error.code === "LIMIT_FILE_SIZE"
-          ? t("backend.err.tareas.archivo_grande_ruta")
+          ? t("backend.err.tareas.archivo_grande", { mb: maxMb })
           : t("backend.err.tareas.archivo_invalido");
         return res.status(400).json({ error: mensaje });
       }

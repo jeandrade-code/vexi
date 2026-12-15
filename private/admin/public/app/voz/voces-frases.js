@@ -50,25 +50,56 @@ async function vistaVoces() {
     subirVoz();
   });
 
-  const filas = await api("/voces");
   const body = document.getElementById("voz-body");
-  if (!body || !document.contains(body)) return;
-  body.innerHTML = filas.length ? filas.map(v => `
-    <tr>
-      <th scope="row" data-label="${t("voz.table.voz")}" class="cfg-voice-name cfg-row-head">${esc(v.nombre)}</th>
-      <td data-label="${t("voz.table.idioma")}">${esc(v.idioma || "—")}</td>
-      <td data-label="${t("voz.table.ruta")}" class="cell-sub cfg-voice-path">${esc(v.ruta_onnx)}</td>
-      <td data-label="${t("voz.table.estado")}">${v.activa
-        ? `<span class="pill pill-sage"><span class="pill-dot" aria-hidden="true"></span>${t("voz.activa")}</span>`
-        : `<button type="button" class="btn btn-ghost" data-voice-activate="${esc(v.id)}"
-             aria-label="${esc(`${t("voz.activar_btn")}: ${v.nombre}`)}">${t("voz.activar_btn")}</button>`}
-      </td>
-    </tr>
-  `).join("") : `<tr><td colspan="4">${emptyState(t("voz.empty"))}</td></tr>`;
+  if (!body) return;
 
-  body.querySelectorAll("[data-voice-activate]").forEach(btn => {
-    btn.addEventListener("click", () => activarVoz(btn.dataset.voiceActivate));
-  });
+  const cargarVoces = async () => {
+    if (!body.isConnected) return;
+    body.setAttribute("aria-busy", "true");
+    try {
+      const filas = await api("/voces");
+      if (!body.isConnected) return;
+      body.innerHTML = filas.length ? filas.map(v => `
+        <tr>
+          <th scope="row" data-label="${t("voz.table.voz")}" class="cfg-voice-name cfg-row-head">${esc(v.nombre)}</th>
+          <td data-label="${t("voz.table.idioma")}">${esc(v.idioma || "—")}</td>
+          <td data-label="${t("voz.table.ruta")}" class="cell-sub cfg-voice-path">${esc(v.ruta_onnx)}</td>
+          <td data-label="${t("voz.table.estado")}">${v.activa
+            ? `<span class="pill pill-sage"><span class="pill-dot" aria-hidden="true"></span>${t("voz.activa")}</span>`
+            : `<button type="button" class="btn btn-ghost" data-voice-activate="${esc(v.id)}"
+                 aria-label="${esc(`${t("voz.activar_btn")}: ${v.nombre}`)}">${t("voz.activar_btn")}</button>`}
+          </td>
+        </tr>
+      `).join("") : `<tr><td colspan="4">${emptyState(t("voz.empty"))}</td></tr>`;
+
+      body.querySelectorAll("[data-voice-activate]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          btn.disabled = true;
+          btn.setAttribute("aria-busy", "true");
+          try { await activarVoz(btn.dataset.voiceActivate); }
+          finally {
+            btn.disabled = false;
+            btn.removeAttribute("aria-busy");
+          }
+        });
+      });
+    } catch (e) {
+      if (!body.isConnected) return;
+      body.innerHTML = `<tr><td colspan="4">
+        <div class="empty-state" role="alert">
+          ${icon("triangleAlert")}
+          <strong>${esc(t("voz.load_error"))}</strong>
+          <span>${esc(tError(e.message))}</span>
+          <button type="button" class="btn btn-outline btn-sm" data-voz-retry>${esc(t("voz.retry"))}</button>
+        </div>
+      </td></tr>`;
+      body.querySelector("[data-voz-retry]")?.addEventListener("click", cargarVoces);
+    } finally {
+      body.setAttribute("aria-busy", "false");
+    }
+  };
+
+  await cargarVoces();
 }
 
 async function subirVoz() {
@@ -86,7 +117,10 @@ async function subirVoz() {
   fd.append("json", json);
 
   const btn = document.getElementById("btn-subir-voz");
-  if (btn) btn.disabled = true;
+  if (btn) {
+    btn.disabled = true;
+    btn.setAttribute("aria-busy", "true");
+  }
   try {
     const r = await fetch("/api/voces", { method: "POST", body: fd });
     const data = await r.json().catch(() => ({}));
@@ -94,7 +128,12 @@ async function subirVoz() {
     toast(t("voz.subida"));
     vistaVoces();
   } catch (e) { toast(tError(e.message), true); }
-  finally { if (btn) btn.disabled = false; }
+  finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.removeAttribute("aria-busy");
+    }
+  }
 }
 
 async function activarVoz(id) {
@@ -134,38 +173,66 @@ async function vistaFrases() {
 }
 
 async function recargarFrases() {
-  const filas = await api("/frases");
   const body = document.getElementById("frases-body");
-  if (!body || !document.contains(body)) return;
-  body.innerHTML = filas.length ? filas.map(f => `
-    <tr>
-      <th scope="row" data-label="${t("frases.title")}" class="cfg-frase-value cfg-row-head">${esc(f.frase)}</th>
-      <td data-label="${t("ui.acciones")}" class="cfg-frase-actions">
-        <button type="button" class="btn btn-danger" data-frase-borrar data-frase-id="${esc(f.id)}"
-                data-frase-texto="${esc(f.frase)}"
-                aria-label="${esc(`${t("frases.btn_quitar")}: ${f.frase}`)}">${icon("trash")}${t("frases.btn_quitar")}</button>
-      </td>
-    </tr>
-  `).join("") : `<tr><td colspan="2" data-label="${t("frases.title")}">${emptyState(t("frases.empty"))}</td></tr>`;
+  if (!body) return;
+  body.setAttribute("aria-busy", "true");
+  try {
+    const filas = await api("/frases");
+    if (!body.isConnected) return;
+    body.innerHTML = filas.length ? filas.map(f => `
+      <tr>
+        <th scope="row" data-label="${t("frases.title")}" class="cfg-frase-value cfg-row-head">${esc(f.frase)}</th>
+        <td data-label="${t("ui.acciones")}" class="cfg-frase-actions">
+          <button type="button" class="btn btn-danger" data-frase-borrar data-frase-id="${esc(f.id)}"
+                  data-frase-texto="${esc(f.frase)}"
+                  aria-label="${esc(`${t("frases.btn_quitar")}: ${f.frase}`)}">${icon("trash")}${t("frases.btn_quitar")}</button>
+        </td>
+      </tr>
+    `).join("") : `<tr><td colspan="2" data-label="${t("frases.title")}">${emptyState(t("frases.empty"))}</td></tr>`;
 
-  body.querySelectorAll("[data-frase-borrar]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const id = Number(btn.dataset.fraseId);
-      borrarFrase(id, btn.dataset.fraseTexto);
+    body.querySelectorAll("[data-frase-borrar]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const id = Number(btn.dataset.fraseId);
+        borrarFrase(id, btn.dataset.fraseTexto);
+      });
     });
-  });
+  } catch (e) {
+    if (!body.isConnected) return;
+    body.innerHTML = `<tr><td colspan="2" data-label="${t("frases.title")}">
+      <div class="empty-state" role="alert">
+        ${icon("triangleAlert")}
+        <strong>${esc(t("frases.load_error"))}</strong>
+        <span>${esc(tError(e.message))}</span>
+        <button type="button" class="btn btn-outline btn-sm" data-frases-retry>${esc(t("frases.retry"))}</button>
+      </div>
+    </td></tr>`;
+    body.querySelector("[data-frases-retry]")?.addEventListener("click", recargarFrases);
+  } finally {
+    body.setAttribute("aria-busy", "false");
+  }
 }
 
 async function agregarFrase() {
   const input = document.getElementById("nueva-frase");
   const frase = input.value.trim();
   if (!frase) return;
+  const btn = document.getElementById("btn-agregar-frase");
+  if (btn) {
+    btn.disabled = true;
+    btn.setAttribute("aria-busy", "true");
+  }
   try {
     await api("/frases", { method: "POST", body: JSON.stringify({ frase }) });
     input.value = "";
     toast(t("frases.agregada"));
-    recargarFrases();
+    await recargarFrases();
   } catch (e) { toast(tError(e.message), true); }
+  finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.removeAttribute("aria-busy");
+    }
+  }
 }
 
 async function borrarFrase(id, frase) {
@@ -180,8 +247,19 @@ async function borrarFrase(id, frase) {
     icono: "trash",
   });
   if (!ok) return;
+  const btn = document.querySelector(`[data-frase-borrar][data-frase-id="${id}"]`);
+  if (btn) {
+    btn.disabled = true;
+    btn.setAttribute("aria-busy", "true");
+  }
   try {
     await api(`/frases/${id}`, { method: "DELETE" });
-    recargarFrases();
+    await recargarFrases();
   } catch (e) { toast(tError(e.message), true); }
+  finally {
+    if (btn?.isConnected) {
+      btn.disabled = false;
+      btn.removeAttribute("aria-busy");
+    }
+  }
 }

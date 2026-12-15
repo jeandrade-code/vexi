@@ -253,7 +253,12 @@ def _resolver_script_ai():
 
 VEXI_AI_DIR, VEXI_AI_JS = _resolver_script_ai()
 VEXI_AI_PORT = int(CFG.get("VEXI_AI_PORT") or rutas.PUERTOS["VEXI_AI_PORT"])
-VEXI_AI_URL_BASE = rutas.URLS["VEXI_AI_URL"]
+# La URL guardada en la BD manda; si no existe la fila, se deriva del puerto
+# editable. Antes se usaba siempre rutas.URLS y el cambio de puerto/URL en el
+# panel no llegaba a este proceso.
+VEXI_AI_URL_BASE = str(
+    CFG.get("VEXI_AI_URL") or rutas.url_local(VEXI_AI_PORT)
+).rstrip("/")
 
 # ============================================================
 # CONTROL Y LIMPIEZA DE SUBPROCESOS
@@ -899,6 +904,16 @@ def prompt_transcripcion(idioma=None):
             "El usuario habla de forma natural; no inventes comandos.")
 
 
+# El endpoint es interno, pero un request enorme o un formato inventado no
+# puede tumbar al proceso que también sostiene el micrófono.
+MAX_CUERPO_BYTES = 40 * 1024 * 1024      # JSON con base64 (~30 MB de audio)
+MAX_AUDIO_BYTES = 30 * 1024 * 1024
+FORMATOS_AUDIO = {
+    "webm", "wav", "ogg", "oga", "opus", "mp3", "mpeg", "mp4", "m4a",
+    "x-m4a", "x-wav", "aac", "flac", "amr", "3gp", "3gpp", "caf", "wma",
+}
+
+
 class _TranscripcionHandler(http.server.BaseHTTPRequestHandler):
     def _responder_json(self, status, obj):
         body = json.dumps(obj).encode("utf-8")
@@ -922,14 +937,34 @@ class _TranscripcionHandler(http.server.BaseHTTPRequestHandler):
         if self.path != "/transcribir":
             self._responder_json(404, {"error": "Ruta no encontrada"}); return
         try:
-            n = int(self.headers.get("Content-Length", 0))
+            try:
+                n = int(self.headers.get("Content-Length", 0))
+            except (TypeError, ValueError):
+                self._responder_json(400, {"error": "Content-Length inválido"}); return
+            if n <= 0:
+                self._responder_json(400, {"error": "Falta el cuerpo"}); return
+            if n > MAX_CUERPO_BYTES:
+                self._responder_json(413, {"error": "Audio demasiado grande"}); return
+
             data = json.loads(self.rfile.read(n) or b"{}")
             audio_b64 = data.get("audioBase64") or ""
-            formato = (data.get("formato") or "webm").lstrip(".")
+            formato = str(data.get("formato") or "webm").strip().lstrip(".").lower()
             if not audio_b64:
                 self._responder_json(400, {"error": "Falta audioBase64"}); return
+            # Whitelist: el formato termina en el nombre de un archivo
+            # temporal; no puede traer rutas, puntos ni separadores.
+            if formato not in FORMATOS_AUDIO:
+                self._responder_json(400, {"error": "Formato de audio no soportado"}); return
 
-            audio_bytes = base64.b64decode(audio_b64)
+            try:
+                audio_bytes = base64.b64decode(audio_b64, validate=True)
+            except Exception:
+                self._responder_json(400, {"error": "audioBase64 inválido"}); return
+            if not audio_bytes:
+                self._responder_json(400, {"error": "Audio vacío"}); return
+            if len(audio_bytes) > MAX_AUDIO_BYTES:
+                self._responder_json(413, {"error": "Audio demasiado grande"}); return
+
             with tempfile.NamedTemporaryFile(suffix="." + formato, delete=False) as tmp:
                 tmp.write(audio_bytes); tmp_path = tmp.name
 
@@ -965,11 +1000,16 @@ class _TranscripcionHandler(http.server.BaseHTTPRequestHandler):
 
     def log_message(self, format, *args): return
 
+class _ServidorTranscripcion(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    # Un request lento (subida grande o health-check trabado) no debe
+    # bloquear la transcripción de los demás: cada conexión va a su hilo.
+    daemon_threads = True
+    allow_reuse_address = True
+
+
 def _iniciar_servidor_transcripcion():
     try:
-        socketserver.TCPServer.allow_reuse_address = True
-        with socketserver.TCPServer(("127.0.0.1", TRANSCRIPCION_PORT), _TranscripcionHandler) as httpd:
-            httpd.allow_reuse_address = True
+        with _ServidorTranscripcion(("127.0.0.1", TRANSCRIPCION_PORT), _TranscripcionHandler) as httpd:
             httpd.serve_forever()
     except OSError as e:
         print(f"{Colores.ROJO}[X] Puerto {TRANSCRIPCION_PORT}: {e}{Colores.RESET}")

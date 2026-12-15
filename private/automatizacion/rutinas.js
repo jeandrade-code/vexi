@@ -642,11 +642,32 @@ function calcularOcurrencias(db, ahoraMs = Date.now()) {
   return encoladas;
 }
 
+// El motor también corre standalone (sin el panel que aplica el esquema).
+// Asegurar la columna acá evita que el primer procesamiento falle en una
+// base creada antes de que existiera iniciado_en.
+const _dbConColumnaIniciado = new WeakSet();
+function asegurarColumnaIniciado(db) {
+  if (_dbConColumnaIniciado.has(db)) return;
+  try {
+    const columnas = db.prepare("PRAGMA table_info(rutina_ejecuciones)").all();
+    if (columnas.length && !columnas.some((c) => c.name === "iniciado_en")) {
+      db.exec("ALTER TABLE rutina_ejecuciones ADD COLUMN iniciado_en INTEGER;");
+    }
+    _dbConColumnaIniciado.add(db);
+  } catch { /* sin tabla todavía: se reintenta en el próximo ciclo */ }
+}
+
 function recoverStale(db, ahoraMs) {
-  const antiguo = ahoraMs - 5 * 60 * 1000;
+  // Se mide desde que la ejecución fue reclamada (iniciado_en), no desde
+  // que se encoló: una rutina vieja podía liberarse mientras seguía
+  // corriendo y ejecutarse dos veces. El umbral es configurable para
+  // acciones lentas (IA, archivos) y tiene piso de 1 minuto.
+  const configurado = configEntero(db, "RUTINAS_STALE_MS", 15 * 60 * 1000);
+  const umbral = Math.min(Math.max(configurado, 60 * 1000), 24 * 60 * 60 * 1000);
+  const antiguo = ahoraMs - umbral;
   return db.prepare(`
-    UPDATE rutina_ejecuciones SET estado = 'pendiente', error = NULL
-    WHERE estado = 'en_curso' AND creado_en < ?
+    UPDATE rutina_ejecuciones SET estado = 'pendiente', error = NULL, iniciado_en = NULL
+    WHERE estado = 'en_curso' AND COALESCE(iniciado_en, creado_en) < ?
   `).run(antiguo).changes;
 }
 
@@ -665,9 +686,9 @@ async function procesarPendientes(db, { ejecutarAccion, ahoraMs = Date.now(), li
   const stats = { revisadas: pendientes.length, ejecutadas: 0, fallidas: 0 };
   for (const ejecucion of pendientes) {
     const reclamada = db.prepare(`
-      UPDATE rutina_ejecuciones SET estado = 'en_curso'
+      UPDATE rutina_ejecuciones SET estado = 'en_curso', iniciado_en = ?
       WHERE id = ? AND estado = 'pendiente'
-    `).run(ejecucion.id);
+    `).run(Date.now(), ejecucion.id);
     if (!reclamada.changes) continue;
 
     const rutina = db.prepare("SELECT * FROM rutinas WHERE id = ?").get(ejecucion.rutina_id);
@@ -693,6 +714,20 @@ async function procesarPendientes(db, { ejecutarAccion, ahoraMs = Date.now(), li
     try {
       const resultados = [];
       for (const [indice, paso] of pasos.entries()) {
+        // `disponible` mira el catálogo/plugin; `activa` es el interruptor
+        // de este paso dentro de la rutina. Antes un paso desactivado se
+        // ejecutaba igual.
+        if (paso.activa === false) {
+          resultados.push({
+            id: paso.id,
+            accion: paso.accion,
+            orden: indice,
+            ok: false,
+            texto: "Acción desactivada en esta rutina",
+            omitida: true,
+          });
+          continue;
+        }
         if (paso.disponible === false) {
           resultados.push({
             id: paso.id,
@@ -778,6 +813,7 @@ async function procesarPendientes(db, { ejecutarAccion, ahoraMs = Date.now(), li
 
 async function procesar(db, opciones = {}) {
   const ahoraMs = opciones.ahoraMs || Date.now();
+  asegurarColumnaIniciado(db);
   const recuperadas = recoverStale(db, ahoraMs);
   const encoladas = calcularOcurrencias(db, ahoraMs);
   const stats = await procesarPendientes(db, { ...opciones, ahoraMs });
@@ -795,16 +831,22 @@ function listarEjecuciones(db, limite = 50) {
 }
 
 function ejecutarAhora(db, id, { ejecutarAccion } = {}) {
+  asegurarColumnaIniciado(db);
   const rutina = db.prepare("SELECT * FROM rutinas WHERE id = ?").get(id);
   if (!rutina) return { ok: false, error: "No existe esa rutina" };
+  if (!rutina.activa) {
+    return { ok: false, error: "La rutina está desactivada; activala antes de ejecutarla" };
+  }
+  // Sólo un disparador activo puede sostener una ejecución manual: usar
+  // uno desactivado dejaba la cola apuntando a una regla apagada.
   const disparador = db.prepare(
-    "SELECT * FROM rutina_disparadores WHERE rutina_id = ? ORDER BY id LIMIT 1"
+    "SELECT * FROM rutina_disparadores WHERE rutina_id = ? AND activo = 1 ORDER BY id LIMIT 1"
   ).get(id);
   const ahoraMs = Date.now();
   if (!disparador) {
     return {
       ok: false,
-      error: "La rutina no tiene disparadores; use la ejecución manual del motor",
+      error: "La rutina no tiene disparadores activos",
     };
   }
   const info = db.prepare(`

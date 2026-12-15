@@ -23,6 +23,27 @@ module.exports = (app, deps) => {
     const entrenamientosActivos = new Map();
     const descargasActivas = new Map();
 
+    // Ollama es un servicio externo editable desde Configuración. La URL se
+    // guarda como base (host + puerto) y acá se deriva el endpoint de
+    // generación; una fila con la URL completa se respeta por compatibilidad.
+    function urlOllamaGenerate() {
+        const guardada = String(
+            db.prepare("SELECT valor FROM configuracion WHERE clave = 'OLLAMA_URL'").get()?.valor
+            || defaults.urls.OLLAMA_BASE_URL
+        ).trim().replace(/\/+$/, "");
+        if (/\/api\/(generate|chat)$/.test(guardada)) {
+            return guardada.replace(/\/api\/chat$/, "/api/generate");
+        }
+        return `${guardada}/api/generate`;
+    }
+
+    function modeloOllama() {
+        return String(
+            db.prepare("SELECT valor FROM configuracion WHERE clave = 'OLLAMA_MODELO'").get()?.valor
+            || defaults.models.OLLAMA_MODELO
+        ).trim();
+    }
+
     // ============================================================
     // MODELOS PREDEFINIDOS DE openWakeWord
     // Vienen incluidos en la librería openwakeword. No se
@@ -1118,9 +1139,9 @@ except Exception as e:
             try {
                 const controller = new AbortController();
                 const timer = setTimeout(() => controller.abort(), 3000);
-                const ollamaRes = await fetch(defaults.urls.OLLAMA_GENERATE_URL, {
+                const ollamaRes = await fetch(urlOllamaGenerate(), {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ model: "qwen2.5:0.5b-instruct", prompt: promptFinal, stream: false, format: "json" }),
+                    body: JSON.stringify({ model: modeloOllama(), prompt: promptFinal, stream: false, format: "json" }),
                     signal: controller.signal
                 });
                 clearTimeout(timer);

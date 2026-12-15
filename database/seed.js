@@ -11,17 +11,29 @@
 //
 // Idempotente.
 // ============================================================
-const db = require("./db");
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const defaults = require("../config-defaults");
 const rutas = require("../rutas");
 
+// Hay que saber si la base ya existía ANTES de abrirla: en una instalación
+// nueva no tiene sentido generar un respaldo, y en una actualización sí.
+const baseExistiaAntes = (() => {
+    try {
+        return fs.existsSync(rutas.DB_PATH) && fs.statSync(rutas.DB_PATH).size > 0;
+    } catch {
+        return false;
+    }
+})();
+
+const db = require("./db");
+
 const promptsMotor  = require("./prompts/motor");
 const catalogoMotor = require("./catalogo/motor");
 const frasesMotor   = require("./frases/motor");
 const agentesMotor  = require("./agentes/motor");
+const { aplicarIndicesTardios } = require("./indices");
 
 // Los fallos de migración NO pueden quedar invisibles: el wizard y el
 // instalador miran el exit code para decidir si la BD quedó usable.
@@ -29,6 +41,67 @@ const erroresSemilla = [];
 function falloSemilla(etiqueta, e) {
     erroresSemilla.push(`${etiqueta}: ${e.message}`);
     console.error(`[seed] ${etiqueta}:`, e.message);
+}
+
+// Agrupa varias sentencias DDL para que una migración no quede a medias.
+// SQLite permite DDL dentro de transacciones; el ROLLBACK revierte tanto
+// los cambios de esquema como los datos copiados.
+function enTransaccion(etiqueta, fn) {
+    db.exec("BEGIN IMMEDIATE;");
+    try {
+        const resultado = fn();
+        db.exec("COMMIT;");
+        return resultado;
+    } catch (error) {
+        try { db.exec("ROLLBACK;"); } catch { /* la transacción ya no existe */ }
+        throw new Error(`${etiqueta}: ${error.message}`);
+    }
+}
+
+function limpiarRespaldos(directorio, conservar) {
+    try {
+        const archivos = fs.readdirSync(directorio)
+            .filter((nombre) => /^vexi-pre-migracion-.*\.db$/.test(nombre))
+            .sort()
+            .reverse();
+        for (const nombre of archivos.slice(conservar)) {
+            try { fs.rmSync(path.join(directorio, nombre), { force: true }); } catch { /* en uso */ }
+        }
+    } catch { /* la limpieza es best-effort */ }
+}
+
+// Respaldo consistente antes de tocar el esquema. `VACUUM INTO` incluye lo
+// que todavía vive en el WAL; el copiado directo queda como último recurso.
+function respaldarBaseDeDatos() {
+    const directorio = rutas.RESPALDOS_DIR || path.join(rutas.DATA_DIR, "respaldos");
+    fs.mkdirSync(directorio, { recursive: true });
+    const sello = new Date().toISOString().replace(/[:.]/g, "-");
+    const destino = path.join(directorio, `vexi-pre-migracion-${sello}.db`);
+    const temporal = `${destino}.tmp`;
+    try { fs.rmSync(temporal, { force: true }); } catch { /* resto de una corrida anterior */ }
+
+    try {
+        const escapado = temporal.replace(/'/g, "''");
+        db.exec(`VACUUM INTO '${escapado}';`);
+    } catch (error) {
+        try { db.exec("PRAGMA wal_checkpoint(TRUNCATE);"); } catch { /* WAL no disponible */ }
+        fs.copyFileSync(rutas.DB_PATH, temporal);
+    }
+    fs.renameSync(temporal, destino);
+    limpiarRespaldos(directorio, 5);
+    return destino;
+}
+
+// Respaldo previo: sólo en bases existentes (actualización), no en la
+// creación inicial. Si falla se avisa y se sigue; bloquear el arranque por
+// un respaldo sería peor que migrar sin copia.
+if (baseExistiaAntes) {
+    try {
+        const respaldo = respaldarBaseDeDatos();
+        console.log("[seed] Respaldo previo:", respaldo);
+    } catch (e) {
+        console.warn("[seed] No se pudo crear el respaldo previo:", e.message);
+    }
 }
 
 // ────────────────────────────────────────────────────────────
@@ -56,28 +129,36 @@ try {
 
     if (!nombres.has("idioma")) {
         console.log("[seed] Migrando frases_contexto_visual a multiidioma…");
+        // ALTER TABLE RENAME reescribe las FK de otras tablas si
+        // foreign_keys está activo, así que se apaga ANTES de BEGIN
+        // (dentro de una transacción el PRAGMA no tiene efecto).
         db.exec("PRAGMA foreign_keys = OFF");
-        db.exec(`
-            DROP TABLE IF EXISTS frases_contexto_visual_v2;
-            ALTER TABLE frases_contexto_visual RENAME TO frases_contexto_visual_v2;
-            CREATE TABLE frases_contexto_visual (
-                clave           TEXT NOT NULL,
-                idioma          TEXT NOT NULL DEFAULT 'es'
-                                CHECK (idioma IN ('es','en')),
-                contenido       TEXT NOT NULL DEFAULT '',
-                descripcion     TEXT,
-                actualizado_en  TEXT NOT NULL DEFAULT (datetime('now')),
-                PRIMARY KEY (clave, idioma)
-            ) STRICT;
-            INSERT INTO frases_contexto_visual (clave, idioma, contenido, descripcion, actualizado_en)
-            SELECT clave, 'es', contenido, descripcion, actualizado_en
-            FROM frases_contexto_visual_v2;
-            DROP TABLE frases_contexto_visual_v2;
-        `);
-        db.exec("PRAGMA foreign_keys = ON");
+        try {
+            enTransaccion("migración multiidioma de frases", () => {
+                db.exec(`
+                    DROP TABLE IF EXISTS frases_contexto_visual_v2;
+                    ALTER TABLE frases_contexto_visual RENAME TO frases_contexto_visual_v2;
+                    CREATE TABLE frases_contexto_visual (
+                        clave           TEXT NOT NULL,
+                        idioma          TEXT NOT NULL DEFAULT 'es'
+                                        CHECK (idioma IN ('es','en')),
+                        contenido       TEXT NOT NULL DEFAULT '',
+                        descripcion     TEXT,
+                        actualizado_en  TEXT NOT NULL DEFAULT (datetime('now')),
+                        PRIMARY KEY (clave, idioma)
+                    ) STRICT;
+                    INSERT INTO frases_contexto_visual (clave, idioma, contenido, descripcion, actualizado_en)
+                    SELECT clave, 'es', contenido, descripcion, actualizado_en
+                    FROM frases_contexto_visual_v2;
+                    DROP TABLE frases_contexto_visual_v2;
+                `);
+            });
+        } finally {
+            db.exec("PRAGMA foreign_keys = ON");
+        }
         console.log("[seed] Migración multiidioma de frases completada.");
     }
-} catch (e) { console.warn("[seed] migración frases:", e.message); }
+} catch (e) { falloSemilla("migración frases", e); }
 
 try {
     const cols = db.prepare("PRAGMA table_info(agenda_eventos)").all();
@@ -85,7 +166,7 @@ try {
         db.exec("ALTER TABLE agenda_eventos ADD COLUMN recurrencia TEXT NOT NULL DEFAULT 'ninguna'");
         console.log("[seed] Migración: recurrencia en agenda_eventos");
     }
-} catch (e) { console.warn("[seed] migración agenda_eventos:", e.message); }
+} catch (e) { falloSemilla("migración agenda_eventos", e); }
 
 try {
     const cols = db.prepare("PRAGMA table_info(wakewords)").all();
@@ -93,56 +174,67 @@ try {
         db.exec("ALTER TABLE wakewords ADD COLUMN dataset_usado TEXT DEFAULT NULL");
         console.log("[seed] Migración: dataset_usado en wakewords");
     }
-} catch (e) { console.warn("[seed] migración wakewords:", e.message); }
+} catch (e) { falloSemilla("migración wakewords", e); }
 
 try {
     const cols = db.prepare("PRAGMA table_info(prompts)").all();
     const nombres = new Set(cols.map(c => c.name));
 
-    if (!nombres.has("categoria")) {
-        db.exec("ALTER TABLE prompts ADD COLUMN categoria TEXT NOT NULL DEFAULT 'general'");
-        console.log("[seed] Migración: categoria en prompts");
-    }
-    if (!nombres.has("placeholders")) {
-        db.exec("ALTER TABLE prompts ADD COLUMN placeholders TEXT NOT NULL DEFAULT ''");
-        console.log("[seed] Migración: placeholders en prompts");
+    if (!nombres.has("categoria") || !nombres.has("placeholders")) {
+        enTransaccion("columnas nuevas de prompts", () => {
+            if (!nombres.has("categoria")) {
+                db.exec("ALTER TABLE prompts ADD COLUMN categoria TEXT NOT NULL DEFAULT 'general'");
+                console.log("[seed] Migración: categoria en prompts");
+            }
+            if (!nombres.has("placeholders")) {
+                db.exec("ALTER TABLE prompts ADD COLUMN placeholders TEXT NOT NULL DEFAULT ''");
+                console.log("[seed] Migración: placeholders en prompts");
+            }
+        });
     }
 
     if (!nombres.has("idioma")) {
         console.log("[seed] Migrando prompts a multiidioma…");
         db.exec("PRAGMA foreign_keys = OFF");
-        db.exec(`
-            DROP TABLE IF EXISTS prompts_v1;
-            ALTER TABLE prompts RENAME TO prompts_v1;
-            CREATE TABLE prompts (
-                id              INTEGER PRIMARY KEY AUTOINCREMENT,
-                nombre          TEXT NOT NULL,
-                idioma          TEXT NOT NULL DEFAULT 'es'
-                                CHECK (idioma IN ('es','en')),
-                contenido       TEXT NOT NULL,
-                categoria       TEXT NOT NULL DEFAULT 'general'
-                                CHECK (categoria IN ('general','clasificador','chat','titulos','wakeword','ollama')),
-                placeholders    TEXT NOT NULL DEFAULT '',
-                actualizado_en  TEXT NOT NULL DEFAULT (datetime('now')),
-                UNIQUE (nombre, idioma)
-            ) STRICT;
-            INSERT INTO prompts (nombre, idioma, contenido, categoria, placeholders, actualizado_en)
-            SELECT nombre, 'es', contenido, categoria, placeholders, actualizado_en
-            FROM prompts_v1;
-            DROP TABLE prompts_v1;
-        `);
-        db.exec("PRAGMA foreign_keys = ON");
+        try {
+            enTransaccion("migración multiidioma de prompts", () => {
+                db.exec(`
+                    DROP TABLE IF EXISTS prompts_v1;
+                    ALTER TABLE prompts RENAME TO prompts_v1;
+                    CREATE TABLE prompts (
+                        id              INTEGER PRIMARY KEY AUTOINCREMENT,
+                        nombre          TEXT NOT NULL,
+                        idioma          TEXT NOT NULL DEFAULT 'es'
+                                        CHECK (idioma IN ('es','en')),
+                        contenido       TEXT NOT NULL,
+                        categoria       TEXT NOT NULL DEFAULT 'general'
+                                        CHECK (categoria IN ('general','clasificador','chat','titulos','wakeword','ollama')),
+                        placeholders    TEXT NOT NULL DEFAULT '',
+                        actualizado_en  TEXT NOT NULL DEFAULT (datetime('now')),
+                        UNIQUE (nombre, idioma)
+                    ) STRICT;
+                    INSERT INTO prompts (nombre, idioma, contenido, categoria, placeholders, actualizado_en)
+                    SELECT nombre, 'es', contenido, categoria, placeholders, actualizado_en
+                    FROM prompts_v1;
+                    DROP TABLE prompts_v1;
+                `);
+            });
+        } finally {
+            db.exec("PRAGMA foreign_keys = ON");
+        }
         console.log("[seed] Migración multiidioma de prompts completada.");
     }
-} catch (e) { console.warn("[seed] migración prompts:", e.message); }
+} catch (e) { falloSemilla("migración prompts", e); }
 
 try {
     const cols = db.prepare("PRAGMA table_info(acciones)").all();
     const nombres = new Set(cols.map(c => c.name));
-    if (!nombres.has("nombre_accion_i18n"))    db.exec("ALTER TABLE acciones ADD COLUMN nombre_accion_i18n TEXT");
-    if (!nombres.has("frases_ejemplo_i18n"))   db.exec("ALTER TABLE acciones ADD COLUMN frases_ejemplo_i18n TEXT");
-    if (!nombres.has("confirmacion_voz_i18n")) db.exec("ALTER TABLE acciones ADD COLUMN confirmacion_voz_i18n TEXT");
-} catch (e) { console.warn("[seed] migración acciones:", e.message); }
+    enTransaccion("columnas i18n de acciones", () => {
+        if (!nombres.has("nombre_accion_i18n"))    db.exec("ALTER TABLE acciones ADD COLUMN nombre_accion_i18n TEXT");
+        if (!nombres.has("frases_ejemplo_i18n"))   db.exec("ALTER TABLE acciones ADD COLUMN frases_ejemplo_i18n TEXT");
+        if (!nombres.has("confirmacion_voz_i18n")) db.exec("ALTER TABLE acciones ADD COLUMN confirmacion_voz_i18n TEXT");
+    });
+} catch (e) { falloSemilla("migración acciones", e); }
 
 // ────────────────────────────────────────────────────────────
 // MIGRACIÓN: ESPACIOS DE TRABAJO Y CHATS (ETAPA 1)
@@ -156,11 +248,15 @@ try {
 try {
     const colsWs = db.prepare("PRAGMA table_info(workspaces)").all();
     const nombresWs = new Set(colsWs.map(c => c.name));
-    if (!nombresWs.has("es_defecto"))      db.exec("ALTER TABLE workspaces ADD COLUMN es_defecto INTEGER NOT NULL DEFAULT 0 CHECK (es_defecto IN (0,1))");
-    if (!nombresWs.has("indexar"))         db.exec("ALTER TABLE workspaces ADD COLUMN indexar INTEGER NOT NULL DEFAULT 1 CHECK (indexar IN (0,1))");
-    if (!nombresWs.has("ultimo_indexado")) db.exec("ALTER TABLE workspaces ADD COLUMN ultimo_indexado TEXT");
-    console.log("[seed] Migración: columnas de workspaces (etapa 1)");
-} catch (e) { console.warn("[seed] migración workspaces:", e.message); }
+    if (!nombresWs.has("es_defecto") || !nombresWs.has("indexar") || !nombresWs.has("ultimo_indexado")) {
+        enTransaccion("columnas de workspaces", () => {
+            if (!nombresWs.has("es_defecto"))      db.exec("ALTER TABLE workspaces ADD COLUMN es_defecto INTEGER NOT NULL DEFAULT 0 CHECK (es_defecto IN (0,1))");
+            if (!nombresWs.has("indexar"))         db.exec("ALTER TABLE workspaces ADD COLUMN indexar INTEGER NOT NULL DEFAULT 1 CHECK (indexar IN (0,1))");
+            if (!nombresWs.has("ultimo_indexado")) db.exec("ALTER TABLE workspaces ADD COLUMN ultimo_indexado TEXT");
+        });
+        console.log("[seed] Migración: columnas de workspaces (etapa 1)");
+    }
+} catch (e) { falloSemilla("migración workspaces", e); }
 
 /**
  * Reconstruye una tabla para poder cambiar un CHECK o el tipo de una columna
@@ -218,9 +314,14 @@ const MIGRACIONES_CHATS = [
     ["modo_agente", "ALTER TABLE chats ADD COLUMN modo_agente TEXT NOT NULL DEFAULT 'preguntar'"],
 ];
 try {
-    for (const [nombre, sql] of MIGRACIONES_CHATS) {
-        const existe = db.prepare("PRAGMA table_info(chats)").all().some(c => c.name === nombre);
-        if (!existe) db.exec(sql);
+    const columnasChats = new Set(
+        db.prepare("PRAGMA table_info(chats)").all().map(c => c.name)
+    );
+    const faltantesChats = MIGRACIONES_CHATS.filter(([nombre]) => !columnasChats.has(nombre));
+    if (faltantesChats.length) {
+        enTransaccion("columnas de chats", () => {
+            for (const [, sql] of faltantesChats) db.exec(sql);
+        });
     }
     const colModo = db.prepare("PRAGMA table_info(chats)").all().find(c => c.name === "modo_agente");
     const sqlTabla = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='chats'").get()?.sql || "";
@@ -270,18 +371,25 @@ const COLS_AGENTES = ["id", "nombre", "descripcion", "activo", "workspace_id", "
 try {
     const colsAg = db.prepare("PRAGMA table_info(agentes)").all();
     const nombresAg = new Set(colsAg.map(c => c.name));
-    if (!nombresAg.has("padre_agente_id")) db.exec("ALTER TABLE agentes ADD COLUMN padre_agente_id INTEGER REFERENCES agentes(id) ON DELETE SET NULL");
-    if (!nombresAg.has("chat_id")) db.exec("ALTER TABLE agentes ADD COLUMN chat_id INTEGER REFERENCES chats(id) ON DELETE SET NULL");
-    if (!nombresAg.has("efimero")) db.exec("ALTER TABLE agentes ADD COLUMN efimero INTEGER NOT NULL DEFAULT 0 CHECK (efimero IN (0,1))");
-    if (!nombresAg.has("autoborrar")) db.exec("ALTER TABLE agentes ADD COLUMN autoborrar INTEGER NOT NULL DEFAULT 1 CHECK (autoborrar IN (0,1))");
-    if (!nombresAg.has("estado_vida")) db.exec("ALTER TABLE agentes ADD COLUMN estado_vida TEXT NOT NULL DEFAULT 'activo'");
-    if (!nombresAg.has("archivado_en")) db.exec("ALTER TABLE agentes ADD COLUMN archivado_en TEXT");
+    const columnasAgentes = [
+        ["padre_agente_id", "ALTER TABLE agentes ADD COLUMN padre_agente_id INTEGER REFERENCES agentes(id) ON DELETE SET NULL"],
+        ["chat_id", "ALTER TABLE agentes ADD COLUMN chat_id INTEGER REFERENCES chats(id) ON DELETE SET NULL"],
+        ["efimero", "ALTER TABLE agentes ADD COLUMN efimero INTEGER NOT NULL DEFAULT 0 CHECK (efimero IN (0,1))"],
+        ["autoborrar", "ALTER TABLE agentes ADD COLUMN autoborrar INTEGER NOT NULL DEFAULT 1 CHECK (autoborrar IN (0,1))"],
+        ["estado_vida", "ALTER TABLE agentes ADD COLUMN estado_vida TEXT NOT NULL DEFAULT 'activo'"],
+        ["archivado_en", "ALTER TABLE agentes ADD COLUMN archivado_en TEXT"],
+    ].filter(([nombre]) => !nombresAg.has(nombre));
+    if (columnasAgentes.length) {
+        enTransaccion("columnas de agentes", () => {
+            for (const [, sql] of columnasAgentes) db.exec(sql);
+        });
+    }
     const sqlAg = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='agentes'").get()?.sql || "";
     if (!String(sqlAg).includes("'terminado'")) {
         _reconstruirTabla(db, "agentes", SQL_AGENTES_NUEVA, COLS_AGENTES);
     }
     console.log("[seed] Migración: columnas y estados de agentes (etapa 3)");
-} catch (e) { console.warn("[seed] migración agentes:", e.message); }
+} catch (e) { falloSemilla("migración agentes", e); }
 
 // Columnas nuevas de cambios/propuestas (etapas 2 y 3).
 for (const [tabla, columna, sql] of [
@@ -299,7 +407,7 @@ for (const [tabla, columna, sql] of [
     try {
         const cols = db.prepare(`PRAGMA table_info(${tabla})`).all();
         if (!cols.some(c => c.name === columna)) db.exec(sql);
-    } catch (e) { console.warn(`[seed] migración ${tabla}.${columna}:`, e.message); }
+    } catch (e) { falloSemilla(`migración ${tabla}.${columna}`, e); }
 }
 
 try {
@@ -308,7 +416,15 @@ try {
     if (!nombresTareas.has("chat_id"))    db.exec("ALTER TABLE agentes_tareas ADD COLUMN chat_id INTEGER REFERENCES chats(id) ON DELETE SET NULL");
     if (!nombresTareas.has("mensaje_id")) db.exec("ALTER TABLE agentes_tareas ADD COLUMN mensaje_id INTEGER REFERENCES chat_mensajes(id) ON DELETE SET NULL");
     console.log("[seed] Migración: columnas de agentes_tareas (etapa 1)");
-} catch (e) { console.warn("[seed] migración agentes_tareas:", e.message); }
+} catch (e) { falloSemilla("migración agentes_tareas", e); }
+
+// Si falló una migración estructural no se siembran datos sobre un esquema
+// incompleto: el wizard debe abortar y restaurar la copia previa.
+if (erroresSemilla.length) {
+    console.error("");
+    console.error(`Seed abortado: ${erroresSemilla.length} migración(es) fallaron.`);
+    process.exit(1);
+}
 
 // ────────────────────────────────────────────────────────────
 // LECTURA DE _setup_config.json
@@ -374,6 +490,12 @@ const configuracion = [
     ["VEXI_AI_PORT", String(defaults.ports.VEXI_AI_PORT), "int", "puertos", "cfg.desc.VEXI_AI_PORT"],
     ["TIMEOUT_CLOUD", "10000", "int", "vexIA", "cfg.desc.TIMEOUT_CLOUD"],
     ["TIMEOUT_OLLAMA", "20000", "int", "vexIA", "cfg.desc.TIMEOUT_OLLAMA"],
+    // Ollama es un servicio externo: se configura su URL base (host y puerto)
+    // desde el panel. No se expone el puerto por separado para no prometer un
+    // cambio que el daemon de Ollama no aplicaría por sí solo.
+    ["OLLAMA_URL", defaults.urls.OLLAMA_BASE_URL, "string", "puertos", "cfg.desc.OLLAMA_URL"],
+    ["OLLAMA_MODELO", defaults.models.OLLAMA_MODELO, "string", "vexIA", "cfg.desc.OLLAMA_MODELO"],
+    ["OLLAMA_KEEP_ALIVE", "-1", "string", "vexIA", "cfg.desc.OLLAMA_KEEP_ALIVE"],
 
     ["CEREBRO_PORT", String(defaults.ports.CEREBRO_PORT), "int", "puertos", "cfg.desc.CEREBRO_PORT"],
     ["CEREBRO_URL", defaults.urls.CEREBRO_URL, "string", "puertos", "cfg.desc.CEREBRO_URL"],
@@ -444,6 +566,8 @@ const configuracion = [
     ["AGENTES_TIMEOUT_APROBACION_MS", "300000", "int", "agentes", "cfg.desc.AGENTES_TIMEOUT_APROBACION_MS"],
     ["AGENTES_TIMEOUT_PASO_MS", "90000", "int", "agentes", "cfg.desc.AGENTES_TIMEOUT_PASO_MS"],
     ["AGENTES_TIMEOUT_TAREA_MS", "900000", "int", "agentes", "cfg.desc.AGENTES_TIMEOUT_TAREA_MS"],
+    ["AGENTES_HEALTH_TIMEOUT_MS", "1200", "int", "agentes", "cfg.desc.AGENTES_HEALTH_TIMEOUT_MS"],
+    ["AGENTES_PROXY_TIMEOUT_MS", "30000", "int", "agentes", "cfg.desc.AGENTES_PROXY_TIMEOUT_MS"],
     ["AGENTES_MAX_BYTES_LECTURA", "200000", "int", "agentes", "cfg.desc.AGENTES_MAX_BYTES_LECTURA"],
     ["AGENTES_MAX_RESULTADO_CHARS", "12000", "int", "agentes", "cfg.desc.AGENTES_MAX_RESULTADO_CHARS"],
     ["AGENTES_BUSCAR_TIMEOUT_MS", "3000", "int", "agentes", "cfg.desc.AGENTES_BUSCAR_TIMEOUT_MS"],
@@ -513,8 +637,9 @@ const configuracion = [
     ["TAREAS_INTEGRACION_AGENDA", "1", "bool", "tareas", "cfg.desc.TAREAS_INTEGRACION_AGENDA"],
 
     // Buscador de actualizaciones (botón del pie del menú lateral).
-    // Repositorio oficial: github.com/jeandrade-code/vexi. Vacío = sin sondeo.
-    ["VEXI_UPDATES_REPOSITORY", "jeandrade-code/vexi", "string", "general", "cfg.desc.VEXI_UPDATES_REPOSITORY"],
+    // Repositorio oficial: github.com/jeandrade-code/vexi. Si la BD conserva
+    // un valor vacío, el panel usa este default sin pedir configuración.
+    ["VEXI_UPDATES_REPOSITORY", defaults.updates.REPOSITORIO, "string", "general", "cfg.desc.VEXI_UPDATES_REPOSITORY"],
     ["VEXI_UPDATES_INTERVALO_MS", "1800000", "int", "general", "cfg.desc.VEXI_UPDATES_INTERVALO_MS"],
     ["VEXI_UPDATES_CACHE_MS", "900000", "int", "general", "cfg.desc.VEXI_UPDATES_CACHE_MS"],
     ["VEXI_UPDATES_TIMEOUT_MS", "8000", "int", "general", "cfg.desc.VEXI_UPDATES_TIMEOUT_MS"],
@@ -670,13 +795,33 @@ console.log(`[seed]   ${totalPromptFilas} filas insertadas (${promptsMotor.idiom
 // ────────────────────────────────────────────────────────────
 // VOZ POR DEFECTO
 // ────────────────────────────────────────────────────────────
-const insertVoz = db.prepare(`
-    INSERT INTO voces (nombre, ruta_onnx, idioma, activa)
-    VALUES (?, ?, ?, ?)
-    ON CONFLICT(nombre) DO UPDATE SET
-        ruta_onnx = excluded.ruta_onnx, idioma = excluded.idioma, activa = excluded.activa
-`);
-insertVoz.run("es_MX-claude-high", "%VEXI_HOME%/resources/voice/es_MX-claude-high.onnx", "es-MX", 1);
+// El instalador deja la voz de bootstrap en resources/voice y el panel
+// permite subir o activar otras. Sólo sembramos si la tabla está vacía para
+// no reactivar una voz que el usuario ya eligió en una BD existente.
+const totalVoces = db.prepare("SELECT COUNT(*) AS n FROM voces").get().n;
+if (totalVoces === 0) {
+    let archivoVoz = null;
+    try {
+        archivoVoz = fs.readdirSync(rutas.VOICE_RESOURCES_DIR, { withFileTypes: true })
+            .filter((entrada) => entrada.isFile() && /\.onnx$/i.test(entrada.name))
+            .map((entrada) => entrada.name)
+            .sort()[0] || null;
+    } catch {
+        /* sin resources/voice: la voz se sube desde el panel */
+    }
+    if (archivoVoz) {
+        const nombreVoz = archivoVoz.replace(/\.onnx$/i, "");
+        const locale = nombreVoz.split("-")[0] || "";
+        const idiomaVoz = locale.includes("_") ? locale.replace("_", "-") : "es-MX";
+        db.prepare(`
+            INSERT INTO voces (nombre, ruta_onnx, idioma, activa)
+            VALUES (?, ?, ?, 1)
+        `).run(nombreVoz, `%VEXI_HOME%/resources/voice/${archivoVoz}`, idiomaVoz);
+        console.log(`[seed]   Voz por defecto: ${nombreVoz}`);
+    } else {
+        console.log("[seed]   Sin .onnx en resources/voice; cargá una voz desde el panel.");
+    }
+}
 
 // ────────────────────────────────────────────────────────────
 // PROVEEDORES IA
@@ -692,7 +837,18 @@ const insertProveedor = db.prepare(`
 insertProveedor.run("Groq",       "cloud", "openai", "openai/gpt-oss-20b",                   "https://api.groq.com/openai/v1/chat/completions",                                          null, 1, 1, 10000);
 insertProveedor.run("OpenRouter", "cloud", "openai", "inclusionai/ling-3.0-flash-vl:free",   "https://openrouter.ai/api/v1/chat/completions",                                              null, 2, 1, 10000);
 insertProveedor.run("Gemini",     "cloud", "gemini", "gemini-2.5-flash",                     "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",  null, 3, 1, 10000);
-insertProveedor.run("Ollama",     "local", "ollama", "qwen2.5:0.5b-instruct",                defaults.urls.OLLAMA_GENERATE_URL,                                                             null, 4, 1, 20000);
+
+// El proveedor local arranca con la URL y el modelo guardados en
+// `configuracion` (sembrados arriba), no con literales duplicados.
+const configOllama = (clave) => db.prepare(
+    "SELECT valor FROM configuracion WHERE clave = ?"
+).get(clave)?.valor;
+const baseOllama = String(configOllama("OLLAMA_URL") || defaults.urls.OLLAMA_BASE_URL)
+    .replace(/\/+$/, "");
+const urlOllama = /\/api\/(generate|chat)$/.test(baseOllama)
+    ? baseOllama.replace(/\/api\/chat$/, "/api/generate")
+    : `${baseOllama}/api/generate`;
+insertProveedor.run("Ollama",     "local", "ollama", String(configOllama("OLLAMA_MODELO") || defaults.models.OLLAMA_MODELO), urlOllama, null, 4, 1, 20000);
 
 // ────────────────────────────────────────────────────────────
 // ACCIONES — multiidioma desde catálogo
@@ -984,49 +1140,7 @@ if (fs.existsSync(CONFIG_PATH)) {
 // no existen mientras se aplica schema.sql.
 // ────────────────────────────────────────────────────────────
 try {
-    const INDICES_AGENTES = [
-        "CREATE INDEX IF NOT EXISTS idx_agentes_tareas_chat ON agentes_tareas(chat_id)",
-        "CREATE INDEX IF NOT EXISTS idx_agentes_tareas_estado ON agentes_tareas(estado)",
-        "CREATE INDEX IF NOT EXISTS idx_agentes_tareas_padre ON agentes_tareas(tarea_padre_id)",
-        "CREATE INDEX IF NOT EXISTS idx_agentes_pasos_tarea ON agentes_pasos(tarea_id, numero)",
-        "CREATE INDEX IF NOT EXISTS idx_agentes_cambios_tarea ON agentes_cambios(tarea_id)",
-        "CREATE INDEX IF NOT EXISTS idx_agentes_aprobaciones_tarea ON agentes_aprobaciones(tarea_id, estado)",
-        "CREATE INDEX IF NOT EXISTS idx_agentes_herramientas_agente ON agentes_herramientas(agente_id)",
-        "CREATE INDEX IF NOT EXISTS idx_agentes_subagentes_padre ON agentes(padre_agente_id)",
-        "CREATE INDEX IF NOT EXISTS idx_chats_espacio ON chats(espacio_id)",
-        "CREATE INDEX IF NOT EXISTS idx_workspaces_defecto ON workspaces(es_defecto)",
-        "CREATE INDEX IF NOT EXISTS idx_docs_chunks_doc ON docs_chunks(doc_id, indice)",
-
-        // Organización esencial.
-        "CREATE INDEX IF NOT EXISTS idx_notas_actualizado ON notas(actualizado_en DESC)",
-        "CREATE INDEX IF NOT EXISTS idx_notas_fijada ON notas(fijada DESC, actualizado_en DESC)",
-        "CREATE INDEX IF NOT EXISTS idx_recordatorios_estado_fecha ON recordatorios(estado, fecha_epoch_ms)",
-        "CREATE INDEX IF NOT EXISTS idx_recordatorios_nota ON recordatorios(nota_id)",
-        "CREATE INDEX IF NOT EXISTS idx_entregas_estado ON recordatorios_entregas(estado, ocurrencia_epoch_ms)",
-        "CREATE INDEX IF NOT EXISTS idx_notificaciones_leida_fecha ON notificaciones(leida, creado_en DESC)",
-        "CREATE INDEX IF NOT EXISTS idx_notificaciones_tipo_fecha ON notificaciones(tipo, creado_en DESC)",
-        "CREATE INDEX IF NOT EXISTS idx_notificaciones_dedup ON notificaciones(clave_dedup)",
-
-        // Inteligencia / memoria (fase 2).
-        "CREATE INDEX IF NOT EXISTS idx_memoria_activo_actualizado ON memoria(activo, actualizado_en DESC)",
-        "CREATE INDEX IF NOT EXISTS idx_contactos_nombre ON contactos(nombre COLLATE NOCASE)",
-        "CREATE INDEX IF NOT EXISTS idx_historial_canal_fecha ON historial_turnos(canal, fecha_epoch_ms DESC)",
-
-        // Automatizaciones (fase 4).
-        "CREATE INDEX IF NOT EXISTS idx_rutinas_activa ON rutinas(activa, id)",
-        "CREATE INDEX IF NOT EXISTS idx_rutina_disparadores_activo ON rutina_disparadores(activo, tipo)",
-        "CREATE INDEX IF NOT EXISTS idx_rutina_ejecuciones_estado ON rutina_ejecuciones(estado, ocurrencia_epoch_ms)",
-        "CREATE INDEX IF NOT EXISTS idx_rutina_acciones_rutina ON rutina_acciones(rutina_id, orden)",
-        "CREATE INDEX IF NOT EXISTS idx_rutina_ejecucion_acciones_ejec ON rutina_ejecucion_acciones(ejecucion_id, orden)",
-
-        // Optimización (fase 6): búsquedas exactas frecuentes. LIKE '%x%'
-        // no usa índices B-tree, así que no se añade un motor FTS nuevo;
-        // estas consultas sí se benefician de índice.
-        "CREATE INDEX IF NOT EXISTS idx_acciones_canonico ON acciones(nombre_accion, activa)",
-        "CREATE INDEX IF NOT EXISTS idx_plugins_config_lookup ON plugins_config(plugin_id, clave)",
-        "CREATE INDEX IF NOT EXISTS idx_memoria_clave_activo ON memoria(clave, activo)",
-    ];
-    for (const sql of INDICES_AGENTES) db.exec(sql);
+    aplicarIndicesTardios(db);
 } catch (e) { falloSemilla("creación de índices", e); }
 
 if (erroresSemilla.length) {

@@ -7,6 +7,9 @@ const fs = require("node:fs");
 
 function crearActividad({ rutas }) {
     const MAX_EVENTOS_ACTIVIDAD = 300;
+    // El JSONL es un log de diagnóstico, no la fuente de verdad: se recorta
+    // al superar 1 MB para que no crezca sin límite durante meses.
+    const MAX_BYTES_ACTIVIDAD = 1024 * 1024;
     let actividadLog = [];
     const clientesActividad = new Set();
 
@@ -32,6 +35,24 @@ function crearActividad({ rutas }) {
     }
     cargarHistorial();
 
+    function rotarLogSiHaceFalta() {
+        try {
+            if (fs.statSync(rutaLogActividad).size <= MAX_BYTES_ACTIVIDAD) return;
+            const lineas = fs.readFileSync(rutaLogActividad, "utf8")
+                .split(/\r?\n/)
+                .filter(Boolean)
+                .slice(-MAX_EVENTOS_ACTIVIDAD);
+            fs.writeFileSync(
+                rutaLogActividad,
+                lineas.length ? lineas.join("\n") + "\n" : "",
+                "utf8",
+            );
+        } catch {
+            // Si el archivo no existe o está bloqueado, el próximo evento
+            // vuelve a intentar la rotación sin interrumpir la actividad.
+        }
+    }
+
     function emitirActividad(evento) {
         const entrada = { ts: Date.now(), ...evento };
         actividadLog.push(entrada);
@@ -40,6 +61,7 @@ function crearActividad({ rutas }) {
         // Sync para que «limpiar» no pueda ser pisado por una escritura
         // pendiente y para que el historial y el archivo siempre coincidan.
         try {
+            rotarLogSiHaceFalta();
             fs.appendFileSync(rutaLogActividad, JSON.stringify(entrada) + "\n");
         } catch (err) {
             console.error("No se pudo escribir el log de actividad:", err.message);

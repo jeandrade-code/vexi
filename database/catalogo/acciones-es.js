@@ -33,7 +33,7 @@ module.exports = {
   cerrar_steam:       { tipo: "cerrar",  categoria: "Steam",        comando: "taskkill /IM steam.exe /F", frases: ["cierra Steam"], confirm: "Cerrando Steam." },
   abrir_epicgames:    { tipo: "abrir",   categoria: "EpicGames",    comando: "start com.epicgames.launcher://apps", frases: ["abre Epic Games", "abre Epic"], confirm: "Abriendo Epic Games." },
   cerrar_epicgames:   { tipo: "cerrar",  categoria: "Epicgames",    comando: "taskkill /IM EpicGamesLauncher.exe /F", frases: ["cierra Epic"], confirm: "Cerrando Epic Games." },
-  abrir_riotgames:    { tipo: "abrir",   categoria: "Riotgames",    comando: "C:\\Scripts\\abrir-league.bat", frases: ["abre Riot", "abre League", "quiero jugar League"], confirm: "Abriendo Riot Games." },
+  abrir_riotgames:    { tipo: "abrir",   categoria: "Riotgames",    comando: "start \"\" \"riotclient://\"", frases: ["abre Riot", "abre League", "quiero jugar League"], confirm: "Abriendo Riot Games." },
   cerrar_riotgames:   { tipo: "cerrar",  categoria: "Riotgames",    comando: "taskkill /IM RiotClientServices.exe /F & taskkill /IM LeagueClient.exe /F", frases: ["cierra Riot", "cierra League"], confirm: "Cerrando Riot Games." },
   ejecutar_agente:    { tipo: "especial", categoria: "Agentes",     comando: "agent:ejecutar", frases: ["ejecutá el agente {agente} con el objetivo {objetivo}", "lanza el agente {agente}", "pedile al agente {agente} que {objetivo}"], confirm: "Listo, el agente está trabajando." },
   crear_nota:         { tipo: "especial", categoria: "Organización", comando: "nota:crear", frases: ["toma nota de {texto}", "anota {texto}", "guarda esta nota: {texto}", "apunta {texto}"], confirm: "Nota guardada." },

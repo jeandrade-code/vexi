@@ -48,16 +48,29 @@ function registrarAgentes(app, deps) {
         };
     }
 
+    function timeoutHealthMs() {
+        const valor = Number(config?.getConfig?.("AGENTES_HEALTH_TIMEOUT_MS", 1200)) || 1200;
+        return Math.min(10000, Math.max(500, Math.trunc(valor)));
+    }
+
+    function timeoutProxyMs() {
+        const valor = Number(config?.getConfig?.("AGENTES_PROXY_TIMEOUT_MS", 30000)) || 30000;
+        return Math.min(120000, Math.max(1000, Math.trunc(valor)));
+    }
+
     async function health() {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), timeoutHealthMs());
         try {
-            const ctrl = new AbortController();
-            const timer = setTimeout(() => ctrl.abort(), 1200);
             const r = await fetch(`${urlBase()}/health`, { signal: ctrl.signal, headers: headersServicio() });
-            clearTimeout(timer);
             if (!r.ok) return { activo: false, error: i18nServicio.t("err.http_status", { status: r.status }) };
             return { activo: true, ...(await r.json()) };
         } catch (e) {
-            return { activo: false, error: e.message };
+            // Un timeout no es un error del panel: el servicio simplemente
+            // no está levantado todavía.
+            return { activo: false, error: e.name === "AbortError" ? undefined : i18nServicio.t("backend.err.servicio_no_disponible") };
+        } finally {
+            clearTimeout(timer);
         }
     }
 
@@ -74,14 +87,32 @@ function registrarAgentes(app, deps) {
         res.json({ puerto: puerto(), url: urlBase(), ...(await health()) });
     });
 
+    let inicioEnCurso = null;
+
     app.post("/api/agentes/servicio/iniciar", async (req, res) => {
+        // Dos clics (o dos pestañas) no deben lanzar dos servidores en el
+        // mismo puerto: la segunda petición espera el resultado de la primera.
+        if (inicioEnCurso) {
+            const previo = await inicioEnCurso;
+            return res.status(previo.status).json(previo.body);
+        }
+        inicioEnCurso = iniciarServicio();
+        try {
+            const resultado = await inicioEnCurso;
+            return res.status(resultado.status).json(resultado.body);
+        } finally {
+            inicioEnCurso = null;
+        }
+    });
+
+    async function iniciarServicio() {
         const estado = await health();
-        if (estado.activo) return res.json({ ok: true, yaEstaba: true, ...estado });
+        if (estado.activo) {
+            return { status: 200, body: { ok: true, yaEstaba: true, ...estado } };
+        }
 
         if (!db.dbExiste()) {
-            return res.status(400).json({
-                error: i18nServicio.t("backend.err.sin_bd_agentes"),
-            });
+            return { status: 400, body: { error: i18nServicio.t("backend.err.sin_bd_agentes") } };
         }
 
         // Aplicar esquema (crea tablas nuevas si faltan) y sembrar
@@ -94,10 +125,8 @@ function registrarAgentes(app, deps) {
                 env: { ...process.env, VEXI_HOME: rutas.ROOT, VEXI_DATA_DIR: rutas.DATA_DIR },
             });
             if (init.status !== 0) {
-                return res.status(500).json({
-                    error: i18nServicio.t("backend.err.esquema_agentes"),
-                    detalle: (init.stderr || init.stdout || "").slice(0, 2000),
-                });
+                console.error("[admin/agentes] init:", (init.stderr || init.stdout || "").slice(0, 2000));
+                return { status: 500, body: { error: i18nServicio.t("backend.err.esquema_agentes") } };
             }
             const inst = spawnSync(process.execPath, ["-e", `
                 const db = require('./database/db');
@@ -110,13 +139,12 @@ function registrarAgentes(app, deps) {
                 env: { ...process.env, VEXI_HOME: rutas.ROOT, VEXI_DATA_DIR: rutas.DATA_DIR },
             });
             if (inst.status !== 0) {
-                return res.status(500).json({
-                    error: i18nServicio.t("backend.err.siembra_agentes"),
-                    detalle: (inst.stderr || inst.stdout || "").slice(0, 2000),
-                });
+                console.error("[admin/agentes] siembra:", (inst.stderr || inst.stdout || "").slice(0, 2000));
+                return { status: 500, body: { error: i18nServicio.t("backend.err.siembra_agentes") } };
             }
         } catch (e) {
-            return res.status(500).json({ error: e.message });
+            console.error("[admin/agentes] preparar servicio:", e.message);
+            return { status: 500, body: { error: i18nServicio.t("backend.err.siembra_agentes") } };
         }
 
         let out;
@@ -150,17 +178,19 @@ function registrarAgentes(app, deps) {
             if (errorSpawn) break;
             await new Promise((r) => setTimeout(r, 500));
             const h = await health();
-            if (h.activo) return res.json({ ok: true, ...h });
+            if (h.activo) return { status: 200, body: { ok: true, ...h } };
         }
 
-        res.status(500).json({
-            ok: false,
-            error: errorSpawn
-                ? i18nServicio.t("backend.err.inicio_agentes") + ` (${errorSpawn.message})`
-                : i18nServicio.t("backend.err.inicio_agentes"),
-            log: _logPath(),
-        });
-    });
+        if (errorSpawn) console.error("[admin/agentes] spawn:", errorSpawn.message);
+        return {
+            status: 500,
+            body: {
+                ok: false,
+                error: i18nServicio.t("backend.err.inicio_agentes"),
+                log: _logPath(),
+            },
+        };
+    }
 
     app.post("/api/agentes/servicio/detener", async (req, res) => {
         const pidPath = path.join(rutas.AGENTS_DATA_DIR, "agents.pid");
@@ -212,24 +242,27 @@ function registrarAgentes(app, deps) {
             opciones.body = JSON.stringify(req.body || {});
         }
 
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutProxyMs());
         try {
-            let r = await fetch(destino, opciones);
+            let r = await fetch(destino, { ...opciones, signal: controller.signal });
             // Token caducado (el servicio se reinició): reintentar una
             // vez con el archivo de token recién leído.
             if (r.status === 401) {
                 opciones.headers = headersServicio();
-                r = await fetch(destino, opciones);
+                r = await fetch(destino, { ...opciones, signal: controller.signal });
             }
             const texto = await r.text();
             res.status(r.status);
             res.type(r.headers.get("content-type") || "application/json");
             res.send(texto);
         } catch (e) {
+            console.error("[admin/agentes] proxy:", e.message);
             res.status(503).json({
                 error: i18nServicio.t("backend.err.servicio_no_disponible"),
-                detalle: e.message,
-                servicio: urlBase(),
             });
+        } finally {
+            clearTimeout(timer);
         }
     });
 

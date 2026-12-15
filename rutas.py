@@ -83,6 +83,7 @@ ARCHIVOS_DIR    = DATA_DIR / "archives"
 TAREAS_DIR      = DATA_DIR / "tareas"
 TAREAS_ADJUNTOS_DIR = DATA_DIR / "tareas" / "adjuntos"
 LOGS_DIR        = DATA_DIR / "logs"
+RESPALDOS_DIR   = DATA_DIR / "respaldos"
 OLLAMA_DIR      = DATA_DIR / "ollama"
 # Ollama espera que OLLAMA_MODELS apunte al directorio con blobs\ y manifests\.
 OLLAMA_MODELS_DIR = DATA_DIR / "ollama" / "models"
@@ -100,7 +101,7 @@ WAKEWORDS_RESOURCES_DIR = ROOT / "resources" / "wakewords"
 # ────────────────────────────────────────────────────────────
 # CREAR CARPETAS DE DATOS SI FALTAN
 # ────────────────────────────────────────────────────────────
-for _dir in (DATA_DIR, VOICES_DIR, ARCHIVOS_DIR, TAREAS_DIR, TAREAS_ADJUNTOS_DIR, LOGS_DIR, OLLAMA_DIR, OLLAMA_MODELS_DIR, AGENTS_DATA_DIR, AGENTS_DATA_DIR / "logs", AGENTS_RESPALDOS_DIR, AGENTS_INDICE_DIR):
+for _dir in (DATA_DIR, VOICES_DIR, ARCHIVOS_DIR, TAREAS_DIR, TAREAS_ADJUNTOS_DIR, LOGS_DIR, RESPALDOS_DIR, OLLAMA_DIR, OLLAMA_MODELS_DIR, AGENTS_DATA_DIR, AGENTS_DATA_DIR / "logs", AGENTS_RESPALDOS_DIR, AGENTS_INDICE_DIR):
     try:
         _dir.mkdir(parents=True, exist_ok=True)
     except Exception:

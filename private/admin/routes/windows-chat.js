@@ -39,8 +39,17 @@ function registrar(app, { db, rutas }) {
       return Number(db.prepare("SELECT valor FROM configuracion WHERE clave = 'ADMIN_PORT'").get()?.valor) || defaults.ports.ADMIN_PORT;
   }
   function getOllamaUrl() {
-      const guardada = db.prepare("SELECT valor FROM configuracion WHERE clave = 'OLLAMA_URL'").get()?.valor;
-      return guardada || defaults.urls.OLLAMA_CHAT_URL;
+      // OLLAMA_URL se guarda como URL base (host + puerto). El helper de
+      // visión espera el endpoint de chat; se acepta una URL completa antigua
+      // para no romper filas escritas antes de esta convención.
+      const guardada = String(
+          db.prepare("SELECT valor FROM configuracion WHERE clave = 'OLLAMA_URL'").get()?.valor
+          || defaults.urls.OLLAMA_BASE_URL
+      ).trim().replace(/\/+$/, "");
+      if (/\/api\/(chat|generate)$/.test(guardada)) {
+          return guardada.replace(/\/api\/generate$/, "/api/chat");
+      }
+      return `${guardada}/api/chat`;
   }
   // ------------------------------------------------------------------
   // Propagación de config al helper
@@ -159,13 +168,13 @@ function registrar(app, { db, rutas }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(configHelper),
+        signal: AbortSignal.timeout(10000),
       });
-      const data = await r.json().catch(() => ({}));
 
       if (!r.ok) {
+        console.error("[windows-chat] el helper respondió HTTP", r.status);
         return res.status(502).json({
           error: i18nServicio.t("backend.err.helper_http", { status: r.status }),
-          detalle: data,
         });
       }
 
@@ -175,7 +184,8 @@ function registrar(app, { db, rutas }) {
         proveedores: opcionesVision.length,
       });
     } catch (e) {
-      res.status(500).json({ error: i18nServicio.t("backend.err.propagar", { err: e.message }) });
+      console.error("[windows-chat] propagar config:", e.message);
+      res.status(500).json({ error: i18nServicio.t("backend.err.propagar_simple") });
     }
   });
 
@@ -193,6 +203,16 @@ function registrar(app, { db, rutas }) {
 
   let procVentana = null;
   let pidVentanaRecuperado = null;
+  // Abrir y cerrar comparten el ciclo de vida del proceso: sin esta cola,
+  // dos POST simultáneos podían lanzar dos ventanas o cerrar mientras la
+  // otra petición todavía estaba recuperando el PID.
+  let colaVentana = Promise.resolve();
+  function conLockVentana(fn) {
+    const anterior = colaVentana;
+    let liberar;
+    colaVentana = new Promise((resolver) => { liberar = resolver; });
+    return anterior.then(fn).finally(liberar);
+  }
 
   function leerPidGuardado() {
     try {
@@ -203,7 +223,13 @@ function registrar(app, { db, rutas }) {
   }
 
   function guardarPid(pid) {
-    try { fs.writeFileSync(PID_FILE, String(pid)); } catch {}
+    // Escritura atómica: un crash a mitad de writeFileSync no puede dejar
+    // un PID truncado que luego se interprete como otra cifra.
+    try {
+      const temporal = `${PID_FILE}.${process.pid}.tmp`;
+      fs.writeFileSync(temporal, String(pid));
+      fs.renameSync(temporal, PID_FILE);
+    } catch { /* el PID se vuelve a recuperar por proceso */ }
   }
 
   function borrarPidGuardado() {
@@ -212,7 +238,7 @@ function registrar(app, { db, rutas }) {
 
   // Recuperar PID previo al arrancar el admin sólo si el proceso sigue
   // siendo la ventana nativa (script y runtime), no un PID reutilizado.
-  (async () => {
+  const recuperacionPid = (async () => {
     const pidPrevio = leerPidGuardado();
     if (pidPrevio && await coincideProceso(pidPrevio, { script: VENTANA_SCRIPT, runtime: "python" })) {
       pidVentanaRecuperado = pidPrevio;
@@ -234,12 +260,18 @@ function registrar(app, { db, rutas }) {
   }
 
   app.get("/api/windows-chat/estado", async (req, res) => {
+    await recuperacionPid;
     const pid = pidActivo();
     const viva = pid ? await pidEstaVivo(pid) : false;
     res.json({ viva, pid: viva ? pid : null });
   });
 
   app.post("/api/windows-chat/abrir", async (req, res) => {
+    await recuperacionPid;
+    return conLockVentana(() => abrirVentana(req, res));
+  });
+
+  async function abrirVentana(req, res) {
     const chatId = req.body?.chatId ?? null;
 
     // Si ya está viva, la traemos al frente con un POST /enfocar a la ventana.
@@ -249,8 +281,9 @@ function registrar(app, { db, rutas }) {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: "{}",
+          signal: AbortSignal.timeout(5000),
         });
-      } catch {}
+      } catch { /* enfocar es best-effort */ }
       return res.json({ ok: true, yaViva: true, pid: pidActivo() });
     }
 
@@ -307,11 +340,17 @@ function registrar(app, { db, rutas }) {
       return res.json({ ok: true, yaViva: false, pid: hijo.pid });
     } catch (e) {
       if (logFd !== undefined) { try { fs.closeSync(logFd); } catch {} }
-      return res.status(500).json({ error: i18nServicio.t("backend.err.ventana_lanzar", { err: e.message }) });
+      console.error("[windows-chat] lanzar:", e.message);
+      return res.status(500).json({ error: i18nServicio.t("backend.err.ventana_lanzar_simple") });
     }
-  });
+  }
 
   app.post("/api/windows-chat/cerrar", async (req, res) => {
+    await recuperacionPid;
+    return conLockVentana(() => cerrarVentana(req, res));
+  });
+
+  async function cerrarVentana(req, res) {
     const pid = pidActivo();
     if (!pid) return res.json({ ok: true, cerrada: false });
 
@@ -343,7 +382,7 @@ function registrar(app, { db, rutas }) {
     pidVentanaRecuperado = null;
     borrarPidGuardado();
     res.json({ ok: true, cerrada: resultado.changed });
-  });
+  }
 }
 
 module.exports = registrar;

@@ -85,6 +85,7 @@ const rutas = {
     TAREAS_DIR: path.join(DATA_DIR, "tareas"),
     TAREAS_ADJUNTOS_DIR: path.join(DATA_DIR, "tareas", "adjuntos"),
     LOGS_DIR: path.join(DATA_DIR, "logs"),
+    RESPALDOS_DIR: path.join(DATA_DIR, "respaldos"),
     OLLAMA_DIR: path.join(DATA_DIR, "ollama"),
     // Ollama espera que OLLAMA_MODELS apunte al directorio que contiene
     // blobs\ y manifests\, no a su padre.
@@ -107,6 +108,7 @@ for (const dir of [
     rutas.TAREAS_DIR,
     rutas.TAREAS_ADJUNTOS_DIR,
     rutas.LOGS_DIR,
+    rutas.RESPALDOS_DIR,
     rutas.OLLAMA_DIR,
     rutas.OLLAMA_MODELS_DIR,
     rutas.AGENTS_DATA_DIR,

@@ -228,14 +228,169 @@ module.exports = function registrarRutasPlugins(app, db, rutas, invalidacionCach
 
     const uploadZip = multer({
         storage: multer.memoryStorage(),
-        limits: { fileSize: 50 * 1024 * 1024 },
+        limits: { fileSize: 50 * 1024 * 1024, files: 1, fields: 10 },
     });
+
+    // Un ZIP de plugin se instala y se ejecuta: nunca se extrae directamente
+    // sobre la carpeta vigente. Estos límites cortan las bombas de
+    // descompresión (muchas entradas o bytes expandidos desproporcionados).
+    const ZIP_MAX_ENTRADAS = 5000;
+    const ZIP_MAX_BYTES_EXPANDIDOS = 256 * 1024 * 1024;
 
     // ------------------------------------------------------------
     // Helpers
     // ------------------------------------------------------------
     function idCarpetaValido(id) {
         return typeof id === "string" && /^[a-z0-9][a-z0-9._-]{0,100}$/i.test(id);
+    }
+
+    // Normaliza el nombre de una entrada del ZIP y rechaza cualquier ruta
+    // que pueda escapar del directorio de extracción o crear nombres
+    // problemáticos en Windows (unidades, `..`, caracteres reservados).
+    function normalizarEntradaZip(nombre) {
+        const crudo = String(nombre || "").replace(/\\/g, "/").trim();
+        if (!crudo || crudo.startsWith("/") || /^[a-z]:\//i.test(crudo)) return null;
+        const partes = crudo.split("/").filter((parte) => parte && parte !== ".");
+        if (!partes.length || partes.some((parte) => parte === "..")) return null;
+        for (const parte of partes) {
+            if (/[<>:"|?*\x00-\x1f]/.test(parte)) return null;
+            if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i.test(parte)) return null;
+            if (parte.endsWith(".") || parte.endsWith(" ")) return null;
+        }
+        return partes.join("/");
+    }
+
+    // Los ZIP creados en Unix guardan el modo del archivo en los bits altos
+    // de los atributos externos. Un symlink dentro del plugin podría apuntar
+    // fuera de su carpeta, así que se rechaza antes de escribir nada.
+    function esEntradaSymlink(entry) {
+        const atributos = Number(entry?.header?.attr || 0);
+        const modo = (atributos >>> 16) & 0xffff;
+        return (modo & 0o170000) === 0o120000;
+    }
+
+    // Extrae entrada por entrada, validando rutas, duplicados y tamaños
+    // declarados y reales. Devuelve un resultado uniforme para responder.
+    function extraerZipSeguro(zip, destino) {
+        let entradas;
+        try {
+            entradas = zip.getEntries();
+        } catch (error) {
+            return { ok: false, status: 400, error: "El .zip no se pudo leer: " + error.message };
+        }
+        if (!entradas.length) {
+            return { ok: false, status: 400, error: "El .zip está vacío." };
+        }
+        if (entradas.length > ZIP_MAX_ENTRADAS) {
+            return {
+                ok: false,
+                status: 413,
+                error: `El .zip supera el límite de ${ZIP_MAX_ENTRADAS} entradas.`,
+            };
+        }
+
+        let totalDeclarado = 0;
+        let totalEscrito = 0;
+        const vistos = new Set();
+        for (const entrada of entradas) {
+            if (esEntradaSymlink(entrada)) {
+                return { ok: false, status: 400, error: "El .zip contiene enlaces simbólicos, que no están permitidos." };
+            }
+            const relativa = normalizarEntradaZip(entrada.entryName);
+            if (!relativa) {
+                return { ok: false, status: 400, error: `Entrada de .zip inválida: "${entrada.entryName}".` };
+            }
+            const clave = relativa.toLowerCase();
+            if (vistos.has(clave)) {
+                return { ok: false, status: 400, error: `El .zip repite la entrada "${relativa}".` };
+            }
+            vistos.add(clave);
+            const tamano = Number(entrada.header?.size || 0);
+            if (!Number.isFinite(tamano) || tamano < 0) {
+                return { ok: false, status: 400, error: "El .zip declara un tamaño inválido." };
+            }
+            totalDeclarado += tamano;
+            if (totalDeclarado > ZIP_MAX_BYTES_EXPANDIDOS) {
+                return {
+                    ok: false,
+                    status: 413,
+                    error: "El contenido expandido del .zip supera el límite permitido.",
+                };
+            }
+        }
+
+        try {
+            for (const entrada of entradas) {
+                const relativa = normalizarEntradaZip(entrada.entryName);
+                // Metadatos que agrega macOS al comprimir: no forman parte
+                // del plugin y sólo ensuciarían la carpeta instalada.
+                if (relativa === ".DS_Store" || relativa.startsWith("__MACOSX/")) continue;
+                const absoluta = path.join(destino, ...relativa.split("/"));
+                if (entrada.isDirectory) {
+                    fs.mkdirSync(absoluta, { recursive: true });
+                    continue;
+                }
+                fs.mkdirSync(path.dirname(absoluta), { recursive: true });
+                const datos = entrada.getData();
+                totalEscrito += datos.length;
+                if (totalEscrito > ZIP_MAX_BYTES_EXPANDIDOS) {
+                    return {
+                        ok: false,
+                        status: 413,
+                        error: "El contenido expandido del .zip supera el límite permitido.",
+                    };
+                }
+                // `wx`: si dos entradas normalizan al mismo nombre, falla en
+                // lugar de sobrescribir silenciosamente.
+                fs.writeFileSync(absoluta, datos, { flag: "wx" });
+            }
+        } catch (error) {
+            return { ok: false, status: 400, error: "No se pudo extraer el .zip: " + error.message };
+        }
+        return { ok: true };
+    }
+
+    // Acepta el formato plano (package.json en la raíz) y también el ZIP
+    // con una única carpeta contenedora, que es habitual al comprimir un
+    // plugin desde el Explorador de Windows.
+    function resolverRaizPlugin(directorio) {
+        if (fs.existsSync(path.join(directorio, "package.json"))) return directorio;
+        let items;
+        try {
+            items = fs.readdirSync(directorio, { withFileTypes: true })
+                .filter((item) => item.name !== "__MACOSX" && item.name !== ".DS_Store");
+        } catch {
+            return null;
+        }
+        if (items.length !== 1 || !items[0].isDirectory()) return null;
+        const subcarpeta = path.join(directorio, items[0].name);
+        return fs.existsSync(path.join(subcarpeta, "package.json")) ? subcarpeta : null;
+    }
+
+    // Reemplaza la carpeta vigente por la ya validada, conservando la
+    // anterior como respaldo hasta que el registro termine bien.
+    async function reemplazarCarpetaPlugin(origen, destino, idCarpeta) {
+        const respaldo = path.join(
+            PLUGINS_DIR, `.respaldo-${idCarpeta}-${Date.now()}-${process.pid}`
+        );
+        const existia = fs.existsSync(destino);
+        if (existia) await fsPromises.rename(destino, respaldo);
+        try {
+            await fsPromises.rename(origen, destino);
+            return { ok: true, respaldo: existia ? respaldo : null };
+        } catch (error) {
+            if (existia) {
+                try { await fsPromises.rename(respaldo, destino); } catch { /* se informa abajo */ }
+            }
+            return { ok: false, error };
+        }
+    }
+
+    async function restaurarCarpetaPlugin(destino, respaldo) {
+        await fsPromises.rm(destino, { recursive: true, force: true });
+        if (respaldo && fs.existsSync(respaldo)) {
+            await fsPromises.rename(respaldo, destino);
+        }
     }
 
     function correrRegistrarPlugin(idCarpeta, { oficial = false } = {}) {
@@ -1015,23 +1170,31 @@ module.exports = function registrarRutasPlugins(app, db, rutas, invalidacionCach
         }
 
         const destino = path.join(PLUGINS_DIR, idCarpeta);
+        let staging = null;
+        let respaldo = null;
+        let reemplazado = false;
         try {
             const zip = new AdmZip(req.file.buffer);
-            await fsPromises.rm(destino, { recursive: true, force: true });
-            fs.mkdirSync(destino, { recursive: true });
-            zip.extractAllTo(destino, true);
-        } catch (error) {
-            return res.status(400).json({ error: "No se pudo extraer el .zip: " + error.message });
-        }
+            // La extracción ocurre en una carpeta temporal del mismo volumen:
+            // el plugin vigente no se toca hasta que todo esté validado.
+            staging = await fsPromises.mkdtemp(path.join(PLUGINS_DIR, ".subir-tmp-"));
+            const extraccion = extraerZipSeguro(zip, staging);
+            if (!extraccion.ok) {
+                return res.status(extraccion.status || 400).json({ error: extraccion.error });
+            }
 
-        const hallazgos = detectarPatronesRiesgo(destino);
+            const raiz = resolverRaizPlugin(staging);
+            if (!raiz) {
+                return res.status(400).json({
+                    error: "El .zip debe incluir package.json en la raíz o dentro de una única carpeta contenedora.",
+                });
+            }
 
-        if (fs.existsSync(path.join(destino, "package.json"))) {
             // El árbol de dependencias del .zip también se instala sin scripts
-            // y se audita antes de registrar el plugin.
+            // y se audita antes de reemplazar el plugin vigente.
             const install = await new Promise((resolve) => {
                 const hijo = crearProcesoNpm(argumentosNpmInstall(["--omit=dev"]), {
-                    cwd: destino,
+                    cwd: raiz,
                     windowsHide: true,
                     timeout: 300000,
                 });
@@ -1041,32 +1204,67 @@ module.exports = function registrarRutasPlugins(app, db, rutas, invalidacionCach
                 hijo.on("error", (e) => resolve({ ok: false, salida: e.message }));
             });
             if (!install.ok) {
-                // Igual que con la auditoría: no dejar una carpeta a medio
-                // instalar que pueda cargarse en el próximo arranque.
-                await fsPromises.rm(destino, { recursive: true, force: true });
                 return res.status(500).json({
                     error: "Falló la instalación de dependencias del .zip",
                     salida: install.salida,
                 });
             }
 
-            const auditoria = await auditarDirectorio(destino);
+            const auditoria = await auditarDirectorio(raiz);
             const bloqueo = respuestaAuditoria(auditoria);
-            if (bloqueo) {
-                // No se deja una carpeta a medio validar que pueda cargarse
-                // en el próximo arranque.
-                await fsPromises.rm(destino, { recursive: true, force: true });
-                return res.status(bloqueo.status).json(bloqueo.body);
+            if (bloqueo) return res.status(bloqueo.status).json(bloqueo.body);
+
+            const hallazgos = detectarPatronesRiesgo(raiz);
+
+            const reemplazo = await reemplazarCarpetaPlugin(raiz, destino, idCarpeta);
+            if (!reemplazo.ok) {
+                return res.status(500).json({
+                    error: "No se pudo reemplazar la carpeta del plugin: " + reemplazo.error.message,
+                });
+            }
+            reemplazado = true;
+            respaldo = reemplazo.respaldo;
+
+            const reg = await correrRegistrarPlugin(idCarpeta, { oficial: !!req.body?.oficial });
+            if (!reg.ok) {
+                // Si el registro falla, se restaura la versión anterior para
+                // no dejar una carpeta nueva que no está dada de alta.
+                await restaurarCarpetaPlugin(destino, respaldo);
+                respaldo = null;
+                reemplazado = false;
+                return res.status(400).json({
+                    error: "El .zip se validó pero el plugin no se pudo registrar",
+                    salida: reg.salida,
+                });
+            }
+
+            if (respaldo) {
+                await fsPromises.rm(respaldo, { recursive: true, force: true }).catch((error) => {
+                    console.warn("[plugins] No se pudo borrar el respaldo:", error.message);
+                });
+                respaldo = null;
+            }
+
+            invalidacionCaches?.invalidar("plugin:subir");
+            notificarPlugin(idCarpeta, "bandeja.plugin.subido", idCarpeta);
+
+            res.json({ ok: true, id: idCarpeta, salida: reg.salida, hallazgos });
+        } catch (error) {
+            if (reemplazado) {
+                try {
+                    await restaurarCarpetaPlugin(destino, respaldo);
+                    respaldo = null;
+                    reemplazado = false;
+                } catch (restauracion) {
+                    console.error("[plugins] No se pudo restaurar la carpeta anterior:", restauracion.message);
+                }
+            }
+            return res.status(500).json({ error: "No se pudo instalar el .zip: " + error.message });
+        } finally {
+            if (staging) {
+                await fsPromises.rm(staging, { recursive: true, force: true }).catch(() => {});
             }
         }
-
-        const reg = await correrRegistrarPlugin(idCarpeta, { oficial: !!req.body?.oficial });
-        if (!reg.ok) return res.status(400).json({ error: "El .zip se extrajo pero el plugin no se pudo registrar", salida: reg.salida });
-
-        invalidacionCaches?.invalidar("plugin:subir");
-        notificarPlugin(idCarpeta, "bandeja.plugin.subido", idCarpeta);
-
-        res.json({ ok: true, id: idCarpeta, salida: reg.salida, hallazgos });
     });
 
     // ------------------------------------------------------------
@@ -1165,6 +1363,38 @@ module.exports = function registrarRutasPlugins(app, db, rutas, invalidacionCach
         notificarPlugin(req.params.id, "bandeja.plugin.resincronizado", req.params.id);
 
         res.json({ ok: true, salida: reg.salida, hallazgos });
+    });
+
+    // Abre la carpeta del plugin en el explorador del sistema. La ruta se
+    // calcula en el servidor a partir de un id validado: nunca llega una
+    // ruta arbitraria desde el navegador.
+    app.post("/api/plugins/:id/abrir-carpeta", (req, res) => {
+        if (!idCarpetaValido(req.params.id)) {
+            return res.status(400).json({ error: "Identificador de plugin inválido." });
+        }
+        const carpeta = path.join(PLUGINS_DIR, req.params.id);
+        try {
+            if (!fs.statSync(carpeta).isDirectory()) throw new Error("no es carpeta");
+        } catch {
+            return res.status(404).json({ error: "No existe esa carpeta en plugins/" });
+        }
+        const comando = process.platform === "win32"
+            ? "explorer.exe"
+            : (process.platform === "darwin" ? "open" : "xdg-open");
+        try {
+            const hijo = spawn(comando, [carpeta], {
+                detached: true,
+                stdio: "ignore",
+                windowsHide: true,
+            });
+            hijo.on("error", (error) => {
+                console.error("[plugins] no se pudo abrir la carpeta:", error.message);
+            });
+            hijo.unref();
+            res.json({ ok: true });
+        } catch (error) {
+            res.status(500).json({ error: "No se pudo abrir la carpeta: " + error.message });
+        }
     });
 
     // ------------------------------------------------------------

@@ -13,6 +13,9 @@ var rcEstado = {
   cargar: null,
   busqueda: "",
   estado: "",
+  // Igual que Notas: se pintan por tramos para no construir cientos de
+  // filas en el primer render.
+  visibles: 60,
 };
 
 function rcCuando(recordatorio) {
@@ -354,9 +357,10 @@ async function rcMontar() {
       { clave: "sin_fecha", titulo: t("prod.recordatorio.sin_fecha") },
       { clave: "finalizados", titulo: t("prod.recordatorio.finalizados") },
     ];
+    const mostradas = visibles.slice(0, rcEstado.visibles);
     const grupos = definiciones.map((definicion) => ({
       ...definicion,
-      recordatorios: visibles.filter((recordatorio) => rcGrupo(recordatorio) === definicion.clave),
+      recordatorios: mostradas.filter((recordatorio) => rcGrupo(recordatorio) === definicion.clave),
     })).filter((grupo) => grupo.recordatorios.length);
     lista.innerHTML = grupos.map((grupo) => `<section class="prod-group" aria-labelledby="rc-grupo-${grupo.clave}">
       <div class="prod-group-head">
@@ -364,7 +368,9 @@ async function rcMontar() {
         <span>${grupo.recordatorios.length}</span>
       </div>
       <div class="prod-list" role="list">${grupo.recordatorios.map(rcFilaRecordatorio).join("")}</div>
-    </section>`).join("");
+    </section>`).join("") + (visibles.length > mostradas.length
+      ? `<div class="prod-load-more"><button type="button" class="btn btn-outline" data-accion="ver-mas">${icon("chevronDown")}${t("prod.cargar_mas", { n: visibles.length - mostradas.length })}</button></div>`
+      : "");
   };
 
   const cargar = async () => {
@@ -608,6 +614,12 @@ async function rcMontar() {
     }
     if (accion === "limpiar") {
       document.getElementById("rc-limpiar-filtros").click();
+      return;
+    }
+    if (accion === "ver-mas") {
+      rcEstado.visibles += 60;
+      render();
+      document.querySelector('[data-accion="ver-mas"]')?.focus({ preventScroll: true });
       return;
     }
 

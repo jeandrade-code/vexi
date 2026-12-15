@@ -211,6 +211,11 @@ function asegurarColumnasFinanzas(db) {
 /** Asegura tablas, índices, monedas, categorías y ajustes. Nada destructivo. */
 function asegurarEsquemaFinanzas(db) {
   if (!db || typeof db.exec !== "function") return { aplicado: false, motivo: "sin_db" };
+  // `exec` del proxy existe sin BD pero lanza DB_NO_DISPONIBLE; no lo usamos
+  // como señal de que la base está abierta.
+  if (typeof db.dbExiste === "function" && !db.dbExiste()) {
+    return { aplicado: false, motivo: "sin_db" };
+  }
   const antes = new Set(db.prepare(
     "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'fin_%'"
   ).all().map((f) => f.name));

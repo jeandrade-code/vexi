@@ -22,6 +22,12 @@ const DESTINOS = {
   finanzas: { etiqueta: "notif.accion.ver_obligacion" },
   plugins: { etiqueta: "notif.accion.abrir_integracion" },
   configuracion: { etiqueta: "notif.accion.abrir_configuracion" },
+  // Destinos de los avisos creados por voz.
+  notas: { etiqueta: "notif.accion.abrir_nota" },
+  memoria: { etiqueta: "notif.accion.abrir_memoria" },
+  contactos: { etiqueta: "notif.accion.abrir_contactos" },
+  rutinas: { etiqueta: "notif.accion.abrir_rutina" },
+  acciones: { etiqueta: "notif.accion.abrir_accion" },
 };
 
 /** Destino -> sección del panel a la que navega el enlace. */
@@ -32,6 +38,11 @@ const SECCIONES = {
   finanzas: "mis-finanzas",
   plugins: "plugins",
   configuracion: "configuracion",
+  notas: "notas",
+  memoria: "memoria",
+  contactos: "contactos",
+  rutinas: "rutinas",
+  acciones: "acciones",
 };
 
 function normalizarDestino(valor) {

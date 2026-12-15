@@ -31,6 +31,43 @@ const INDICES = [
   "CREATE INDEX IF NOT EXISTS idx_chat_archivos_mensaje ON chat_archivos(mensaje_id)",
 ];
 
+// Columnas agregadas después de la primera versión de una tabla. El
+// CREATE TABLE IF NOT EXISTS no las agrega a bases existentes, así que
+// se aplican con ALTER TABLE sólo cuando faltan.
+const COLUMNAS = [
+  {
+    tabla: "rutina_ejecuciones",
+    columna: "iniciado_en",
+    definicion: "INTEGER",
+    // Marca cuándo se reclamó la ejecución: recuperar huérfanas por
+    // creado_en podía liberar una ejecución recién arrancada.
+  },
+  {
+    tabla: "recordatorios_entregas",
+    columna: "reclamado_en",
+    definicion: "INTEGER",
+    // Lease de entrega: impide que el scheduler y el botón «procesar»
+    // notifiquen la misma ocurrencia por duplicado.
+  },
+];
+
+function asegurarColumnas(db, { registrar = console } = {}) {
+  for (const cambio of COLUMNAS) {
+    try {
+      const columnas = db.prepare(`PRAGMA table_info(${cambio.tabla})`).all();
+      if (!columnas.length) continue; // tabla nueva: schema.sql ya la crea completa
+      if (columnas.some((c) => c.name === cambio.columna)) continue;
+      db.exec(`ALTER TABLE ${cambio.tabla} ADD COLUMN ${cambio.columna} ${cambio.definicion};`);
+      registrar.log(`[db] Columna añadida: ${cambio.tabla}.${cambio.columna}`);
+    } catch (error) {
+      registrar.error(
+        `[db] No se pudo añadir ${cambio.tabla}.${cambio.columna}:`,
+        error.message
+      );
+    }
+  }
+}
+
 function asegurarIndices(db, { registrar = console } = {}) {
   if (!db || (typeof db.dbExiste === "function" && !db.dbExiste())) {
     return { aplicado: false, motivo: "sin_bd" };
@@ -88,6 +125,7 @@ function asegurarEsquema(db, { registrar = console } = {}) {
 
   const faltantes = esperadas.filter((tabla) => !existentes.has(tabla));
   if (!faltantes.length) {
+    asegurarColumnas(db, { registrar });
     asegurarIndices(db, { registrar });
     return { aplicado: false, motivo: "completo", tablas: [] };
   }
@@ -101,6 +139,7 @@ function asegurarEsquema(db, { registrar = console } = {}) {
       try { db.exec("ROLLBACK;"); } catch { /* la transacción ya no existe */ }
       throw error;
     }
+    asegurarColumnas(db, { registrar });
     asegurarIndices(db, { registrar });
   } catch (error) {
     registrar.error(
@@ -161,12 +200,35 @@ function asegurarAccionesEmbebidas(db, { registrar = console } = {}) {
       );
       insertadas.push(nombre);
     }
+    // El catálogo reemplazó el .bat local de Riot por el protocolo oficial.
+    // Sólo se migra el valor exacto anterior: si el usuario ya personalizó
+    // el comando, se respeta.
+    const migradas = db.prepare(`
+      UPDATE acciones
+         SET comando = ?
+       WHERE nombre_accion = ?
+         AND comando = ?
+    `).run(
+      'start "" "riotclient://"',
+      "abrir_riotgames",
+      "C:\\Scripts\\abrir-league.bat"
+    );
+    if (migradas?.changes) {
+      registrar.log("[db] Comando de abrir_riotgames actualizado al protocolo riotclient://");
+    }
+
     if (insertadas.length) registrar.log(`[db] Acciones añadidas: ${insertadas.join(", ")}`);
-    return { insertadas, error: null };
+    return { insertadas, migradas: migradas?.changes || 0, error: null };
   } catch (error) {
     registrar.error("[db] No se pudieron añadir las acciones del núcleo:", error.message);
     return { insertadas: [], error };
   }
 }
 
-module.exports = { asegurarEsquema, asegurarAccionesEmbebidas, asegurarIndices, tablasDelEsquema };
+module.exports = {
+  asegurarEsquema,
+  asegurarAccionesEmbebidas,
+  asegurarColumnas,
+  asegurarIndices,
+  tablasDelEsquema,
+};

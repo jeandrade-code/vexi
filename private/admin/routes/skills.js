@@ -50,8 +50,12 @@ function registrar(app, { db }) {
     app.patch("/api/skills/:id", (req, res) => {
         const skill = db.prepare("SELECT id FROM chat_skills WHERE id = ?").get(req.params.id);
         if (!skill) return res.status(404).json({ error: tr("err.skill_no_existe") });
+        // Un body vacío no puede desactivar la skill por accidente.
+        if (typeof req.body?.activa !== "boolean") {
+            return res.status(400).json({ error: tr("err.activa_booleano") });
+        }
         db.prepare("UPDATE chat_skills SET activa = ?, actualizado_en = datetime('now') WHERE id = ?")
-            .run(req.body?.activa ? 1 : 0, req.params.id);
+            .run(req.body.activa ? 1 : 0, req.params.id);
         res.json(db.prepare("SELECT * FROM chat_skills WHERE id = ?").get(req.params.id));
     });
 
@@ -65,9 +69,15 @@ function registrar(app, { db }) {
     app.get("/api/skills/:id/descargar", (req, res) => {
         const skill = db.prepare("SELECT * FROM chat_skills WHERE id = ?").get(req.params.id);
         if (!skill) return res.status(404).json({ error: tr("err.skill_no_existe") });
-        const nombreArchivo = (skill.nombre.replace(/[\\/:*?"<>|]/g, "_") || "skill") + ".md";
+        const nombreBase = (String(skill.nombre).replace(/[\\/:*?"<>|\r\n]/g, "_") || "skill") + ".md";
+        // filename* conserva UTF-8; el filename ASCII evita que un nombre
+        // con saltos de línea o comillas rompa la cabecera.
+        const nombreAscii = nombreBase.replace(/[^\x20-\x7E]/g, "_");
         res.setHeader("Content-Type", "text/markdown; charset=utf-8");
-        res.setHeader("Content-Disposition", `attachment; filename="${nombreArchivo}"`);
+        res.setHeader(
+            "Content-Disposition",
+            `attachment; filename="${nombreAscii}"; filename*=UTF-8''${encodeURIComponent(nombreBase)}`,
+        );
         res.send(skill.contenido_md);
     });
 

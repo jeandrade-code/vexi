@@ -26,7 +26,7 @@
 const express = require("express");
 const path = require("node:path");
 const fs = require("node:fs");
-const { spawn, spawnSync } = require("node:child_process");
+const { spawn } = require("node:child_process");
 
 const rutas = require(path.join(__dirname, "..", "..", "rutas"));
 
@@ -158,6 +158,7 @@ const actividad = crearActividad({ rutas });
 const bandeja = crearBandeja(db);
 const crearTraductor = require(path.join(__dirname, "..", "..", "database", "i18n-db"));
 const traducirNotificaciones = crearTraductor(db);
+const traducirBackend = crearTraductor(db);
 const notificacionesWindows = require(path.join(__dirname, "..", "organizacion", "notificaciones"));
 
 function urlNotificacion(notificacion) {
@@ -226,6 +227,26 @@ app.use("/api", (req, res, next) => {
     next();
 });
 
+// CSRF global para el panel: toda mutación de /api que venga de un navegador
+// (trae Origin o Sec-Fetch-Site) debe presentar el token de doble envío. Los
+// procesos internos y las pruebas no mandan esas cabeceras y conservan el
+// acceso local, pero un sitio externo ya queda frenado por Host/Origin.
+app.use("/api", (req, res, next) => {
+    const metodo = String(req.method || "GET").toUpperCase();
+    if (["GET", "HEAD", "OPTIONS"].includes(metodo)) return next();
+    const contextoNavegador = req.get("origin") || req.get("sec-fetch-site");
+    if (!contextoNavegador) return next();
+    if (gestorCsrf.validar(req)) return next();
+    return res.status(403).json({ error: traducirBackend("backend.err.csrf") });
+});
+
+// Bootstrap del token: la vista lo pide apenas carga, antes de la primera
+// mutación. El middleware de arriba ya emite cookie y cabecera en el GET.
+app.get("/api/csrf", (req, res) => {
+    res.set("Cache-Control", "no-store");
+    res.json({ ok: true });
+});
+
 // ============================================================
 // SETUP — pantalla de bienvenida si la BD no existe
 // ============================================================
@@ -241,6 +262,19 @@ app.use("/api", (req, res, next) => {
 
 app.get("/api/setup/estado", (req, res) => {
     res.json({ dbExiste: db.dbExiste() });
+});
+
+// Una vez instalado, el catálogo del wizard ya no tiene sentido y no debe
+// quedar expuesto: sólo sobrevive el estado mínimo que usa el bootstrap.
+// Mientras una inicialización está en curso la BD puede aparecer a mitad
+// de camino: la petición debe llegar al handler para recibir el 409
+// SETUP_EN_CURSO en vez de un 404 engañoso.
+let setupEnCurso = false;
+app.use("/api/setup", (req, res, next) => {
+    if (db.dbExiste() && !setupEnCurso) {
+        return res.status(404).json({ error: "Ruta no encontrada." });
+    }
+    next();
 });
 
 // ============================================================
@@ -469,10 +503,63 @@ app.get("/api/setup/catalogo", async (req, res) => {
 // { nombre: { es, en } } y se guarda tal cual en _setup_config.json.
 // seed.js ya sabe leer ambos formatos.
 // ============================================================
+// seed.js es un proceso aparte porque necesita abrir la BD como "init" y
+// aplicar migraciones. Se ejecuta sin bloquear el event loop y con timeout:
+// un seed colgado no puede dejar el panel entero sin responder.
+function ejecutarSeed(dbDir) {
+    return new Promise((resolve) => {
+        let stdout = "";
+        let stderr = "";
+        let terminado = false;
+        const hijo = spawn(process.execPath, ["seed.js"], {
+            cwd: dbDir,
+            windowsHide: true,
+            env: {
+                ...process.env,
+                VEXI_HOME: path.join(__dirname, "..", ".."),
+            },
+            stdio: ["ignore", "pipe", "pipe"],
+        });
+        const finalizar = (resultado) => {
+            if (terminado) return;
+            terminado = true;
+            clearTimeout(temporizador);
+            resolve({ ...resultado, stdout, stderr });
+        };
+        const temporizador = setTimeout(() => {
+            try { hijo.kill("SIGTERM"); } catch { /* ya terminó */ }
+            finalizar({ ok: false, motivo: "timeout", code: null });
+        }, 120000);
+        temporizador.unref?.();
+        hijo.stdout?.on("data", (dato) => {
+            stdout = (stdout + dato.toString()).slice(-20000);
+        });
+        hijo.stderr?.on("data", (dato) => {
+            stderr = (stderr + dato.toString()).slice(-20000);
+        });
+        hijo.once("error", (error) => finalizar({ ok: false, motivo: "spawn", error }));
+        hijo.once("close", (code, signal) => finalizar({
+            ok: code === 0 && !signal,
+            motivo: signal ? "signal" : "exit",
+            code,
+            signal,
+        }));
+    });
+}
+
 app.post("/api/setup/inicializar", async (req, res) => {
+    // El lock va antes que la comprobación de la BD: la primera petición
+    // crea el archivo y la segunda debe oír "en curso", no "ya existe".
+    if (setupEnCurso) {
+        return res.status(409).json({
+            error: "Ya hay una inicialización en curso.",
+            codigo: "SETUP_EN_CURSO",
+        });
+    }
     if (db.dbExiste()) {
         return res.status(400).json({ error: "La base de datos ya existe." });
     }
+    setupEnCurso = true;
 
     const dbDir = path.join(__dirname, "..", "..", "database");
     const schemaPath = path.join(dbDir, "schema.sql");
@@ -519,19 +606,27 @@ app.post("/api/setup/inicializar", async (req, res) => {
     console.log("[setup] ==============================");
 
     try {
-        fs.writeFileSync(configPath, JSON.stringify(seleccion, null, 2), "utf8");
-        console.log("[setup] Selección guardada en:", configPath);
-
+        // Validar los artefactos ANTES de tocar la BD o la configuración:
+        // un schema ausente no debe dejar una selección a medio escribir.
         if (!fs.existsSync(schemaPath)) {
-            return res.status(500).json({ error: `No se encontró schema.sql en ${schemaPath}` });
+            return res.status(500).json({ error: "No se encontró el esquema de la base de datos." });
         }
         const schema = fs.readFileSync(schemaPath, "utf8");
+
+        // Escritura atómica de la selección: seed.js la lee, pero un corte
+        // a mitad no puede dejar un JSON truncado.
+        const configTemporal = configPath + ".tmp";
+        fs.writeFileSync(configTemporal, JSON.stringify(seleccion, null, 2), "utf8");
+        fs.renameSync(configTemporal, configPath);
+        console.log("[setup] Selección guardada en:", configPath);
+
         const dataDir = path.dirname(dbRealPath);
         if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
 
         const { DatabaseSync } = require("node:sqlite");
         const dbTemporal = new DatabaseSync(dbRealPath);
         try {
+            dbTemporal.exec("PRAGMA busy_timeout = 10000;");
             dbTemporal.exec("PRAGMA journal_mode = WAL;");
             dbTemporal.exec("PRAGMA foreign_keys = ON;");
             dbTemporal.exec(schema);
@@ -547,23 +642,14 @@ app.post("/api/setup/inicializar", async (req, res) => {
         console.log("[setup] Reconexión OK.");
 
         console.log("[setup] Ejecutando seed.js…");
-        const r2 = spawnSync(process.execPath, ["seed.js"], {
-            cwd: dbDir,
-            encoding: "utf-8",
-            env: {
-                ...process.env,
-                VEXI_HOME: path.join(__dirname, "..", ".."),
-            },
-        });
-
-        if (r2.error) {
-            return res.status(500).json({ error: "seed.js: " + r2.error.message });
-        }
-        if (r2.stdout) console.log("[setup] seed stdout:\n" + r2.stdout);
-        if (r2.stderr) console.error("[setup] seed stderr:\n" + r2.stderr);
-        if (r2.status !== 0) {
-            const detalle = (r2.stderr || r2.stdout || "(sin salida)").trim();
-            return res.status(500).json({ error: `seed.js código ${r2.status}: ${detalle}` });
+        const seed = await ejecutarSeed(dbDir);
+        if (seed.stdout) console.log("[setup] seed stdout:\n" + seed.stdout);
+        if (seed.stderr) console.error("[setup] seed stderr:\n" + seed.stderr);
+        if (!seed.ok) {
+            throw Object.assign(
+                new Error(`seed.js falló (${seed.motivo}${seed.code != null ? ` ${seed.code}` : ""})`),
+                { etapa: "seed" },
+            );
         }
 
         db.reconectar();
@@ -593,11 +679,26 @@ app.post("/api/setup/inicializar", async (req, res) => {
         });
 
         console.log("[setup] ✅ Base de datos lista.");
+        // El panel arrancó sin BD: los schedulers se registran ahora, no
+        // recién en el próximo reinicio.
+        arrancarSchedulers();
         res.json({ ok: true, mensaje: "Base de datos creada correctamente." });
     } catch (e) {
         console.error("[setup] Error:", e);
-        try { if (fs.existsSync(configPath)) fs.unlinkSync(configPath); } catch {}
-        res.status(500).json({ error: "Error inesperado: " + e.message });
+        // Rollback compensatorio: la BD y la selección a medio crear no
+        // deben quedar como si el setup hubiera terminado.
+        try { db.cerrar(); } catch { /* nada */ }
+        for (const sufijo of ["", "-wal", "-shm"]) {
+            try { fs.unlinkSync(dbRealPath + sufijo); } catch { /* no existía */ }
+        }
+        try { if (fs.existsSync(configPath)) fs.unlinkSync(configPath); } catch { /* nada */ }
+        try { if (fs.existsSync(configPath + ".tmp")) fs.unlinkSync(configPath + ".tmp"); } catch { /* nada */ }
+        res.status(500).json({
+            error: "No se pudo completar la inicialización. Revisá los logs del panel.",
+            codigo: "SETUP_FALLIDO",
+        });
+    } finally {
+        setupEnCurso = false;
     }
 });
 
@@ -656,6 +757,45 @@ registrarRutinas(app, deps);
 registrarGeografia(app, deps);
 registrarCalendario(app, deps);
 registrarTareas(app, deps);
+
+// Cualquier /api desconocida responde JSON; sin esto Express devuelve su
+// página HTML de "Cannot GET", que rompe a los clientes que esperan JSON.
+app.use("/api", (req, res) => {
+    res.status(404).json({ error: traducirBackend("backend.err.ruta_no_encontrada") });
+});
+
+// Último middleware: todo error no controlado (JSON malformado, cuerpo
+// demasiado grande, multer, http-errors) sale como JSON uniforme. Nunca se
+// devuelve al cliente la traza, el stack ni detalles internos.
+app.use((error, req, res, next) => {
+    if (res.headersSent) return next(error);
+
+    const tipo = error?.type;
+    if (tipo === "entity.parse.failed") {
+        return res.status(400).json({ error: traducirBackend("backend.err.solicitud_json") });
+    }
+    if (tipo === "entity.too.large") {
+        return res.status(413).json({ error: traducirBackend("backend.err.solicitud_grande") });
+    }
+    if (error?.code === "LIMIT_FILE_SIZE") {
+        return res.status(413).json({ error: traducirBackend("backend.err.tareas.archivo_grande_ruta") });
+    }
+    if (typeof error?.code === "string" && error.code.startsWith("LIMIT_")) {
+        return res.status(400).json({ error: traducirBackend("backend.err.tareas.archivo_invalido") });
+    }
+
+    const estado = Number(error?.status || error?.statusCode);
+    if (Number.isInteger(estado) && estado >= 400 && estado < 600) {
+        if (estado >= 500) console.error("[admin] error controlado:", error.message);
+        const mensaje = estado < 500 && error?.expose !== false && error?.message
+            ? error.message
+            : traducirBackend("backend.err.interno");
+        return res.status(estado).json({ error: mensaje });
+    }
+
+    console.error("[admin] error no controlado:", error);
+    return res.status(500).json({ error: traducirBackend("backend.err.interno") });
+});
 
 // Las tasas reales se refrescan al arrancar y cada 12 h. Si no hay red,
 // se conserva la última instantánea y luego las referencias locales.
@@ -748,40 +888,111 @@ async function procesarVencimientosTareas() {
     }
 }
 
+// ------------------------------------------------------------
+// SCHEDULERS
+// ------------------------------------------------------------
+// Cada tarea periódica es de un solo vuelo: si un ciclo tarda más que su
+// intervalo, el siguiente se salta en vez de solaparse. Se usa
+// setTimeout recursivo (no setInterval) para que el ciclo se encadene
+// después de terminar y para poder drenar al apagar.
+const temporizadores = new Set();
+let schedulersArrancados = false;
+let ciclosEnCurso = 0;
+
+function intervaloValido(valor, defecto) {
+    const n = Number(valor);
+    if (!Number.isFinite(n)) return defecto;
+    return Math.min(Math.max(Math.trunc(n), 5000), 3600000);
+}
+
+function programar(cadaMs, tarea, retrasoInicial) {
+    let enCurso = false;
+    const ejecutar = async () => {
+        if (enCurso) return;
+        enCurso = true;
+        ciclosEnCurso++;
+        try {
+            await tarea();
+        } finally {
+            ciclosEnCurso--;
+            enCurso = false;
+        }
+    };
+    const encadenar = () => {
+        const t = setTimeout(async () => {
+            await ejecutar();
+            if (!cerrandoAdmin) encadenar();
+        }, cadaMs);
+        t.unref?.();
+        temporizadores.add(t);
+    };
+    if (retrasoInicial != null) {
+        const inicial = setTimeout(() => { void ejecutar(); }, retrasoInicial);
+        inicial.unref?.();
+        temporizadores.add(inicial);
+    }
+    encadenar();
+}
+
+function arrancarSchedulers() {
+    if (schedulersArrancados || !db.dbExiste()) return;
+    schedulersArrancados = true;
+
+    programar(30000, procesarRecordatorios, 1500);
+    programar(60000, procesarAvisosFinanzas, 2500);
+
+    const intervaloAgenda = intervaloValido(
+        config.getConfig("BANDEJA_AGENDA_INTERVALO_MS", 60000), 60000
+    );
+    programar(intervaloAgenda, procesarAgendaBandeja, 2000);
+
+    const intervaloTareas = intervaloValido(
+        config.getConfig("TAREAS_VENCIMIENTO_INTERVALO_MS", 60000), 60000
+    );
+    programar(intervaloTareas, procesarVencimientosTareas, 3000);
+
+    const intervaloRutinas = intervaloValido(
+        config.getConfig("RUTINAS_INTERVALO_MS", 60000), 60000
+    );
+    programar(intervaloRutinas, procesarRutinas, 2000);
+
+    // Sondeo de GitHub Releases. El intervalo y el timeout son
+    // configurables; el cache interno evita golpear la API en cada
+    // arranque o cuando el panel abre varias pestañas.
+    const ajustesUpdates = actualizaciones.configuracion();
+    programar(intervaloValido(ajustesUpdates.intervalo_ms, 15 * 60 * 1000), procesarActualizaciones, 12000);
+}
+
+function detenerSchedulers() {
+    for (const t of temporizadores) clearTimeout(t);
+    temporizadores.clear();
+    schedulersArrancados = false;
+}
+
+async function esperarCiclos(maxMs = 5000) {
+    const inicio = Date.now();
+    while (ciclosEnCurso > 0 && Date.now() - inicio < maxMs) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    return ciclosEnCurso === 0;
+}
+
+function liberarEjecucionesEnCurso() {
+    // Al apagar, una ejecución que quedó "en_curso" no debe esperar los
+    // 5 minutos del recuperador: vuelve a la cola para el próximo arranque.
+    try {
+        db.prepare(`
+            UPDATE rutina_ejecuciones SET estado = 'pendiente', error = NULL
+            WHERE estado = 'en_curso'
+        `).run();
+    } catch (error) {
+        console.warn("[rutinas] no se pudieron liberar ejecuciones al cerrar:", error.message);
+    }
+}
+
 async function iniciar() {
     await processManager.recuperarProcesos();
-
-    if (db.dbExiste()) {
-        setInterval(procesarRecordatorios, 30000).unref();
-        setTimeout(procesarRecordatorios, 1500).unref();
-        setInterval(procesarAvisosFinanzas, 60000).unref();
-        setTimeout(procesarAvisosFinanzas, 2500).unref();
-
-        const intervaloAgenda = Math.max(
-            Number(config.getConfig("BANDEJA_AGENDA_INTERVALO_MS", 60000)) || 60000, 5000
-        );
-        setInterval(procesarAgendaBandeja, intervaloAgenda).unref();
-        setTimeout(procesarAgendaBandeja, 2000).unref();
-
-        const intervaloTareas = Math.max(
-            Number(config.getConfig("TAREAS_VENCIMIENTO_INTERVALO_MS", 60000)) || 60000, 5000
-        );
-        setInterval(procesarVencimientosTareas, intervaloTareas).unref();
-        setTimeout(procesarVencimientosTareas, 3000).unref();
-
-        const intervaloRutinas = Math.max(
-            Number(config.getConfig("RUTINAS_INTERVALO_MS", 60000)) || 60000, 5000
-        );
-        setInterval(procesarRutinas, intervaloRutinas).unref();
-        setTimeout(procesarRutinas, 2000).unref();
-
-        // Sondeo de GitHub Releases. El intervalo y el timeout son
-        // configurables; el cache interno evita golpear la API en cada
-        // arranque o cuando el panel abre varias pestañas.
-        const ajustesUpdates = actualizaciones.configuracion();
-        setInterval(procesarActualizaciones, ajustesUpdates.intervalo_ms).unref();
-        setTimeout(procesarActualizaciones, 12000).unref();
-    }
+    arrancarSchedulers();
 
     servidorAdmin = app.listen(config.PORT, config.HOST, () => {
         console.log("");
@@ -801,10 +1012,16 @@ async function iniciar() {
 
 let servidorAdmin = null;
 let cerrandoAdmin = false;
-function cerrarPanel(senal) {
+async function cerrarPanel(senal) {
     if (cerrandoAdmin) return;
     cerrandoAdmin = true;
     console.log(`[admin] cerrando (${senal})...`);
+    detenerSchedulers();
+    const drenado = await esperarCiclos(5000);
+    if (!drenado) {
+        console.warn("[admin] quedaron ciclos en curso; se liberan sus ejecuciones para el próximo arranque.");
+    }
+    liberarEjecucionesEnCurso();
     if (!servidorAdmin) {
         try { db.cerrar(); } catch { /* ya cerrada */ }
         process.exit(0);

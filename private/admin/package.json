@@ -1,6 +1,6 @@
 {
   "name": "vexi-admin",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Panel visual para administrar la base de datos de Vexi (acciones, prompts, proveedores de IA, configuración, voces)",
   "main": "server.js",
   "scripts": {

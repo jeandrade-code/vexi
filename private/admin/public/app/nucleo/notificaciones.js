@@ -82,6 +82,11 @@ function notifSeccionOrigen(item) {
   if (destino === "plugins") return "plugins";
   if (destino === "calendario" || tipo === "agenda") return "agenda";
   if (destino === "recordatorios" || tipo === "recordatorio") return "recordatorios";
+  if (destino === "notas") return "notas";
+  if (destino === "memoria") return "memoria";
+  if (destino === "contactos") return "contactos";
+  if (destino === "rutinas") return "rutinas";
+  if (destino === "acciones") return "acciones";
   if (destino === "configuracion") return "configuracion";
   return "notificaciones";
 }

@@ -16,8 +16,24 @@ const crearTraductor = require(path.join(__dirname, "..", "..", "..", "database"
 
 const IDIOMAS_SOPORTADOS = ["es", "en"];
 
+// Sin idioma se asume español (compatibilidad con el panel viejo). Un
+// idioma explícito que no exista NO se convierte en español en silencio:
+// devuelve null y la ruta responde 400.
 function _normalizarIdioma(idioma) {
-    return IDIOMAS_SOPORTADOS.includes(idioma) ? idioma : "es";
+    if (idioma === undefined || idioma === null || idioma === "") return "es";
+    if (typeof idioma !== "string") return null;
+    const normalizado = idioma.trim().toLowerCase();
+    return IDIOMAS_SOPORTADOS.includes(normalizado) ? normalizado : null;
+}
+
+function _idiomaInvalido(res, tr) {
+    return res.status(400).json({
+        error: tr("err.idioma_no_soportado", { idiomas: IDIOMAS_SOPORTADOS.join(", ") }),
+    });
+}
+
+function _promptExiste(nombre) {
+    return promptsMotor.listarTodos().some((p) => p.nombre === nombre);
 }
 
 // Descripciones fijas de las frases (no se traducen, son del panel).
@@ -43,10 +59,7 @@ function registrar(app, { db, invalidacionCaches }) {
             res.json(filas);
         } catch (e) {
             console.error("[admin/prompts] GET:", e.message);
-            res.status(500).json({
-                error: tr("err.leer_prompts_detalle"),
-                detalle: e.message,
-            });
+            res.status(500).json({ error: tr("err.leer_prompts_detalle") });
         }
     });
 
@@ -55,6 +68,10 @@ function registrar(app, { db, invalidacionCaches }) {
         const idioma = _normalizarIdioma(req.body?.idioma);
         const contenido = typeof req.body?.contenido === "string" ? req.body.contenido : null;
 
+        if (idioma === null) return _idiomaInvalido(res, tr);
+        if (!_promptExiste(nombre)) {
+            return res.status(404).json({ error: tr("err.prompt_no_existe", { nombre }) });
+        }
         if (contenido === null) return res.status(400).json({ error: tr("err.falta_contenido") });
         if (!contenido.trim())  return res.status(400).json({ error: tr("err.contenido_vacio") });
 
@@ -69,7 +86,7 @@ function registrar(app, { db, invalidacionCaches }) {
             `).run(nombre, idioma, contenido, meta.categoria, (meta.placeholders || []).join(","));
         } catch (e) {
             console.error("[admin/prompts] PUT:", e.message);
-            return res.status(500).json({ error: tr("err.no_guardar_prompt"), detalle: e.message });
+            return res.status(500).json({ error: tr("err.no_guardar_prompt") });
         }
 
         invalidacionCaches?.invalidar("prompt");
@@ -80,11 +97,18 @@ function registrar(app, { db, invalidacionCaches }) {
         const nombre = req.params.nombre;
         const idioma = _normalizarIdioma(req.body?.idioma);
 
+        if (idioma === null) return _idiomaInvalido(res, tr);
+        if (!_promptExiste(nombre)) {
+            return res.status(404).json({ error: tr("err.prompt_no_existe", { nombre }) });
+        }
         const porDefecto = promptsMotor.getDefault(nombre, idioma);
         if (!porDefecto) {
             return res.status(404).json({
                 error: tr("err.prompt_sin_default", { nombre, idioma }),
             });
+        }
+        if (req.body?.confirmar !== true) {
+            return res.status(400).json({ error: tr("err.confirmar_restablecer") });
         }
 
         const meta = promptsMotor.getMeta(nombre);
@@ -100,7 +124,7 @@ function registrar(app, { db, invalidacionCaches }) {
             `).run(nombre, idioma, porDefecto, meta.categoria, (meta.placeholders || []).join(","));
         } catch (e) {
             console.error("[admin/prompts] restablecer:", e.message);
-            return res.status(500).json({ error: tr("err.no_restablecer_simple"), detalle: e.message });
+            return res.status(500).json({ error: tr("err.no_restablecer_simple") });
         }
 
         invalidacionCaches?.invalidar("prompt:restablecer");
@@ -154,6 +178,7 @@ function registrar(app, { db, invalidacionCaches }) {
         const idioma = _normalizarIdioma(req.body?.idioma);
         const contenido = typeof req.body?.contenido === "string" ? req.body.contenido : "";
 
+        if (idioma === null) return _idiomaInvalido(res, tr);
         if (!frasesMotor.getDefault(clave, "es")) {
             return res.status(400).json({
                 error: tr("err.clave_invalida_lista", { clave, lista: frasesMotor.listarClaves().join(", ") }),
@@ -171,7 +196,8 @@ function registrar(app, { db, invalidacionCaches }) {
                     actualizado_en = datetime('now')
             `).run(clave, idioma, contenido, descripcion);
         } catch (e) {
-            return res.status(500).json({ error: tr("err.no_guardar_simple"), detalle: e.message });
+            console.error("[admin/prompts] frases PUT:", e.message);
+            return res.status(500).json({ error: tr("err.no_guardar_simple") });
         }
 
         invalidacionCaches?.invalidar("frases");
@@ -182,9 +208,13 @@ function registrar(app, { db, invalidacionCaches }) {
         const clave = req.params.clave;
         const idioma = _normalizarIdioma(req.body?.idioma);
 
+        if (idioma === null) return _idiomaInvalido(res, tr);
         const porDefecto = frasesMotor.getDefault(clave, idioma);
         if (!porDefecto) {
             return res.status(404).json({ error: tr("err.clave_sin_default", { idioma, clave }) });
+        }
+        if (req.body?.confirmar !== true) {
+            return res.status(400).json({ error: tr("err.confirmar_restablecer") });
         }
 
         const descripcion = FRASES_DESC[clave];
@@ -198,7 +228,8 @@ function registrar(app, { db, invalidacionCaches }) {
                     actualizado_en = datetime('now')
             `).run(clave, idioma, porDefecto, descripcion);
         } catch (e) {
-            return res.status(500).json({ error: tr("err.no_restablecer_simple"), detalle: e.message });
+            console.error("[admin/prompts] frases restablecer:", e.message);
+            return res.status(500).json({ error: tr("err.no_restablecer_simple") });
         }
 
         invalidacionCaches?.invalidar("frases:restablecer");

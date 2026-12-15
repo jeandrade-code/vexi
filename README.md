@@ -8,8 +8,8 @@ acciones, rutinas, recordatorios, plugins y actualizaciones desde la interfaz.
 > se versionan y el instalador los descarga (ver licencias más abajo). El flujo
 > de uso es **carpeta portable + doble clic en `Vexi.exe`**, no un exe único.
 >
-> Versión de producto: **1.0.3** (04/12/2026). Suite: **752 pruebas**
-> (749 pass, 0 fail, 3 skipped).
+> Versión de producto: **1.0.4** (15/12/2026).
+> Suite: **813 pruebas** (810 pass, 0 fail, 3 skipped).
 
 ---
 
@@ -25,8 +25,8 @@ acciones, rutinas, recordatorios, plugins y actualizaciones desde la interfaz.
 
 ### What is included
 
-Current product version: **1.0.3** (2026-12-04). Test suite: **752 tests**
-(749 pass, 0 fail, 3 skipped).
+Current product version: **1.0.4** (2026-12-15).
+Test suite: **813 tests** (810 pass, 0 fail, 3 skipped).
 
 - `installer/` — graphical installer (`install.bat` → `install.ps1`, WPF) that
   installs Node.js 24.10.0, Python 3.13.15, Ollama, WebView2 Runtime, npm/pip
@@ -50,9 +50,11 @@ Current product version: **1.0.3** (2026-12-04). Test suite: **752 tests**
 - PowerShell 5.1+ and .NET Framework 4.5+ (both preinstalled).
 - Internet access once during installation: Node.js 24.10.0, Python 3.13.15,
   Ollama, WebView2, npm/pip packages and models.
-- Ollama and `qwen2.5:0.5b-instruct` are required by `Vexi.exe`; the launcher
-  starts the installer when either is missing. The panel can be started by
-  hand with `npm start` without Ollama.
+- Ollama and a chat model are required by `Vexi.exe`; the launcher starts the
+  installer when either is missing. The bootstrap default is
+  `qwen2.5:0.5b-instruct`; after setup the model comes from `OLLAMA_MODELO` in
+  Configuración (the installer accepts `VEXI_OLLAMA_MODELO`). The panel can be
+  started by hand with `npm start` without Ollama.
 
 ### Install from source
 
@@ -86,9 +88,11 @@ or WebView2 is missing, `private/admin/server.js` also requests the installer
 before loading the database. `database/init.js` and `database/seed.js` create
 and seed `data/vexi.db` on first run without the setup wizard. A `VEXI_HOME`
 inherited from another folder is ignored unless it contains `rutas.js`.
-Host and ports come from `config-defaults.js`: `VEXI_HOST` (default
-`127.0.0.1`), `ADMIN_PORT` (default `4002`) and the other `VEXI_*_PORT` /
-`VEXI_*_URL` variables. All user data stays in `data/`. From **Settings →
+The panel host is `VEXI_ADMIN_HOST` (loopback only, default
+`127.0.0.1`); ports and the remaining URLs come from `config-defaults.js`
+(`ADMIN_PORT` default `4002`, `CHAT_PORT`, `VOZ_PORT`, `HELPER_PORT` and the
+`VEXI_*_URL` variables). `VEXI_HOST` is reserved for the engine. All user
+data stays in `data/`. From **Settings →
 Preferences → Windows startup** the user can pick `no`, `panel` or `fondo`
 (background, no window); Vexi writes only `HKCU\...\Run\Vexi` pointing at the
 executable in the portable root, with `--background` for background mode.
@@ -132,6 +136,16 @@ There is no telemetry. Do not commit databases, logs, `.env` files, tokens or
 API keys. Community plugins can execute code with your privileges: read
 `DISCLAIMER_PLUGINS.md` before enabling them. Report security issues privately
 to the maintainer rather than opening a public issue.
+
+- The admin panel binds only to loopback (`127.0.0.1`); a non-loopback
+  `VEXI_ADMIN_HOST` is ignored. Remote access requires an authenticated
+  reverse proxy.
+- Browser mutations to `/api` require the double-submit CSRF token issued by
+  `GET /api/csrf`; the panel requests it automatically.
+- The installer verifies Authenticode signatures for Node, Python, Ollama and
+  WebView2, and remote hashes for the Piper voice.
+- Plugin ZIPs are extracted in staging with path, symlink and size checks,
+  then dependency-audited before replacing the installed plugin.
 
 ### Models
 
@@ -179,9 +193,11 @@ eight `fin_*` voice actions are available. See `private/finanzas/INFORME.md`
   si falta), PowerShell 5.1+ y .NET Framework 4.5+.
 - Internet una vez durante la instalación: Node.js 24.10.0, Python 3.13.15,
   Ollama, WebView2, paquetes npm/pip y modelos.
-- Ollama y `qwen2.5:0.5b-instruct` son obligatorios para `Vexi.exe`: el launcher
-  lanza el instalador si falta cualquiera. El panel puede iniciarse a mano con
-  `npm start` sin Ollama.
+- Ollama y un modelo de chat son obligatorios para `Vexi.exe`: el launcher
+  lanza el instalador si falta cualquiera. El bootstrap usa
+  `qwen2.5:0.5b-instruct`; después de la instalación manda `OLLAMA_MODELO` de
+  Configuración (el instalador acepta `VEXI_OLLAMA_MODELO`). El panel puede
+  iniciarse a mano con `npm start` sin Ollama.
 
 ### Instalar desde el código
 
@@ -214,10 +230,11 @@ vuelve a abrir Vexi solo. Los intentos automáticos se limitan a uno cada
 falta WebView2, `private/admin/server.js` también pide el instalador antes de
 cargar la BD. `database/init.js` y `database/seed.js` crean y siembran
 `data/vexi.db` en el primer arranque sin wizard. Un `VEXI_HOME` heredado de otra
-carpeta se ignora si no contiene `rutas.js`. Host y puertos salen de
-`config-defaults.js`: `VEXI_HOST` (default `127.0.0.1`), `ADMIN_PORT` (default
-`4002`) y las demás variables `VEXI_*_PORT` / `VEXI_*_URL`. Los datos quedan en
-`data/`. En **Configuración → Preferencias → Inicio automático de Windows** se
+carpeta se ignora si no contiene `rutas.js`. El host del panel es
+`VEXI_ADMIN_HOST` (sólo loopback; default `127.0.0.1`); los puertos y demás
+URLs salen de `config-defaults.js` (`ADMIN_PORT` default `4002`, `CHAT_PORT`,
+`VOZ_PORT`, `HELPER_PORT` y las variables `VEXI_*_URL`). `VEXI_HOST` se
+reserva para el motor. Los datos quedan en `data/`. En **Configuración → Preferencias → Inicio automático de Windows** se
 elige `no`, `panel` o `fondo` (segundo plano sin ventana): Vexi escribe sólo
 `HKCU\...\Run\Vexi` apuntando al ejecutable de la raíz portable, con
 `--background` en el modo fondo.
@@ -242,6 +259,17 @@ El botón del pie del menú lateral consulta GitHub Releases:
   «nueva versión», «sin releases», «sin configurar» o «error»;
 - aparece un puntito amarillo si hay versión nueva;
 - el clic abre la página de descarga. Nunca descarga ni ejecuta updates sola.
+
+### Seguridad
+
+- El panel queda en loopback (`127.0.0.1`); un `VEXI_ADMIN_HOST` externo se
+  ignora. Para acceso remoto hace falta un proxy inverso con autenticación.
+- Las mutaciones de `/api` desde el navegador exigen el token CSRF de doble
+  envío que emite `GET /api/csrf`; el panel lo pide solo.
+- El instalador verifica la firma Authenticode de Node, Python, Ollama y
+  WebView2, y hashes remotos de la voz Piper.
+- Los ZIP de plugins se extraen en staging con validación de rutas, symlinks y
+  tamaños, y se auditan antes de reemplazar el plugin instalado.
 
 ### Privacidad y modelos
 

@@ -806,6 +806,10 @@ function crearServicios(db) {
   // ----------------------------------------------------------
   // ADJUNTOS
   // ----------------------------------------------------------
+  function limiteAdjuntoMb() {
+    return configEntero("TAREAS_ADJUNTO_MAX_MB", 20, 1, 500);
+  }
+
   function validarArchivo(archivo) {
     const nombreOriginal = String(archivo?.originalname || "").trim();
     const base = path.basename(nombreOriginal.replace(/\\/g, "/"));
@@ -817,7 +821,7 @@ function crearServicios(db) {
     if (!permitidos || !permitidos.has(mime)) {
       return { ok: false, error: t("backend.err.tareas.archivo_invalido") };
     }
-    const maxMb = configEntero("TAREAS_ADJUNTO_MAX_MB", 20, 1, 500);
+    const maxMb = limiteAdjuntoMb();
     const buffer = Buffer.isBuffer(archivo?.buffer) ? archivo.buffer : null;
     if (!buffer) return { ok: false, error: t("backend.err.tareas.archivo_invalido") };
     const tamano = Number(archivo?.size ?? buffer.length);
@@ -1095,6 +1099,7 @@ function crearServicios(db) {
     actualizarAnotacion,
     eliminarAnotacion,
     validarArchivo,
+    limiteAdjuntoMb,
     guardarAdjunto,
     obtenerAdjunto,
     eliminarAdjunto,

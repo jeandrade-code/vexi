@@ -13,6 +13,9 @@ var ntEstado = {
   categoria: "",
   etiqueta: "",
   mostrarArchivadas: false,
+  // La lista se pinta por tramos: con cientos de notas el primer render
+  // no debe construir cientos de tarjetas.
+  visibles: 40,
 };
 
 function ntTituloNota(nota) {
@@ -269,9 +272,10 @@ async function ntMontar() {
       lista.innerHTML = ntVacioHtml(ntFiltrosActivos());
       return;
     }
-    const fijadas = visibles.filter((nota) => nota.fijada && !nota.archivada);
-    const otras = visibles.filter((nota) => !nota.fijada && !nota.archivada);
-    const archivadas = visibles.filter((nota) => nota.archivada);
+    const mostradas = visibles.slice(0, ntEstado.visibles);
+    const fijadas = mostradas.filter((nota) => nota.fijada && !nota.archivada);
+    const otras = mostradas.filter((nota) => !nota.fijada && !nota.archivada);
+    const archivadas = mostradas.filter((nota) => nota.archivada);
     const grupos = [
       { clave: "fijadas", titulo: t("prod.nota.fijadas"), notas: fijadas },
       { clave: "otras", titulo: t("prod.nota.otras"), notas: otras },
@@ -283,7 +287,9 @@ async function ntMontar() {
         <span>${grupo.notas.length}</span>
       </div>
       <div class="prod-note-grid" role="list">${grupo.notas.map(ntFilaNota).join("")}</div>
-    </section>`).join("");
+    </section>`).join("") + (visibles.length > mostradas.length
+      ? `<div class="prod-load-more"><button type="button" class="btn btn-outline" data-accion="ver-mas">${icon("chevronDown")}${t("prod.cargar_mas", { n: visibles.length - mostradas.length })}</button></div>`
+      : "");
   };
 
   const cargar = async () => {
@@ -427,6 +433,12 @@ async function ntMontar() {
       document.getElementById("nt-limpiar-filtros").click();
       return;
     }
+    if (accion === "ver-mas") {
+      ntEstado.visibles += 40;
+      render();
+      document.querySelector('[data-accion="ver-mas"]')?.focus({ preventScroll: true });
+      return;
+    }
 
     const id = boton.closest("[data-id]")?.getAttribute("data-id");
     const nota = ntEstado.notas.find((n) => String(n.id) === String(id));
@@ -501,6 +513,6 @@ async function vistaNotas() {
     irASeccion("productividad");
     return;
   }
-  setView(t("nav.notas"), t("org.nota.contenido"), ntPanelHtml());
+  setView(t("nav.notas"), t("org.nota.lede"), ntPanelHtml());
   await ntMontar();
 }
